@@ -129,3 +129,52 @@ tool calls, reported token usage, and elapsed time. To run the paid comparison a
 `SEMBREL_MODEL_DIR`, then use `npm run eval:agent -- --run-paid --model MODEL --output REPORT.json`.
 The seven tasks have four conditions, with a $0.50 CLI budget per run. On Windows,
 pass `--cli-script` for a Node-based CLI or `--cli` for the native executable. Agent effectiveness remains unmeasured.
+
+## Matched real-agent protocol (A–E)
+
+The retrieval benchmark above is not a coding-agent effectiveness result. Real-agent comparisons require explicit authorization, an already-installed provider CLI, and a model available through that CLI. Do not run a paid agent from CI or routine tests.
+
+### Conditions and isolation
+
+Use identical task wording, fixture repository, starting commit, model, CLI version, tool permissions, timeout, per-call budget, and completion/invariant oracles in every arm. Give each arm a fresh checkout and isolated Sembrel store. Do not share conversations, filesystem changes, or database state between arms. The current `eval/agent.ts` runner rotates condition order per task and records each checkout commit.
+
+| Arm | Context supplied | Current runner status |
+| --- | --- | --- |
+| **A — repository only** | Repository access, no Sembrel context. | Implemented as `repository`. |
+| **B — structural** | Sembrel task context using structural retrieval. | Implemented as `structural`. |
+| **C — hybrid** | The same task-context request with hybrid retrieval using the local BGE model. | Implemented as `hybrid`; requires the complete local model. If unavailable, `--check` expects structural fallback and is not a hybrid result. |
+| **D — enriched** | Hybrid task context plus runner-seeded `agentIntent`. This does not currently test a project briefing. | Implemented as `enriched`; requires the local model for true hybrid retrieval. |
+| **E — handoff resume** | D's context plus a persisted, source-backed handoff from a first agent session. A second, fresh session retrieves it, checks its claims against current source, and continues the same objective. | Not implemented by the current runner. Do not label D, seeded text, or an agent prompt as E. |
+
+For E, create one interruption run per task. Record the objective, completed investigation, source-backed findings, decisions and constraints, changed files, actual verification, blockers, remaining work, and next actions in a compact handoff. Checkpoint the repository once after that preparation phase, then clone the identical post-interruption commit and indexed base store for every continuation arm. Only E receives a readable handoff record; D gets the same briefing/knowledge and task context without it. Start every continuation in a new CLI process with no prior conversation. This paired setup holds implementation state constant and isolates the handoff. Record preparation and continuation results separately; include both when reporting total work and spend. Treat handoff claims as unverified until checked against current source.
+
+Do not compare different tasks or starting snapshots as matched. Report per-task results and paired differences before aggregate summaries. Keep tuning tasks separate from untouched holdouts; do not tune retrieval, task wording, or handoff templates against holdout outcomes.
+
+### Reproduction commands and spend guard
+
+From the repository root, validate the offline fixture and MCP runner:
+
+```sh
+npm run eval:agent -- --check
+```
+
+This contacts no coding agent. It checks seven fixtures across the four currently implemented arms and validates read-only task-context retrieval and its 1,800-token limit. It is a runner check, not evidence of agent success, token savings, or cost reduction.
+
+To run the current real-agent A–D comparison, install `bge-small-en-v1.5` locally through the supported model setup, confirm that the `claude` CLI is already authenticated, and obtain explicit authorization for the possible spend. Set `SEMBREL_MODEL_DIR` to that complete local model directory and replace the model identifier with one supported by the installed CLI:
+
+```sh
+export SEMBREL_MODEL_DIR="/absolute/path/to/bge-small-en-v1.5"
+MODEL="<provider-supported-model-id>"
+npm run eval:agent -- --run-paid --model "$MODEL" --cli claude \
+  --output "$PWD/agent-evaluation-$(date -u +%Y%m%dT%H%M%SZ).json"
+```
+
+The runner executes seven tasks × four arms (28 agent calls), with a 180-second timeout and a `$0.50` CLI budget per call (up to `$14` across 28 calls at those configured caps). The budget is per call, not a total-run cap; do not start without approval for the possible aggregate spend. The output path must not already exist. The runner uses temporary isolated checkouts/stores and removes them after completion, so retain the JSON output outside those temporary directories. On Windows, use `--cli` for the native executable or `--cli-script` for a Node-based CLI as supported by the runner. No command currently runs E; integrate it only after an end-to-end agent-accessible handoff path and isolated E fixture are available.
+
+### Measurement semantics
+
+Use each JSON arm result as the source of truth. The runner records requested and observed model identifiers, elapsed wall time, CLI status/error, raw provider `usage`, provider-reported cost when available, observed Read calls and distinct paths, Sembrel calls, changed and out-of-scope files, and independently evaluated completion/tests/requirement violations. Its derived `tokens` value sums `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens` only when all are finite; retain the raw `usage` object because provider/CLI field definitions vary. Missing usage or cost is null, not zero or an estimate.
+
+If MCP response size is added, report it separately as bytes/characters or a clearly labeled tokenizer estimate. Serialized retrieval size is not the agent's paid input; file-read count is not token usage. Do not infer monetary savings from response size, reads, latency, or missing provider fields. Report task success against the separate scenario oracle, test results, requirement violations, regressions/out-of-scope edits, tool/read counts, actual provider token/cache/cost fields, and elapsed time as distinct measures. For resumed tasks, break out preparation and continuation usage and time, then include both in the total-to-completion figure.
+
+No paid agent comparison has been run for this report. This checkout had no complete local embedding model, so today's retrieval evaluation used structural retrieval only and emitted no hybrid measurements. Handoff effectiveness and E remain unmeasured until runner integration is completed.
