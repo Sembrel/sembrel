@@ -40,13 +40,17 @@ test("Streamable HTTP authenticates each request, scopes reads, and denies write
     await client.connect(transport);
     assert.equal(client.getServerVersion()?.name, "sembrel");
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 14);
+    for (const name of ["get_project_briefing", "get_session_context"]) assert.ok(tools.some(tool => tool.name === name));
+    assert.ok(!tools.some(tool => tool.name === "manage_session"));
     assert.ok(tools.every(tool => !tool.name.startsWith("propose_")));
     const response = await client.callTool({ name: "get_product_overview", arguments: {} });
     const body = JSON.parse((response.content as { text: string }[])[0].text);
     assert.equal(body.workspace.id, demo.id);
     assert.notEqual(body.workspace.id, other.id);
     assert.equal(body.workspace.repo, null);
+    const briefing = await client.callTool({ name: "get_project_briefing", arguments: {} });
+    assert.equal(briefing.isError, undefined);
+    assert.equal(JSON.parse((briefing.content as { text: string }[])[0].text).project.id, demo.id);
     const context = await client.callTool({ name: "get_task_context", arguments: { task: "keep new notes as drafts" } });
     assert.match(JSON.stringify(context), /New notes start as drafts/);
   } finally { await client.close(); }
