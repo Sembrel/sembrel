@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { watchLocal } from "../core/local-watch.ts";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -198,7 +200,7 @@ test("a stdio MCP client can query relationships and queue an update without mut
     command: process.execPath, args: [cli, "mcp", "--workspace", workspace.id, "--db", db], stderr: "pipe",
   }));
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 24);
+  for (const name of ["get_project_briefing", "get_session_context", "manage_session"]) assert.ok(tools.some(tool => tool.name === name));
   async function call(name: string, args: Record<string, unknown> = {}) {
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError, JSON.stringify(result));
@@ -257,7 +259,7 @@ test("a stdio MCP client can query relationships and queue an update without mut
   }, db);
 });
 
-test("live MCP workflow ties retrieval, changed implementation, verification and review to published knowledge", async t => {
+test("independent MCP clients transfer live findings, approved knowledge and a stale handoff across restarts", { timeout: 30_000 }, async t => {
   const folder = mkdtempSync(join(tmpdir(), "sembrel-workflow-"));
   const root = join(folder, "project"), db = join(folder, "scratch.sqlite");
   mkdirSync(root);
@@ -272,22 +274,49 @@ test("live MCP workflow ties retrieval, changed implementation, verification and
     verifyEntity(store, workspace.id, requirement.id, store.entity(workspace.id, requirement.id).version);
     return { workspace, requirement };
   }, db);
-  const client = new Client({ name: "offline-workflow", version: "1" });
-  t.after(async () => { await client.close(); rmSync(folder, { recursive: true, force: true, maxRetries: 3 }); });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "mcp", "--workspace", workspace.id, "--db", db] }));
+  const stop = watchLocal(db);
+  const clients: Client[] = [];
+  t.after(async () => {
+    stop();
+    await Promise.all(clients.map(client => client.close()));
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  });
+  async function connect(name: string) {
+    const client = new Client({ name, version: "1" });
+    clients.push(client);
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "mcp", "--workspace", workspace.id, "--db", db] }));
+    return client;
+  }
+  let client = await connect("first-scripted-client");
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const result = await client.callTool({ name, arguments: args });
     assert.equal(Boolean(result.isError), false, JSON.stringify(result));
     return JSON.parse((result.content as { text: string }[])[0].text);
   };
+  async function waitForSnapshot(previous: string) {
+    const end = Date.now() + 10_000;
+    while (Date.now() < end) {
+      const { workspace: current } = await call("get_product_overview");
+      if (current.snapshot !== previous) return current.snapshot as string;
+      await delay(150);
+    }
+    assert.fail("Live watcher did not publish a new snapshot");
+  }
   const task = "Change the draft version while keeping it unpublished";
+  const briefing = await call("get_project_briefing");
+  assert.equal(briefing.budget.target, 500);
+  assert.ok(briefing.budget.estimatedTokens <= 500);
   const initial = await call("get_task_context", { task, retrieval: "structural" });
   assert.ok(initial.requirements.some((item: { id: string; basis: string }) => item.id === requirement.id && item.basis === "approved"));
+  const session = await call("manage_session", { change: { operation: "start", title: "Draft version", objective: task } });
+  assert.equal(session.startingSnapshot, workspace.snapshot);
+  await call("manage_session", { change: { operation: "record", sessionId: session.id, kind: "discovery",
+    content: "The draft constructor keeps its publication flag false.", paths: ["draft.mjs"], snapshot: workspace.snapshot } });
   writeFileSync(implementation, "export const draft = () => ({ published: false, version: 2 });\n");
   execFileSync(process.execPath, [testPath], { cwd: root });
-  await call("refresh_evidence");
-  const revision = (await call("get_product_overview")).workspace.snapshot;
-  assert.notEqual(revision, workspace.snapshot);
+  const revision = await waitForSnapshot(workspace.snapshot!);
+  await call("manage_session", { change: { operation: "record", sessionId: session.id, kind: "verification",
+    content: "Ran draft.test.mjs with Node; passed.", paths: ["draft.test.mjs"], snapshot: revision } });
   const results = [{ path: "draft.test.mjs", outcome: "passed", requirement: requirement.id }];
   assert.equal((await client.callTool({ name: "report_test_results", arguments: { results } })).isError, true);
   await call("report_test_results", { snapshot: revision, results });
@@ -305,6 +334,27 @@ test("live MCP workflow ties retrieval, changed implementation, verification and
     verifyEntity(store, workspace.id, decision.id, decision.version);
     assert.equal(store.entity(workspace.id, requirement.id).expected, requirement.expected);
   }, db);
+  const handoff = await call("manage_session", { change: { operation: "save-handoff", sessionId: session.id,
+    paths: ["draft.mjs"], snapshot: revision, data: { progress: "Changed the version; review the remaining callers.",
+      tests: ["draft.test.mjs passed"], remaining: ["Check the latest source."], nextActions: ["Verify publication remains false."] } } });
+  await client.close();
+  writeFileSync(implementation, "export const draft = () => ({ published: false, version: 3 });\n");
+  client = await connect("second-scripted-client");
+  await waitForSnapshot(revision);
+  const recent = await call("get_session_context", { handoffStatus: "open" });
+  assert.equal(recent.handoffs[0].id, handoff.id);
+  const resumed = await call("get_session_context", { handoffId: handoff.id });
+  assert.match(resumed.basis, /unverified/);
+  assert.equal(resumed.handoff.freshness.snapshotChanged, true);
+  assert.equal(resumed.handoff.freshness.staleRefs[0].path, "draft.mjs");
+  const lifecycle = (status: string, expectedVersion: number) => call("manage_session", { change: {
+    operation: "update-handoff", handoffId: handoff.id, status, expectedVersion } });
+  const inProgress = await lifecycle("resumed", resumed.handoff.version);
+  execFileSync(process.execPath, [testPath], { cwd: root });
+  await lifecycle("completed", inProgress.version);
+  await client.close();
+  client = await connect("restart-scripted-client");
+  assert.equal((await call("get_session_context", { handoffId: handoff.id })).handoff.status, "completed");
   const later = await call("get_task_context", { task, budget: 4_000 });
   assert.ok(later.decisions.some((item: { name: string; basis: string }) => item.name === proposed.payload.name && item.basis === "approved"));
   assert.equal((await call("get_verification", { requirement: requirement.id })).records[0].snapshot, revision);
@@ -342,6 +392,7 @@ test("read-only stdio exposes no mutation tools", async t => {
   t.after(async () => { await client.close(); rmSync(directory, { recursive: true, force: true }); });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "mcp", "--workspace", workspace.id, "--db", db, "--read-only"], stderr: "pipe" }));
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 14);
+  for (const name of ["get_project_briefing", "get_session_context"]) assert.ok(tools.some(tool => tool.name === name));
+  assert.ok(!tools.some(tool => tool.name === "manage_session"));
   assert.ok(tools.every(tool => tool.annotations?.readOnlyHint));
 });

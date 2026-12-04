@@ -60,6 +60,10 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   }, db);
   const { tokens, repo, acme, entity } = setup;
 
+  for (const action of [{ action: "project-briefing" }, { action: "session-context", query: {} },
+    { action: "session-delete", id: "unknown" }, { action: "handoff-delete", id: "unknown" }, { action: "handoff-status", id: "unknown", status: "resumed", version: 1 }]) {
+    assert.equal((await call(POST, tokens.mallory, { ...action, workspace: repo.id })).status, 404);
+  }
   assert.equal((await call(POST, null, { action: "task", workspace: repo.id, task: "notes drafts" })).status, 401);
   assert.equal((await call(POST, tokens.alice, { action: "task", workspace: repo.id, task: "notes" }, { origin: "https://evil.example" })).status, 403);
   assert.equal((await call(POST, tokens.alice, { action: "login", key: "anything-at-all-long-enough" })).status, 400, "no key login when hosted");
