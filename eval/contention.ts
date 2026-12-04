@@ -1,6 +1,6 @@
 /**
  * SQLite contention while a large project indexes. A second connection (as the web app, MCP server or watcher would
- * hold) edits authored intent and calls MCP search every 50 ms; the run reports their latency and any failures.
+ * hold) appends session findings and requests an MCP project briefing every 50 ms.
  * Usage: node eval/contention.ts [files]. Uses a scratch directory and database.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,33 +13,34 @@ import { localOperatorId } from "../core/accounts.ts";
 import { runNextIndex } from "../core/index-engine.ts";
 import { defaultIndexSettings, enqueueIndex, enqueueRefresh, indexJob } from "../core/index-jobs.ts";
 import { createMcp } from "../core/mcp.ts";
-import { editEntity } from "../core/service.ts";
 import { withStore } from "../core/store.ts";
 
 type Sample = { kind: "write" | "read"; ms: number; error?: string };
 if (!isMainThread) {
   const { database, workspace } = workerData as { database: string; workspace: string };
   const samples: Sample[] = [];
-  const server = createMcp(workspace, database, { scope: "read", actor: "Contention fixture", transport: "stdio" });
+  const server = createMcp(workspace, database, { scope: "propose", actor: "Contention fixture", transport: "stdio" });
   const client = new Client({ name: "sembrel-contention", version: "1.0.0" });
   const [cl, sv] = InMemoryTransport.createLinkedPair();
   await server.connect(sv);
   await client.connect(cl);
+  const start = await client.callTool({ name: "manage_session", arguments: { change: {
+    operation: "start", title: "Index contention fixture", objective: "Measure session activity during indexing.",
+  } } });
+  if (start.isError) throw new Error(JSON.stringify(start.content));
+  const session = JSON.parse((start.content as { text: string }[])[0].text) as { id: string };
   let stop = false;
   parentPort!.on("message", () => { stop = true; });
   for (let index = 0; !stop; index++) {
     for (const kind of ["write", "read"] as const) {
       const began = performance.now();
       try {
-        if (kind === "read") {
-          const reply = await client.callTool({ name: "search_knowledge", arguments: { query: "file-0", limit: 5 } });
-          if (reply.isError) throw new Error(JSON.stringify(reply.content));
-        } else {
-          withStore(store => {
-            const entity = store.entities(workspace)[0];
-            return editEntity(store, workspace, entity.id, { ...entity, expected: `Intent ${index}` });
-          }, database);
-        }
+        const reply = kind === "read"
+          ? await client.callTool({ name: "get_project_briefing", arguments: { budget: "compact" } })
+          : await client.callTool({ name: "manage_session", arguments: { change: {
+            operation: "record", kind: "note", sessionId: session.id, content: `Synthetic finding ${index}`,
+          } } });
+        if (reply.isError) throw new Error(JSON.stringify(reply.content));
         samples.push({ kind, ms: performance.now() - began });
       } catch (error) { samples.push({ kind, ms: performance.now() - began, error: (error as Error).message.slice(0, 80) }); }
     }
