@@ -7,6 +7,9 @@ import { Store, withStore, databasePath } from "../core/store.ts";
 import { installationKey } from "../core/auth.ts";
 import { configProblems, mode } from "../core/config.ts";
 import { contextForPath, impact, importContent, importRepo, locate, openLiveProject, overview, search, seedDemo, syncRepo } from "../core/service.ts";
+import { briefingBudgetInput, projectBriefing } from "../core/briefing.ts";
+import { sessionContext, sessionReadInput } from "../core/session-input.ts";
+import { deleteSession } from "../core/sessions.ts";
 import { expandContext, taskContext } from "../core/task-context.ts";
 import { changeImpact } from "../core/change-impact.ts";
 import { requirementCoverage } from "../core/coverage.ts";
@@ -40,6 +43,10 @@ Knowledge
   expand ID|path [...]         Full detail for entities or paths from task output
   search "terms"               Search knowledge
   feature "name or id"         Inspect a feature
+  briefing                     Project orientation [--budget compact|standard|expanded|TOKENS]
+  sessions [SESSION_ID]        List recent sessions or inspect findings [--limit N] [--offset N] [--before-id N]
+  handoff [HANDOFF_ID]         List open handoffs or inspect one [--query TEXT] [--limit N] [--offset N]
+  delete-session SESSION_ID    Permanently delete a session, its findings and handoffs (local)
   context path/to/file         Evidence and dependents for a file
   impact path/to/file          Mapped impact, intent, tests and drift signals [--entity for an ID or exact name]
   coverage                     Requirement coverage [--status discrepancy|stale|no-evidence|evidence]
@@ -66,7 +73,7 @@ try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { workspace: { type: "string" }, team: { type: "string" }, name: { type: "string" }, db: { type: "string" },
-      budget: { type: "string" }, status: { type: "string" }, committed: { type: "boolean" }, archive: { type: "boolean" }, ref: { type: "string" }, retrieval: { type: "string" }, model: { type: "string" },
+      budget: { type: "string" }, limit: { type: "string" }, offset: { type: "string" }, "before-id": { type: "string" }, query: { type: "string" }, status: { type: "string" }, committed: { type: "boolean" }, archive: { type: "boolean" }, ref: { type: "string" }, retrieval: { type: "string" }, model: { type: "string" },
       project: { type: "string" }, "agent-client": { type: "string" }, operation: { type: "string" }, approve: { type: "string" }, propose: { type: "boolean" },
       json: { type: "boolean" }, entity: { type: "boolean" }, explain: { type: "boolean" }, help: { type: "boolean", short: "h" }, "read-only": { type: "boolean" } },
   });
@@ -245,6 +252,22 @@ try {
         }
         case "search": return search(store, selected(store), requireArgument());
         case "feature": return locate(store, selected(store), requireArgument(), "feature");
+        case "briefing": {
+          const budget = values.budget !== undefined && /^\d+$/.test(values.budget) ? Number(values.budget) : values.budget;
+          return projectBriefing(store, selected(store), { budget: briefingBudgetInput.optional().parse(budget) });
+        }
+        case "sessions":
+        case "handoff": {
+          const number = option => option === undefined ? undefined : Number(option);
+          return sessionContext(store, selected(store), sessionReadInput.parse({
+            ...(command === "sessions" ? { sessionId: argument } : { handoffId: argument, handoffStatus: "open", query: values.query }),
+            limit: number(values.limit), offset: number(values.offset), beforeId: number(values["before-id"]),
+          }));
+        }
+        case "delete-session": {
+          if (mode() !== "local") throw new Error("Use the web application to delete hosted sessions.");
+          return deleteSession(store, { workspaceId: selected(store), sessionId: requireArgument(), actorId: "Local CLI" });
+        }
         case "context": {
           const workspace = selected(store);
           const entities = contextForPath(store, workspace, requireArgument());
