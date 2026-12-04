@@ -338,18 +338,18 @@ export interface Box { x: number; y: number; width: number; height: number }
 export interface GroupBox extends Box {
   id: string;
   scale: number;
-  sections: (Box & { name: string; total: number; counts: Record<Kind, number>; examples: string[] })[];
+  sections: (Box & { name: string; head: number; total: number; counts: Record<Kind, number>; examples: string[] })[];
   /**
    * Blocks retain their count and dominant kind so the structure is useful before tiles arrive.
    */
-  subgroups: (Box & { name: string; total: number; section: string; kind: Kind; counts: Record<Kind, number>; examples: string[] })[];
+  subgroups: (Box & { name: string; head: number; total: number; section: string; kind: Kind; counts: Record<Kind, number>; examples: string[] })[];
 }
 export interface MapLayout { positions: Map<string, Point>; groups: GroupBox[]; bounds: Box }
 
 export const NODE = { width: 204, height: 34, column: 252, row: 48 };
 const GROUP_GAP = 100;
 /** Frame metrics in map units. They do not scale with concepts, so headings keep a readable size at every zoom. */
-export const CARD = { pad: 10, head: 32, gap: 3, blockHead: 8, sectionHead: 22, sectionPad: 4, minBlock: { width: 40, height: 14 }, minScale: 0.012 };
+export const CARD = { pad: 10, head: 32, gap: 3, blockHead: 12, sectionHead: 22, sectionPad: 4, minScale: 0.012 };
 
 /**
  * Columns in dependency order (importers before what they import), at most `perColumn` tall, with barycentre
@@ -423,15 +423,15 @@ export function layered(members: Entity[], edges: Relationship[], perColumn: num
     for (let start = 0; start < layer.length; start += perColumn) {
       const slice = layer.slice(start, start + perColumn);
       slice.forEach((member, i) => positions.set(member.id, { x, y: i * NODE.row }));
-      height = Math.max(height, slice.length * NODE.row);
+      height = Math.max(height, (slice.length - 1) * NODE.row + NODE.height);
       x += NODE.column;
     }
   }
   const shelfColumns = Math.max(1, Math.round(x / NODE.column), Math.ceil(loose.length / perColumn));
-  const shelfTop = height ? height + NODE.row : 0;
+  const shelfTop = height ? height + NODE.row - NODE.height : 0;
   loose.forEach((member, i) => positions.set(member.id, { x: (i % shelfColumns) * NODE.column, y: shelfTop + Math.floor(i / shelfColumns) * NODE.row }));
   const width = Math.max(x, Math.min(loose.length, shelfColumns) * NODE.column) - (NODE.column - NODE.width);
-  const totalHeight = (loose.length ? shelfTop + Math.ceil(loose.length / shelfColumns) * NODE.row : height) - (NODE.row - NODE.height);
+  const totalHeight = loose.length ? shelfTop + (Math.ceil(loose.length / shelfColumns) - 1) * NODE.row + NODE.height : height;
   return { positions, width: Math.max(NODE.width, width), height: Math.max(NODE.height, totalHeight) };
 }
 
@@ -453,6 +453,7 @@ function shelve(sizes: { width: number; height: number }[], width: number, gap: 
 
 /** The card for an area: bounded by the square root of its size, never in proportion to it. */
 function cardSize(group: Group) {
+  if (group.members.length <= 3) return { width: 252, height: 240 };
   const magnitude = Math.sqrt(group.members.length);
   const width = Math.round(Math.min(1440, Math.max(480, magnitude * 11)) / 20) * 20;
   const height = Math.round(Math.min(920, Math.max(320, width * 0.66 + Math.min(100, group.subgroups.length * 4))) / 20) * 20;
@@ -460,25 +461,29 @@ function cardSize(group: Group) {
 }
 
 interface LaidBlock { index: number; label: string; members: string[]; width: number; height: number; local: Map<string, Point> }
-interface PackedBlock { block: LaidBlock; x: number; y: number; width: number; height: number }
-interface PackedSection { name: string; members: number; x: number; y: number; width: number; height: number; origin: Point; blocks: PackedBlock[] }
+interface PackedBlock extends Box { block: LaidBlock; head: number; pad: number }
+interface PackedSection extends Box { name: string; members: number; head: number; blocks: PackedBlock[] }
 
-/** Frames at scale `scale` inside a box `limit` wide. Headings and gaps keep their size; only concept grids scale. */
+/** Pack the content and its insets. A singleton's concept card supplies its own frame. */
 function packCard(sections: { name: string; members: number; blocks: LaidBlock[] }[], scale: number, limit: number) {
+  const gap = Math.min(CARD.gap, 14 * scale);
   const packed: PackedSection[] = sections.map(section => {
-    const framed = section.name !== "";
-    const pad = framed ? CARD.sectionPad : 0, head = framed ? CARD.sectionHead : 0;
-    const sizes = section.blocks.map(block => ({ width: Math.max(CARD.minBlock.width, block.width * scale),
-      height: Math.max(CARD.minBlock.height, block.height * scale) + (block.label ? CARD.blockHead : 0) }));
+    const framed = section.name !== "" && section.members > 1;
+    const pad = framed ? Math.min(CARD.sectionPad, 12 * scale) : 0;
+    const head = framed ? Math.min(CARD.sectionHead, 80 * scale) : 0;
+    const sizes = section.blocks.map(block => {
+      const inset = block.members.length === 1 ? 0 : Math.min(3, 8 * scale);
+      const title = block.label && block.members.length > 1 ? Math.min(CARD.blockHead, 30 * scale) : 0;
+      return { width: block.width * scale + 2 * inset, height: block.height * scale + title + 2 * inset, pad: inset, head: title };
+    });
     const widest = sizes.reduce((width, size) => Math.max(width, size.width), 0);
-    const area = sizes.reduce((sum, size) => sum + (size.width + CARD.gap) * (size.height + CARD.gap), 0);
+    const area = sizes.reduce((sum, size) => sum + (size.width + gap) * (size.height + gap), 0);
     const room = Math.max(widest, limit - pad * 2);
-    const inner = shelve(sizes, Math.min(room, Math.max(widest, Math.sqrt(area * 1.35))), CARD.gap);
+    const inner = shelve(sizes, Math.min(room, Math.max(widest, Math.sqrt(area * 1.35))), gap);
     return { name: section.name, members: section.members, x: 0, y: 0, width: inner.width + pad * 2, height: inner.height + pad + head,
-      origin: { x: pad, y: head }, blocks: section.blocks.map((block, i) => ({ block, x: pad + inner.offsets[i].x, y: head + inner.offsets[i].y,
-        width: sizes[i].width, height: sizes[i].height })) };
+      head, blocks: section.blocks.map((block, i) => ({ block, ...sizes[i], x: pad + inner.offsets[i].x, y: head + inner.offsets[i].y })) };
   });
-  const rows = shelve(packed, limit, CARD.gap);
+  const rows = shelve(packed, limit, gap);
   packed.forEach((section, i) => { section.x = rows.offsets[i].x; section.y = rows.offsets[i].y; });
   return { sections: packed, width: rows.width, height: rows.height };
 }
@@ -511,6 +516,12 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
       const members = block.members.map(id => index.byId.get(id)!);
       const perColumn = Math.max(4, Math.min(64, Math.ceil(Math.sqrt(members.length * NODE.column / NODE.row) / 1.5)));
       const result = layered(members, within.get(i) ?? [], perColumn);
+      if (members.length <= 3) {
+        const ordered = [...result.positions].sort(([, a], [, b]) => a.x - b.x || a.y - b.y);
+        return { index: i, label: block.label || block.name, members: block.members, width: NODE.width,
+          height: NODE.height + (members.length - 1) * NODE.row,
+          local: new Map(ordered.map(([id], row) => [id, { x: 0, y: row * NODE.row }])) };
+      }
       return { index: i, label: group.subgroups.length > 1 ? block.label || (block.section ? "" : block.name) : "", members: block.members,
         width: result.width, height: result.height, local: result.positions };
     });
@@ -538,7 +549,13 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
       chosen = fit(scale, innerWidth, innerHeight);
     }
     // Unreachable in practice: every attempt grows the card until the smallest scale fits.
-    if (!chosen) chosen = packCard(sections, CARD.minScale, width - CARD.pad * 2);
+    if (!chosen) {
+      scale = CARD.minScale;
+      chosen = packCard(sections, scale, width - CARD.pad * 2);
+    }
+    // Keep only the space the packed content needs, with a modest overview title allowance.
+    width = Math.ceil(Math.max(220, chosen.width + CARD.pad * 2));
+    height = Math.ceil(Math.max(76, chosen.height + CARD.head + CARD.pad));
     return { group, width, height, scale, packed: chosen };
   });
   // Much larger cards lead, so rows are not stretched by them; the rest follow in dependency order (groups that depend on
@@ -553,8 +570,7 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
   const packed = shelve(order.map(card => ({ width: card.width, height: card.height })), Math.sqrt(total * 2.1), GROUP_GAP);
   const boxes: GroupBox[] = order.map((card, i) => {
     const origin = packed.offsets[i];
-    const innerWidth = card.width - CARD.pad * 2, innerHeight = card.height - CARD.head - CARD.pad;
-    const at = { x: origin.x + CARD.pad + (innerWidth - card.packed.width) / 2, y: origin.y + CARD.head + (innerHeight - card.packed.height) / 2 };
+    const at = { x: origin.x + CARD.pad, y: origin.y + CARD.head };
     const sections: GroupBox["sections"] = [], subgroups: GroupBox["subgroups"] = [];
     const blocks = new Map<number, GroupBox["subgroups"][number]>();
     for (const section of card.packed.sections) {
@@ -562,8 +578,9 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
       const counts = emptyCounts(), examples: string[] = [];
       for (const placed of section.blocks) {
         const x = sectionBox.x + placed.x, y = sectionBox.y + placed.y;
-        const head = placed.block.label ? CARD.blockHead : 0;
-        for (const [id, point] of placed.block.local) positions.set(id, { x: round(x + point.x * card.scale), y: round(y + head + point.y * card.scale) });
+        for (const [id, point] of placed.block.local) positions.set(id, {
+          x: round(x + placed.pad + point.x * card.scale), y: round(y + placed.head + placed.pad + point.y * card.scale),
+        });
         const source = card.group.subgroups[placed.block.index];
         const tally = emptyCounts(), sample: string[] = [];
         for (const id of source.members) {
@@ -575,9 +592,9 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
         }
         const kind = kinds.reduce((best, item) => tally[item] > tally[best] ? item : best, "system" as Kind);
         blocks.set(placed.block.index, { name: placed.block.label, section: source.section, x: round(x), y: round(y), width: round(placed.width),
-          height: round(placed.height), total: source.members.length, kind, counts: tally, examples: sample });
+          height: round(placed.height), head: placed.head, total: source.members.length, kind, counts: tally, examples: sample });
       }
-      if (section.name) sections.push({ name: section.name, ...sectionBox, total: section.members, counts, examples });
+      if (section.name && section.members > 1) sections.push({ name: section.name, ...sectionBox, head: section.head, total: section.members, counts, examples });
     }
     for (let i = 0; i < card.group.subgroups.length; i++) if (blocks.has(i)) subgroups.push(blocks.get(i)!);
     return { id: card.group.id, x: origin.x, y: origin.y, width: card.width, height: card.height, scale: card.scale, sections, subgroups };

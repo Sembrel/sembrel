@@ -1,7 +1,7 @@
 /**
  * Drives the production graph in a real browser and captures what a person would see. Headed with --headed.
  *   node eval/graph-visual.ts "http://127.0.0.1:3100/?w=<workspace>&v=graph" --local --out dir --steps "shot:overview;zoom:0.4;shot:close"
- * Options: --size 1440x900 (default), --mobile, --light, --headed, --prefix name, --eval "js" (evaluated after the steps; result in the report). Steps run in order, separated by ";":
+ * Options: --size 1440x900 (default), --mobile, --light, --headed, --geometry (assert edges, rows and marker paint), --prefix name, --eval "js" (evaluated after the steps; result in the report). Steps run in order, separated by ";":
  *   shot:name            screenshot to <out>/<prefix>-<name>.png and print readability measurements
  *   zoom:z               wheel-zoom about the canvas centre until the camera is at zoom z
  *   pan:dx,dy            mouse-drag the map by (dx, dy) pixels
@@ -11,14 +11,17 @@
  *   key:k                press a key, for example [ or ] for history, 0 to fit
  *   theme:light|dark     set the theme
  *   press:selector       click the centre of the first element matching a CSS selector
+ *   expect:selector      fail unless an element matches the CSS selector
  *   wait:ms              pause
  *   state:name           print the level, zoom, history position and selected item
  * The report lists, per screenshot, the on-screen size of every visible area title (zoom-corrected) and whether it is clipped.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launch } from "./cdp.ts";
+import { checkGraphGeometry } from "./graph-geometry.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -71,7 +74,7 @@ const locate = (name: string) => evaluate<{ x: number; y: number } | null>(`(() 
   const canvas = document.querySelector('.graph-canvas').getBoundingClientRect(), needle = ${JSON.stringify(name.toLowerCase())};
   const nodes = [...document.querySelectorAll('.react-flow__node')];
   for (const node of nodes) {
-    const label = (node.querySelector('.area-head strong, .graph-label span')?.textContent ?? '').trim().toLowerCase();
+    const label = (node.querySelector('.area-head strong, .graph-label > span:last-child')?.textContent ?? '').trim().toLowerCase();
     if (!label.startsWith(needle)) continue;
     const head = node.querySelector('.area-head, .graph-label') ?? node, r = head.getBoundingClientRect();
     const x = r.x + Math.min(r.width / 2, 80), y = r.y + r.height / 2;
@@ -111,7 +114,9 @@ try {
     if (kind === "shot") {
       await measure(argument);
       const shot = await client.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(out, `${prefix}-${argument}.png`), Buffer.from(shot.data, "base64"));
+      const png = Buffer.from(shot.data, "base64");
+      writeFileSync(join(out, `${prefix}-${argument}.png`), png);
+      if (flag("--geometry")) report[`geometry:${argument}`] = await checkGraphGeometry(evaluate, client, png);
     } else if (kind === "zoom") await zoomTo(Number(argument));
     else if (kind === "pan") { const [dx, dy] = argument.split(",").map(Number); await drag(dx, dy); }
     else if (kind === "area" || kind === "click") {
@@ -146,6 +151,7 @@ try {
       await mouse("mouseMoved", at.x, at.y); await mouse("mousePressed", at.x, at.y); await mouse("mouseReleased", at.x, at.y);
       await delay(900);
     } else if (kind === "wait") await delay(Number(argument));
+    else if (kind === "expect") assert.ok(await evaluate(`Boolean(document.querySelector(${JSON.stringify(argument)}))`), `Missing ${argument}`);
     else if (kind === "state") {
       report[`state:${argument}`] = await evaluate(`({ level: document.querySelector('.graph-level')?.textContent,
         zoom: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a,

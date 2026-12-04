@@ -9,9 +9,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Crosshair, Expand, FileCode2, Layers, Maximize, Minus, Plus, Search, Shrink, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { kinds } from "../core/model.ts";
-import type { Entity, Kind, Relationship } from "../core/model.ts";
-import { CARD, NODE } from "../core/graph.ts";
+import type { Entity, Relationship } from "../core/model.ts";
+import { NODE } from "../core/graph.ts";
 import type { Box, Bundle, GroupSummary, GroupBox, Point } from "../core/graph.ts";
+import { graphLevel, graphRoutes } from "../core/graph-geometry.ts";
+import type { Route } from "../core/graph-geometry.ts";
 import { graphAreaPageSize, graphCells, graphDefaults, graphEdgeKey, graphMatches } from "../core/graph-delivery.ts";
 import type { Cell, GraphConcept, GraphFilters, GraphFocus, GraphMapOverview, GraphPoint } from "../core/graph-delivery.ts";
 import { EvidenceDialog, useEvidence, type Request } from "./evidence.tsx";
@@ -23,24 +25,13 @@ import { Empty, hrefFor, KindIcon, kindUi, Status } from "./ui.tsx";
  * Every area chooses its own level from how large it is on screen, so one view can mix them.
  * 0 Areas: the card summarises its concepts; bundled relationships connect cards.
  * 1 Structure: the card shows its sections (subsystems) and blocks (directories), labelled once they are big enough to read.
- * 2 Concepts: every concept in view as a lightweight footprint inside its block.
+ * 2 Concepts: viewport-bounded labelled rows, with batched outlines.
  * 3 Details: labelled concepts and individual relationships.
  * A card shows structure once it is wide enough on screen; concepts and details depend on how large a concept itself is
  * (the card's scale times the camera zoom). Each boundary has a gap between its way in and its way out, so a zoom that rests
  * near it never flickers. */
 const CARD_ENTER = 560;
-const enter = [0.26, 0.62], leave = [0.21, 0.52];
 const levelNames = ["Areas", "Structure", "Concepts", "Details"];
-/** `wide` is the card width, in screen pixels, at which structure appears; it shrinks to fit a narrow canvas such as a phone. */
-function areaLevel(level: number, card: number, concept: number, wide = CARD_ENTER) {
-  const leaving = wide * 0.84, readable = wide * 0.54, tiny = wide * 0.46;
-  let next = level;
-  // An area leaves the summary once its card is wide enough to hold structure, or its concepts are already large enough to read
-  // in a card that is itself big enough to matter (small cards in a crowded overview stay summaries).
-  while (next < 3 && (next === 0 ? card >= wide || (concept >= enter[0] && card >= readable) : concept >= enter[next - 1])) next++;
-  while (next > 0 && (next === 1 ? (card < leaving && concept < leave[0]) || card < tiny : concept < leave[next - 2])) next--;
-  return next;
-}
 /**
  * Links between areas drawn on the map. Every link is a long stroke the GPU re-rasterizes while the camera moves, and a hundred
  * of them are a tangle, so the strongest few are drawn; selecting an area adds all of its own links, and its inspector lists every
@@ -48,24 +39,29 @@ function areaLevel(level: number, card: number, concept: number, wide = CARD_ENT
  */
 const linkBudget = (areas: number) => Math.min(30, Math.max(16, areas * 2));
 const MAP_FIT = 2.5;
+const VIEW_MARGIN = 0.22;
 
 type Mode = { kind: "map" } | { kind: "focus"; id: string; hops: 1 | 2; direction: "both" | "in" | "out"; expanded: string[] }
   | { kind: "path"; from: string; to: string };
 type Place = { mode: Mode; selected: string | null; filters: GraphFilters; areas: Record<string, boolean>; inspected?: Relationship; page: number; panel: "left" | "right" };
 type ConceptData = { entity: GraphPoint; scale: number };
-type AreaData = { group: GroupSummary; box: GroupBox; level: number; blocks?: Map<Kind, string> };
-type EdgeData = { width: number; label: string; relationship?: Relationship };
+type Rows = { path: string; labels: { id: string; x: number; y: number; text: string }[] };
+type AreaData = { group: GroupSummary; box: GroupBox; level: number; rows?: Rows; ready: boolean };
+type EdgeData = { width: number; label: string; relationship?: Relationship; route: Route; marker: string };
 
 /* ---------- Nodes and edges ---------- */
 
 /** The face is drawn at the concept's natural size and scaled to the area's scale; the node box around it is already scaled. */
-const ConceptNode = memo(function ConceptNode({ data }: NodeProps<Node<ConceptData>>) {
-  const { kind, name } = data.entity;
-  // Keep the route tail visible so handlers in the same directory have distinct labels.
+function shortRoute(name: string, limit: number) {
   const route = name.match(/^([A-Z]+ )?(\/\S+)$/);
   const segments = route?.[2].split("/").filter(Boolean);
-  const label = route && segments && segments.length > 2 && name.length > 20
+  return route && segments && segments.length > 2 && name.length > limit
     ? `${route[1] ?? ""}…/${segments.slice(-2).join("/")}` : name;
+}
+
+const ConceptNode = memo(function ConceptNode({ data }: NodeProps<Node<ConceptData>>) {
+  const { kind, name } = data.entity;
+  const label = shortRoute(name, 20);
   return <>
     <Handle type="target" position={Position.Left} isConnectable={false} />
     <span className="concept-face" data-tip={label !== name ? name : undefined}
@@ -93,85 +89,92 @@ function Distribution({ counts }: { counts: GroupSummary["counts"] }) {
  * frames inside the card (named once big enough to read, fading in by their size on screen); level 2 adds concept
  * footprints. The frames stay mounted as detail increases, so only what is new is added.
  */
-const sideHandles = [["l", Position.Left], ["r", Position.Right], ["t", Position.Top], ["b", Position.Bottom]] as const;
 const AreaNode = memo(function AreaNode({ data }: NodeProps<Node<AreaData>>) {
-  const { group, box, level, blocks } = data;
+  const rowId = useId();
+  const { group, box, level, rows, ready } = data;
   const total = group.total;
   const framed = level >= 1;
+  const summary = level === 1 || !ready;
   const parts = group.sections.length ? group.sections : group.subgroups;
   return <>
-    {sideHandles.map(([id, position]) => <Handle key={`in-${id}`} id={`in-${id}`} type="target" position={position} isConnectable={false} />)}
+    <Handle type="target" position={Position.Left} isConnectable={false} />
     <svg className="area-frames" width={box.width} height={box.height} aria-hidden="true">
-      <rect className="area-outline" x={0.5} y={0.5} width={box.width - 1} height={box.height - 1} />
+      <rect className="area-outline" width={box.width} height={box.height} />
       {framed && box.sections.map(section => <rect key={section.name} className="frame section" style={frameWidth(section.width)}
         x={section.x - box.x} y={section.y - box.y} width={section.width} height={section.height} />)}
-      {framed && box.subgroups.map((block, index) => <rect key={index} className="frame block" style={frameWidth(block.width)}
+      {framed && box.subgroups.length > 1 && box.subgroups.map((block, index) => (summary || block.total > 1) && <rect key={index} className="frame block" style={frameWidth(block.width)}
         x={block.x - box.x} y={block.y - box.y} width={block.width} height={block.height} />)}
-      {level === 2 && blocks && [...blocks].map(([kind, path]) => <path key={kind} className={kind} d={path} />)}
+      {rows && <>
+        <path id={`${rowId}-faces`} className="graph-row-faces" d={rows.path} />
+        <defs><clipPath id={`${rowId}-clip`}><use href={`#${rowId}-faces`} /></clipPath></defs>
+        <g clipPath={`url(#${rowId}-clip)`}>
+          <text className="graph-row-names" dominantBaseline="central" transform={`scale(${box.scale})`}
+            style={{ "--row-scale": box.scale } as CSSProperties}>
+            {rows.labels.map(label => <tspan key={label.id} x={label.x} y={label.y} dy="-.28em">{label.text}</tspan>)}
+          </text>
+        </g>
+      </>}
     </svg>
-    <div className="area-head"><strong>{group.name}</strong><span>{total.toLocaleString()}</span>
+    <div className="area-head" style={{ "--area-width": box.width, "--area-height": box.height } as CSSProperties}>
+      <strong>{group.name}</strong><span>{total.toLocaleString()}</span>
       {group.basis === "knowledge" && <em>Product knowledge</em>}</div>
-    {!framed && <div className="area-summary">
+    {!framed && <div className="area-summary" style={{ "--area-height": box.height } as CSSProperties}>
       <Distribution counts={group.counts} />
+      {total === 1 ? <p className="area-single-name">{box.subgroups[0]?.examples[0]}</p> :
+      <>
       <p>{kinds.filter(kind => group.counts[kind]).map(kind => `${group.counts[kind].toLocaleString()} ${(group.counts[kind] === 1 ? kindUi[kind].singular : kindUi[kind].label).toLowerCase()}`).join(" · ")}</p>
       {group.sections.length > 1 ? <ul className="area-parts" aria-label="Subsystems">{group.sections.slice(0, 8).map(part => <li key={part.name}>
         <span>{part.name}</span><i style={{ "--share": part.total / group.sections[0].total } as CSSProperties} /><small>{part.total.toLocaleString()}</small></li>)}
         {group.sections.length > 8 && <li className="area-more">{group.sections.length - 8} more</li>}</ul>
         : parts.length > 1 && <p className="area-subs">{parts.slice(0, 4).map(part => part.name || "Other").join(", ")}{parts.length > 4 ? `, ${parts.length - 4} more` : ""}</p>}
+      </>}
     </div>}
-    {framed && box.sections.map(section => <div key={section.name} className="frame-label section" style={frameStyle(section, box, CARD.sectionHead)}>
+    {framed && box.sections.map(section => <div key={section.name} className="frame-label section" style={frameStyle(section, box, section.head)}>
       <div className="frame-heading"><strong>{section.name}</strong><small>{section.total.toLocaleString()}</small>
         <Distribution counts={section.counts} /></div>
-      {level === 1 && section.examples.length > 0 && <div className="section-examples">{section.examples.join(" · ")}
+      {summary && section.examples.length > 0 && <div className="section-examples">{section.examples.join(" · ")}
         {section.total > section.examples.length && ` · +${(section.total - section.examples.length).toLocaleString()}`}</div>}
     </div>)}
-    {framed && box.subgroups.map((block, index) => (level === 1 || block.name) && <div key={index} className="frame-label block"
-      style={frameStyle(block, box, level === 1 ? block.height : CARD.blockHead)}>
+    {framed && box.subgroups.map((block, index) => (summary || block.head > 0) && <div key={index} className="frame-label block"
+      style={frameStyle(block, box, summary ? block.height : block.head)}>
       <div className="frame-heading">
-        {level === 1 && <KindIcon kind={block.kind} size={12} />}
-        {block.name && <strong>{block.name}</strong>}
-        <small>{block.total.toLocaleString()}{!block.name && (block.total === 1 ? " concept" : " concepts")}</small>
+        {summary && <KindIcon kind={block.kind} size={12} />}
+        {block.total === 1 ? <strong>{block.examples[0]}</strong> : <>
+          {block.name && <strong>{block.name}</strong>}
+          <small>{block.total.toLocaleString()}{!block.name && " concepts"}</small>
+        </>}
       </div>
-      {level === 1 && block.total > 1 && <div className="block-summary">
+      {summary && block.total > 1 && <div className="block-summary">
         <Distribution counts={block.counts} />
         {block.examples.map(name => <span key={name}>{name}</span>)}
         {block.total > block.examples.length && <small>+{(block.total - block.examples.length).toLocaleString()} more</small>}
       </div>}
     </div>)}
-    {sideHandles.map(([id, position]) => <Handle key={`out-${id}`} id={`out-${id}`} type="source" position={position} isConnectable={false} />)}
+    <Handle type="source" position={Position.Right} isConnectable={false} />
   </>;
 });
 
-/** The unit vector pointing into a node from the side an edge arrives at. */
-const inward = { [Position.Left]: [1, 0], [Position.Right]: [-1, 0], [Position.Top]: [0, 1], [Position.Bottom]: [0, -1] } as const;
+const sidePosition = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom };
 
 /**
- * One path and its own arrowhead, so the arrow follows the edge's colour; labels are plain text, never measured. Links between
- * areas arrive at whichever side of the card faces their source (see `facing`), so the arrowhead is drawn along that direction.
+ * The boundary port is the cubic's endpoint. The SVG marker shares its tangent, stroke scale and colour.
  */
-const SemaEdge = memo(function SemaEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, data }: EdgeProps<Edge<EdgeData>>) {
-  const [dx, dy] = inward[targetPosition];
-  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX: targetX - 6 * dx, targetY: targetY - 6 * dy, targetPosition });
-  const arrow = `M${targetX},${targetY}L${targetX - 7 * dx - 3.5 * dy},${targetY - 7 * dy + 3.5 * dx}L${targetX - 7 * dx + 3.5 * dy},${targetY - 7 * dy - 3.5 * dx}z`;
+const SemaEdge = memo(function SemaEdge({ data, source, target }: EdgeProps<Edge<EdgeData>>) {
+  if (!data) return null;
+  const { start, end } = data.route;
+  const [path, labelX, labelY] = getBezierPath({
+    sourceX: start.x, sourceY: start.y, sourcePosition: sidePosition[start.side],
+    targetX: end.x, targetY: end.y, targetPosition: sidePosition[end.side],
+  });
+  const labelSpace = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y));
   return <>
-    <path d={path} className="sema-path" style={{ "--sw": data?.width ?? 1.15 } as CSSProperties} />
-    {data?.relationship && <path d={path} className="sema-edge-hit" />}
-    <path d={arrow} className="sema-arrow" style={{ transformBox: "view-box", transformOrigin: `${targetX}px ${targetY}px` }} />
-    {data?.label && <text x={labelX} y={labelY} className="sema-edge-label" textAnchor="middle" dominantBaseline="middle">{data.label}</text>}
+    <path d={path} className="sema-path" markerEnd={`url(#${data.marker})`} data-source={source} data-target={target}
+      style={{ "--sw": data.width } as CSSProperties} />
+    {data.relationship && <path d={path} className="sema-edge-hit" />}
+    {data.label && <text x={labelX} y={labelY} className="sema-edge-label" textAnchor="middle" dominantBaseline="middle"
+      style={{ "--label-space": labelSpace, "--label-width": 20 + data.label.length * 7 } as CSSProperties}>{data.label}</text>}
   </>;
 });
-
-/**
- * Which sides of two cards face each other: a link leaves one card and enters the other through the sides that look at one
- * another, so links between neighbours are short and do not cross the cards between them.
- */
-function facing(from: GroupBox, to: GroupBox): { sourceHandle: string; targetHandle: string } {
-  const dx = to.x + to.width / 2 - (from.x + from.width / 2), dy = to.y + to.height / 2 - (from.y + from.height / 2);
-  if (Math.abs(dx) / (from.width + to.width) >= Math.abs(dy) / (from.height + to.height)) {
-    return dx >= 0 ? { sourceHandle: "out-r", targetHandle: "in-l" } : { sourceHandle: "out-l", targetHandle: "in-r" };
-  }
-  return dy >= 0 ? { sourceHandle: "out-b", targetHandle: "in-t" } : { sourceHandle: "out-t", targetHandle: "in-b" };
-}
 
 const nodeTypes = { concept: ConceptNode, area: AreaNode };
 const edgeTypes = { sema: SemaEdge };
@@ -271,17 +274,13 @@ function makeNode(point: GraphPoint, selected: string | null, focus: string | un
     ariaLabel: `${kindUi[point.kind].singular}: ${point.name}` };
 }
 
-function makeEdge(id: string, from: string, to: string, label: string, cls: string, width: number, relationship?: Relationship,
-  handles?: { sourceHandle: string; targetHandle: string }): Edge {
-  return { id, source: from, target: to, ...handles, type: "sema", data: { label, width, relationship } satisfies EdgeData,
-    className: `sema-edge ${cls}`, selectable: false, focusable: false, interactionWidth: 0 };
-}
+type LinkDraft = { key: object; id: string; source: string; target: string; label: string; cls: string; width: number; relationship?: Relationship };
 
 /* Node and edge objects are reused while nothing they draw changes. React Flow then keeps the node's measured internals
  * (no handle re-measurement) and skips re-rendering it, so a camera window change only touches what entered or left the
  * view. Keys are the data objects themselves, which tiles, the overview and focus answers keep stable. */
 const conceptNodes = new WeakMap<GraphPoint, { key: string; node: Node }>();
-const areaNodes = new WeakMap<GroupBox, { key: string; group: GroupSummary; points?: GraphPoint[]; blocks?: Map<Kind, string>; node: Node }>();
+const areaNodes = new WeakMap<GroupBox, { key: string; group: GroupSummary; points?: GraphPoint[]; rows?: Rows; node: Node }>();
 const linkEdges = new WeakMap<object, { key: string; edge: Edge }>();
 const sameItems = <T,>(a?: readonly T[], b?: readonly T[]) =>
   a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((item, index) => item === b[index]));
@@ -295,48 +294,60 @@ function conceptNode(point: GraphPoint, selected: string | null, focus: string |
   return node;
 }
 
-// A single path per kind and area. Use the same silhouettes as the reader's kind glyphs.
-function blockPaths(box: GroupBox, points: GraphPoint[]) {
-  const blocks = new Map<Kind, string>();
-  const radius = round(10 * box.scale), half = round(radius / 2);
-  const glyph = {
-    feature: `m-${radius} -${radius}h${radius * 2}v${radius * 2}h-${radius * 2}z`,
-    system: `m0 -${radius}l${radius} ${half}v${radius}l-${radius} ${half} -${radius} -${half}v-${radius}z`,
-    requirement: `m-${radius} 0a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z m${half} 0a${half} ${half} 0 1 0 ${half * 2} 0a${half} ${half} 0 1 0 -${half * 2} 0z`,
-    decision: `m0 -${radius}l${radius} ${radius} -${radius} ${radius} -${radius} -${radius}z`,
-  };
-  for (const point of points) {
-    const x = round(point.x - box.x + NODE.width * box.scale / 2);
-    const y = round(point.y - box.y + NODE.height * box.scale / 2);
-    blocks.set(point.kind, `${blocks.get(point.kind) ?? ""}M${x} ${y}${glyph[point.kind]}`);
-  }
-  return blocks;
+// One compound outline path and one text element per area. Only visible, readable rows receive text runs.
+function conceptRows(box: GroupBox, points: GraphPoint[]): Rows {
+  const { scale } = box;
+  const w = round(NODE.width * scale), h = round(NODE.height * scale);
+  const r = round(5 * scale), straight = round(w - 2 * r), side = round(h - 2 * r);
+  const corner = `q${r} 0 ${r} ${r}v${side}q0 ${r} -${r} ${r}`;
+  const commands = `h${straight}${corner}h-${straight}q-${r} 0 -${r} -${r}v-${side}q0 -${r} ${r} -${r}z`;
+  const paths: string[] = [];
+  const labels = points.map(point => {
+    const x = round(point.x - box.x), y = round(point.y - box.y);
+    paths.push(`M${round(x + r)} ${y}${commands}`);
+    const name = shortRoute(point.name, 13);
+    let room = 12, text = "";
+    for (const char of name) {
+      room -= char.charCodeAt(0) <= 127 ? 1 : 2;
+      if (room < 0) { text += "…"; break; }
+      text += char;
+    }
+    return { id: point.id, x: round(x / scale + 10), y: round(y / scale + NODE.height / 2), text };
+  });
+  return { path: paths.join(""), labels };
 }
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-function areaNode(box: GroupBox, group: GroupSummary, points: GraphPoint[] | undefined, level: number, selected: boolean): Node {
+function areaNode(box: GroupBox, group: GroupSummary, points: GraphPoint[] | undefined, level: number, selected: boolean, hasCards: boolean): Node {
   const drawn = level === 2 ? points : undefined;
-  const key = `${level}:${selected}`;
+  const ready = Boolean(drawn?.length || hasCards);
+  const key = `${level}:${selected}:${ready}`;
   const kept = areaNodes.get(box);
   const unchanged = kept !== undefined && sameItems(kept.points, drawn);
   if (unchanged && kept.key === key && kept.group === group) return kept.node;
-  const blocks = unchanged ? kept.blocks : drawn && blockPaths(box, drawn);
+  const rows = unchanged ? kept.rows : drawn && conceptRows(box, drawn);
   const node: Node = { id: box.id, type: "area", position: { x: box.x, y: box.y }, width: box.width, height: box.height, draggable: false,
-    data: { group, box, level, blocks } satisfies AreaData, selected,
-    zIndex: level > 0 ? -1 : 0, className: `sema-area level-${level} ${group.basis}${selected ? " is-selected" : ""}`,
+    data: { group, box, level, rows, ready } satisfies AreaData, selected,
+    zIndex: level > 0 ? -1 : 0, className: `sema-area level-${level} ${group.basis}${group.total <= 3 ? " is-compact" : ""}${selected ? " is-selected" : ""}`,
     ariaLabel: `Area: ${group.name}, ${group.total} concepts` };
-  areaNodes.set(box, { key, group, points: drawn, blocks, node });
+  areaNodes.set(box, { key, group, points: drawn, rows, node });
   return node;
 }
 
-function linkEdge(source: object, id: string, from: string, to: string, label: string, cls: string, width: number, relationship?: Relationship,
-  handles?: { sourceHandle: string; targetHandle: string }): Edge {
-  const key = `${id}|${cls}|${label}|${width}|${handles?.sourceHandle ?? ""}`;
-  const kept = linkEdges.get(source);
-  if (kept?.key === key) return kept.edge;
-  const edge = makeEdge(id, from, to, label, cls, width, relationship, handles);
-  linkEdges.set(source, { key, edge });
-  return edge;
+function routeLinks(drafts: LinkDraft[], nodes: Node[], marker: string): Edge[] {
+  const boxes = new Map(nodes.map(node => [node.id, { ...node.position, width: node.width!, height: node.height! }]));
+  const routes = graphRoutes(drafts, boxes);
+  return drafts.flatMap(({ key: identity, id, source, target, label, cls, width, relationship }) => {
+    const route = routes.get(id);
+    if (!route) return [];
+    const key = JSON.stringify([id, source, target, cls, label, width, route, marker]);
+    const kept = linkEdges.get(identity);
+    if (kept?.key === key) return [kept.edge];
+    const edge: Edge = { id, source, target, type: "sema", data: { label, width, route, marker, relationship } satisfies EdgeData,
+      zIndex: relationship ? 0 : -2, className: `sema-edge ${cls}`, selectable: false, focusable: false, interactionWidth: 0 };
+    linkEdges.set(identity, { key, edge });
+    return [edge];
+  });
 }
 
 type FlowHandlers = {
@@ -386,6 +397,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
   const [trail, setTrail] = useState(initial);
   const trailRef = useRef(trail);
   const token = useId();
+  const arrowMarker = `${token}-arrow`;
   const sequence = useRef(0);
   const intent = useRef<CameraIntent | null>(initialFocus ? { key: 0, kind: "focus" } : null);
   const instance = useRef<ReactFlowInstance<Node, Edge> | null>(null);
@@ -442,8 +454,12 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     let area: string | undefined, section: string | undefined;
     const centre = { x: visible.x + visible.width / 2, y: visible.y + visible.height / 2, width: 0, height: 0 };
     const wide = Math.min(CARD_ENTER, width * 0.8);
+    const tall = Math.max(1, Math.min(460, height * 0.78));
     const levels = boxes.map((box, index) => {
-      const level = meets(box, visible) ? areaLevel(old.levels[index] ?? 0, box.width * camera.zoom, box.scale * camera.zoom, wide) : 0;
+      const shownWidth = box.width * camera.zoom, shownHeight = box.height * camera.zoom;
+      const structureSpan = shownWidth >= 160 ? Math.max(shownWidth, shownHeight * wide / tall) : shownWidth;
+      const level = meets(box, visible) ? graphLevel(old.levels[index] ?? 0, structureSpan, box.scale * camera.zoom,
+        (groups.get(box.id)?.total ?? Infinity) <= 3, wide) : 0;
       if (level > 0 && meets(box, centre)) {
         area = box.id;
         section = box.sections.find(frame => meets(frame, centre))?.name;
@@ -461,11 +477,11 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       startTransition(() => setViewportWindow(next));
       return;
     }
-    const box = detailed ? addMargin(visible, 0.22) : null;
+    const box = detailed ? addMargin(visible, VIEW_MARGIN) : null;
     const next: Geometry = { level: deepest, levels: changed ? levels : old.levels, box, cells: box ? graphCells(box, boxes, index => levels[index] >= 2) : emptyCells, area, section };
     geometry.current = next;
     startTransition(() => setViewportWindow(next));
-  }, [overview.boxes]);
+  }, [groups, overview.boxes]);
 
   /**
    * Promotes the viewport to its own compositor layer while the camera only translates. Without it, every pan frame
@@ -680,45 +696,55 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
   const { levels, box: renderBox } = viewport;
   const view = useMemo(() => {
     const links = new Map<string, Relationship>();
-    const nodes: Node[] = [], edges: Edge[] = [];
+    const nodes: Node[] = [], edges: LinkDraft[] = [];
     const focusMode = mode.kind !== "map" && Boolean(focus);
     const isVisible = (point: GraphPoint) => filters.kind === "all" || point.kind === filters.kind;
-    const addLink = (edge: Relationship) => {
+    const addLink = (edge: Relationship, source = edge.from, target = edge.to) => {
       const id = graphEdgeKey(edge);
       if (links.has(id)) return;
       links.set(id, edge);
-      edges.push(linkEdge(edge, id, edge.from, edge.to, edge.label,
-        `${edge.origin}${mode.kind === "path" ? " is-path" : ""}${inspected && id === graphEdgeKey(inspected) ? " is-inspected" : ""}`, 1.1, edge));
+      edges.push({ key: edge, id, source, target, label: edge.label, width: 1.25, relationship: edge,
+        cls: `${edge.origin}${source !== edge.from || target !== edge.to ? " mixed" : ""}${mode.kind === "path" ? " is-path" : ""}${inspected && id === graphEdgeKey(inspected) ? " is-inspected" : ""}` });
     };
     if (focusMode && focus) {
       for (const point of focus.points) nodes.push(conceptNode(point, selected, mode.kind === "focus" ? mode.id : undefined, 1));
       const context = focus.edges.filter(edge => edge.from === selected || edge.to === selected);
       for (const edge of context.concat(focus.edges)) if (edges.length < 320) addLink(edge);
-      return { nodes, edges, links, footprints: noPoints };
+      return { nodes, edges: routeLinks(edges, nodes, arrowMarker), links, footprints: noPoints };
     }
     const levelOf = (index: number) => levels[index] ?? 0;
     const byArea = new Map<string, GraphPoint[]>();
-    const detailed: GraphPoint[] = [];
+    const detailed: GraphPoint[] = [], medium: GraphPoint[] = [];
     if (renderBox) for (const point of tilePoints) {
       const index = areaIndex.get(point.area);
       const level = index === undefined || place.areas[point.area] === false ? 0 : levelOf(index);
       if (level < 2 || !isVisible(point) || !within(point, renderBox, overview.boxes[index!].scale)) continue;
-      if (level === 3) { detailed.push(point); continue; }
+      (level === 3 ? detailed : medium).push(point);
+    }
+    const center = renderBox && { x: renderBox.x + renderBox.width / 2, y: renderBox.y + renderBox.height / 2 };
+    const distance = (point: GraphPoint) => center ? (point.x - center.x) ** 2 + (point.y - center.y) ** 2 : 0;
+    if (medium.length > 480) medium.sort((a, b) => distance(a) - distance(b));
+    const footprints = medium.slice(0, 480);
+    for (const point of footprints) {
       const group = byArea.get(point.area);
       if (group) group.push(point); else byArea.set(point.area, [point]);
     }
-    const footprints = [...byArea.values()].flat();
-    const center = renderBox && { x: renderBox.x + renderBox.width / 2, y: renderBox.y + renderBox.height / 2 };
-    const distance = (point: GraphPoint) => center ? (point.x - center.x) ** 2 + (point.y - center.y) ** 2 : 0;
     if (detailed.length > 260) detailed.sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || distance(a) - distance(b));
-    const drawn = new Set(detailed.slice(0, 260).map(point => point.id));
-    for (const point of detailed.slice(0, 260)) nodes.push(conceptNode(point, selected, undefined, overview.boxes[areaIndex.get(point.area)!].scale));
+    const cards = detailed.slice(0, 260);
+    const drawn = new Set(cards.map(point => point.id)), detailAreas = new Set(cards.map(point => point.area));
+    for (const point of cards) nodes.push(conceptNode(point, selected, undefined, overview.boxes[areaIndex.get(point.area)!].scale));
 
     overview.boxes.forEach((box, index) => nodes.push(areaNode(box, groups.get(box.id)!, byArea.get(box.id),
-      place.areas[box.id] === false ? 0 : levelOf(index), selected === box.id)));
+      place.areas[box.id] === false ? 0 : levelOf(index), selected === box.id, detailAreas.has(box.id))));
     if (drawn.size) {
-      const related = conceptData ? [...conceptData.outgoing, ...conceptData.incoming].map(item => item.edge) : [];
-      for (const edge of related) if (drawn.has(edge.from) && drawn.has(edge.to)) addLink(edge);
+      const window = renderBox && addMargin(renderBox, -VIEW_MARGIN / (1 + 2 * VIEW_MARGIN));
+      if (conceptData && drawn.has(conceptData.point.id)) for (const { edge, other } of [...conceptData.outgoing, ...conceptData.incoming]) {
+        const index = areaIndex.get(other.area);
+        const endpoint = drawn.has(other.id) ? other.id :
+          index !== undefined && window && other.area !== conceptData.point.area && meets(overview.boxes[index], window) &&
+          (levelOf(index) < 3 || place.areas[other.area] === false) ? other.area : null;
+        if (endpoint) addLink(edge, edge.from === other.id ? endpoint : edge.from, edge.to === other.id ? endpoint : edge.to);
+      }
       for (const tile of tiles.tiles) for (const edge of tile.edges) {
         if (edges.length >= 320) break;
         if (drawn.has(edge.from) && drawn.has(edge.to) && graphMatches(edge, filters)) addLink(edge);
@@ -726,12 +752,11 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     }
     const budget = linkBudget(overview.groups.length);
     for (const item of bundles.filter((item, index) => index < budget || item.from === selected || item.to === selected)) {
-      const from = boxes.get(item.from), to = boxes.get(item.to);
-      edges.push(linkEdge(item, `bundle:${item.from}>${item.to}`, item.from, item.to,
-        String(item.count), `bundle${item.authored === item.count ? " manual" : ""}`, 1 + Math.min(4, Math.log2(item.count + 1) * 0.7), undefined, from && to ? facing(from, to) : undefined));
+      edges.push({ key: item, id: `bundle:${item.from}>${item.to}`, source: item.from, target: item.to,
+        label: String(item.count), cls: `bundle${item.authored === item.count ? " manual" : ""}`, width: 1.15 + Math.min(1.2, Math.log2(item.count + 1) * 0.18) });
     }
-    return { nodes, edges, links, footprints };
-  }, [tiles.tiles, tilePoints, levels, renderBox, place.areas, focus, mode, selected, filters, inspected, overview.boxes, overview.groups.length, areaIndex, boxes, groups, bundles, conceptData]);
+    return { nodes, edges: routeLinks(edges, nodes, arrowMarker), links, footprints };
+  }, [tiles.tiles, tilePoints, levels, renderBox, place.areas, focus, mode, selected, filters, inspected, overview.boxes, overview.groups.length, areaIndex, groups, bundles, conceptData, arrowMarker]);
 
   const emphasized = useCallback((id: string | null) => {
     const root = canvas.current;
@@ -877,6 +902,11 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       {pathStart ? <button className="text-button" onClick={() => { setQuery(""); setPathStart(null); }}>Cancel</button>
         : <button className="text-button" onClick={returnToMap}>Return to map</button>}</div>}
     <div className={`graph-canvas level-${viewport.level}`} ref={canvas} onPointerDownCapture={interrupt} onTouchStartCapture={interrupt}>
+      <svg className="graph-definitions" width="0" height="0" aria-hidden="true"><defs>
+        <marker id={arrowMarker} viewBox="0 0 8 8" refX="8" refY="4" orient="auto" markerUnits="strokeWidth" markerWidth="6" markerHeight="6" overflow="visible">
+          <path d="M0 0 8 4 0 8Z" fill="context-stroke" />
+        </marker>
+      </defs></svg>
       <ReactFlow nodes={view.nodes} edges={view.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false}
         edgesFocusable={false} elevateNodesOnSelect={false} elevateEdgesOnSelect={false} deleteKeyCode={null} zoomOnDoubleClick={false} zoomOnScroll={false}
         zoomOnPinch minZoom={minZoom} maxZoom={maxZoom} panOnDrag={panOnDrag} paneClickDistance={5} proOptions={proOptions}

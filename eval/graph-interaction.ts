@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { waitForDebugPort } from "./cdp.ts";
 
 const args = process.argv.slice(2);
 const labelAt = args.indexOf("--label");
@@ -119,13 +120,7 @@ type Sample = { frames: number[]; loaf: { duration: number; blocking: number; st
 
 let cdp: Cdp | undefined;
 try {
-  let port = "";
-  for (let attempt = 0; attempt < 100 && !port; attempt++) {
-    const file = join(profile, "DevToolsActivePort");
-    if (existsSync(file)) port = readFileSync(file, "utf8").split("\n")[0].trim();
-    else await delay(100);
-  }
-  if (!port) throw new Error("Chrome did not open a debugging port.");
+  const port = await waitForDebugPort(profile);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
   const page = targets.find(target => target.type === "page");
   if (!page) throw new Error("No page target.");

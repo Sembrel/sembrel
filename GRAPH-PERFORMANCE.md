@@ -358,3 +358,40 @@ The [before and after screenshots](design/graph/craft/) use the public 10,000-co
 Production browser checks also used Fieldnotes, a committed Sembrel snapshot, a locally indexed VS Code fork, and 50- and 100,000-concept synthetic fixtures. The local fork captures stayed outside version control. Fieldnotes opened a real indexed source excerpt from its concept inspector. Minimum secondary and tertiary text contrast over the page, panel, raised, and hover surfaces was 7.12:1 and 4.80:1 in dark mode and 7.24:1 and 4.64:1 in light mode. The graph retains layout whitespace where packed groups leave gaps. Small frames need zoom before their labels can fit.
 
 Fieldnotes, the Sembrel snapshot, and the 10,000-concept fixture were checked at 1440 × 900, 1920 × 1080, 1280 × 800, and 390 × 844 in both themes. The 102 captures in this matrix fit horizontally. Selecting a batched concept glyph opened its concept inspector. Back and Forward restored the inspection and dependency-path views with their previous camera positions. The 390 × 844 checks used Chromium mobile emulation.
+
+## Graph geometry and sparse layouts (December 2026)
+
+The previous renderer ended the cubic six map units before the measured handle. It then independently scaled a triangle around an SVG transform origin. At deeper zoom, the stroke, early cubic endpoint, and arrow tip diverged. React Flow's measured handle coordinates can also end outside the visible card. The new renderer uses the outer box on the chosen side, orders ports along that side, and ends the cubic at the port. A single SVG marker uses `orient="auto"`, a tip-aligned reference point, and `markerUnits="strokeWidth"`, so the arrow shares the path's tangent and the stroke's counter-scale. Bundles run underneath the area surfaces. Mixed links for a selected concept terminate at a visible area boundary when the other endpoint is still aggregated. Selection and inspection retain the underlying relationship.
+
+Sparse blocks used fixed 40 × 14 minimums after their content was scaled down, before adding a header. At a scale of 0.024, a single concept occupies about 4.9 × 0.8 map units. The area card also retained its full fitting budget and centred the packed content. Blocks now use the actual grid bounds plus scale-aware padding, areas shrink to those packed bounds, and a single concept supplies its own inner card. Map coordinates stay fixed through semantic zoom. The intermediate representation shows concise names on one batched outline path and one SVG text element per visible area, with a 480-row budget. Labels use local card coordinates and a shared clip path. Existing tile limits and detailed node and edge budgets still apply.
+
+### Geometry checks
+
+The unit suite tests sparse groups and directories with one, two, and three concepts, a 320-concept collection, and boundary ports in both axes, including competing and reciprocal edges. It also checks the semantic visibility thresholds and content bounds.
+
+The production capture harness accepts `--geometry`. It compares the SVG endpoints and their tangents against the actual browser card bounds, checks card alignment and medium-label bounds, and compares pixels with markers enabled and disabled. The marker paint test samples endpoints with room in the viewport. The panned capture tests the same checks after a camera translation and theme change.
+
+Seed the test data into a scratch database with `node eval/graph-seed.ts geometry`. With that workspace open in the production graph, run the following capture sequence through `eval/graph-visual.ts` with `--local --geometry`.
+
+```text
+expect:.sema-area.is-compact;shot:overview;search:Sender;expect:.react-flow__edge.mixed;shot:mixed;theme:light;pan:120,-40;shot:panned;key:[;area:Atlas;zoom:5.5;expect:.graph-row-names tspan;shot:rows;zoom:8;expect:.concept-face;shot:cards
+```
+
+The sparse fixture's one-, two-, and three-concept areas measured 224 × 76, 230 × 130, and 230 × 178 map units. The panned capture verified two mixed links, and all six sampled heads painted. The intermediate dense capture showed 181 text rows and painted all 12 label samples.
+
+The production review covered Fieldnotes, Sembrel, both local private indexes, and the 10,000- and 100,000-concept fixtures in dark and light at 1440 × 900, 1920 × 1080, 1280 × 800, and 390 × 844. Across the overview matrix and supplemental close-ups, 85 captures fit horizontally. The smallest viewport used Chromium mobile emulation. The committed images use generated data, including matched captures of the 10,000-concept map and the sparse fixture's mixed links. [Before and after captures](design/graph/geometry/)
+
+### Interaction measurements
+
+Production Chromium on the same Windows i5-1335U system and generated data as the preceding comparison. The baseline is the recorded `a90c951` run. Each result is one run at 1440 × 900, with no CPU throttling. Style and layout are browser main-thread counters. The geometry and label-paint assertions run separately from the timing harness.
+
+| Concepts | Scenario | FPS before → after | p95 frame, ms | Graph DOM mutations | Style + layout, ms |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | First drag | 57.4 → 57.8 | 17.0 → 16.8 | 9 → 0 | 38.9 → 27.7 |
+| 10,000 | Smooth pinch | 46.9 → 41.4 | 49.9 → 66.7 | 1,941 → 1,132 | 1,896.9 → 2,827.9 |
+| 10,000 | Stress zoom | 41.3 → 52.2 | 66.6 → 33.3 | 1,126 → 1,028 | 1,268.8 → 985.8 |
+| 100,000 | First drag | 57.8 → 54.3 | 16.8 → 16.8 | 6 → 0 | 50.0 → 34.6 |
+| 100,000 | Smooth pinch | 39.7 → 53.5 | 66.9 → 33.3 | 411 → 752 | 1,748.9 → 1,471.3 |
+| 100,000 | Stress zoom | 57.0 → 49.9 | 17.5 → 49.8 | 398 → 752 | 556.9 → 1,102.4 |
+
+Both fixtures reached 60 FPS on repeated drags. The 10,000-concept pinch and 100,000-concept stress zoom regressed in this sample. Selection took 55 → 104 ms and 59 → 105 ms, respectively. The harness selects a visible node, and the packing change can change which node is selected. Marker paint is sampled where the endpoint and incoming head have room in the viewport. These runs do not measure physical touch input, high-refresh displays, or GPU memory.

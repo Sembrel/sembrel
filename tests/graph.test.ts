@@ -3,10 +3,11 @@ import test from "node:test";
 import { connect, extract } from "../core/analyze.ts";
 import { validateFileBudget } from "../core/git.ts";
 import { graphOverview, groupEntities, indexGraph, mapLayout, neighbourhood, NODE, spatialGrid } from "../core/graph.ts";
+import { graphLevel, graphRoutes } from "../core/graph-geometry.ts";
 import { packGraph, unpackGraph } from "../core/graph-payload.ts";
 import { GraphMap, graphAreaPageSize, graphCells, graphDefaults, graphTileLimit } from "../core/graph-delivery.ts";
 import type { Entity, Relationship } from "../core/model.ts";
-import { syntheticGraph } from "../eval/graph-fixture.ts";
+import { geometryGraph, syntheticGraph } from "../eval/graph-fixture.ts";
 
 test("configured file budgets reject the complete selection instead of slicing it", () => {
   const previous = process.env.SEMA_INDEX_MAX_FILES;
@@ -185,7 +186,7 @@ test("areas are bounded cards that contain their sections, blocks and concepts w
   const inside = (outer: { x: number; y: number; width: number; height: number }, inner: { x: number; y: number; width: number; height: number }) =>
     inner.x >= outer.x - 0.01 && inner.y >= outer.y - 0.01 && inner.x + inner.width <= outer.x + outer.width + 0.01 && inner.y + inner.height <= outer.y + outer.height + 0.01;
   for (const box of layout.groups) {
-    assert.ok(box.width >= 480 && box.width <= 1440 * 1.4 && box.height >= 320, `card ${box.width}x${box.height}`);
+    assert.ok(box.width >= NODE.width && box.width <= 1440 * 1.4 && box.height >= NODE.height, `card ${box.width}x${box.height}`);
     assert.ok(box.scale > 0 && box.scale <= 1);
     for (const section of box.sections) assert.ok(inside(box, section), "a section stays inside its card");
     for (const block of box.subgroups) assert.ok(inside(box, block), "a block stays inside its card");
@@ -213,11 +214,70 @@ test("areas are bounded cards that contain their sections, blocks and concepts w
   assert.deepEqual(mapLayout(index, groups, groupOf).positions, layout.positions);
 });
 
-test("a huge area stays a card of comparable size to a tiny one and the whole map stays landscape", () => {
+test("a huge area stays bounded and the whole map stays landscape", () => {
   const { entities } = syntheticGraph(60);
   const huge = layeredRepository();
   const overview = graphOverview([...entities, ...huge], []);
-  const sizes = overview.boxes.map(box => box.width);
-  assert.ok(Math.max(...sizes) / Math.min(...sizes) <= 3, `card widths ${sizes.join(",")}`);
+  assert.ok(overview.boxes.every(box => box.width <= 1440 && box.height <= 920));
   assert.ok(overview.bounds.width >= overview.bounds.height * 0.8, "overview is not a tall column");
+});
+
+test("one, two and three concept groups fit their content, including inside a dense area", () => {
+  const { entities, relationships } = geometryGraph();
+  const index = indexGraph(entities, relationships);
+  const { groups, groupOf } = groupEntities(index);
+  const { groups: boxes, positions } = mapLayout(index, groups, groupOf);
+  for (const count of [1, 2, 3]) {
+    const small = groups.find(group => group.members.length === count)!;
+    const box = boxes.find(box => box.id === small.id)!;
+    assert.equal(box.scale, 1);
+    assert.ok(box.width <= NODE.width + 30);
+    assert.ok(box.height <= NODE.row * count + 44);
+    const columns = new Set(small.members.map(id => positions.get(id)!.x));
+    assert.equal(columns.size, 1);
+    const dense = boxes.flatMap(box => box.subgroups).find(block => block.total === count && block.name !== "" && block.width < NODE.width)!;
+    assert.ok(dense);
+    assert.ok(dense.height / dense.width < (NODE.row * count + 48) / NODE.width);
+    if (count === 1) assert.equal(dense.head, 0);
+  }
+});
+
+test("graph routes terminate at the visible boundary and order converging ports", () => {
+  const boxes = new Map([
+    ["left", { x: 0, y: 50, width: 200, height: 34 }],
+    ["above", { x: 360, y: 0, width: 200, height: 34 }],
+    ["below", { x: 360, y: 240, width: 200, height: 34 }],
+    ["area", { x: 360, y: 72, width: 240, height: 96 }],
+    ["lower-left", { x: 0, y: 170, width: 200, height: 34 }],
+  ]);
+  const links = [
+    { id: "one", source: "left", target: "area" },
+    { id: "two", source: "lower-left", target: "area" },
+    { id: "back", source: "area", target: "left" },
+    { id: "down", source: "above", target: "area" },
+    { id: "up", source: "below", target: "area" },
+    { id: "hidden", source: "left", target: "unknown" },
+  ];
+  const routes = graphRoutes(links, boxes);
+  const one = routes.get("one")!, two = routes.get("two")!, back = routes.get("back")!;
+  assert.equal(one.start.x, 200);
+  assert.deepEqual([one.end.side, two.end.side], ["left", "left"]);
+  assert.equal(one.end.x, 360);
+  assert.equal(two.end.x, 360);
+  assert.ok(one.end.y < two.end.y);
+  assert.notEqual(one.end.y, back.start.y);
+  assert.deepEqual(routes.get("down")?.end, { x: 480, y: 72, side: "top" });
+  assert.deepEqual(routes.get("up")?.end, { x: 480, y: 168, side: "bottom" });
+  assert.equal(routes.has("hidden"), false);
+  for (const [id, route] of graphRoutes(links.toReversed(), boxes)) assert.deepEqual(route, routes.get(id));
+});
+
+test("semantic zoom admits rows at a readable width and compact areas skip redundant structure", () => {
+  assert.equal(graphLevel(0, 900, 0.30, false, 560), 1);
+  assert.equal(graphLevel(0, 900, 0.30, true, 560), 0);
+  assert.equal(graphLevel(1, 115, 0.5, true, 560), 2);
+  assert.equal(graphLevel(2, 110, 0.46, true, 560), 2);
+  assert.equal(graphLevel(2, 106, 0.43, true, 560), 0);
+  assert.equal(graphLevel(2, 180, 0.77, true, 560), 3);
+  assert.equal(graphLevel(3, 160, 0.68, true, 560), 3);
 });

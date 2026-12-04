@@ -30,6 +30,42 @@ function random(seed: number) {
 
 export interface GraphFixture { entities: Entity[]; relationships: Relationship[]; areas: string[] }
 
+/** Uneven cards and directories, plus reciprocal and cross-level links. Every record is generated. */
+export function geometryGraph(): GraphFixture {
+  const template = syntheticGraph(20).entities[0];
+  const entities: Entity[] = [];
+  const relationships: Relationship[] = [];
+  const entity = (name: string, path: string, parentId: string | null = null, authored = false) => {
+    const id = createHash("sha256").update(`geometry:${path}`).digest("hex").slice(0, 24);
+    const value: Entity = { ...template, id, name, kind: "system", parentId, extracted: !authored, observed: "",
+      sources: authored ? [] : [{ ...template.sources[0], path }] };
+    entities.push(value);
+    return value;
+  };
+  const edge = (from: Entity, to: Entity, origin: Relationship["origin"] = "observed") =>
+    relationships.push({ from: from.id, to: to.id, label: "imports", origin });
+  entity("Pulse", "src/pulse/status.ts");
+  const relay = entity("Relay", "relay", null, true);
+  const sender = entity("Sender", "src/relay/sender.ts", relay.id);
+  const studio = entity("Studio", "studio", null, true);
+  const session = entity("Session", "src/studio/session.ts", studio.id);
+  const trail = entity("Trail", "src/studio/trail.ts", studio.id);
+  edge(sender, relay);
+  edge(relay, sender, "manual");
+  edge(session, trail);
+  edge(trail, studio);
+  const dense = Array.from({ length: 320 }, (_, index) =>
+    entity(`Module ${String(index + 1).padStart(3, "0")}`, `src/atlas/shard-${Math.floor(index / 80)}/module-${index}.ts`));
+  dense.forEach((member, index) => { if (index % 5 > 0) edge(member, dense[index - 1]); });
+  edge(sender, dense[0]);
+  edge(dense[1], sender);
+  edge(trail, dense[2]);
+  for (const [directory, count] of [["one", 1], ["pair", 2], ["trio", 3]] as const) {
+    for (let index = 1; index <= count; index++) entity(`${directory} ${index}`, `src/atlas/${directory}/entry-${index}.ts`);
+  }
+  return { entities, relationships, areas: ["Pulse", "Relay", "Studio", "Atlas"] };
+}
+
 export function syntheticGraph(size: number, seed = 7): GraphFixture {
   const next = random(seed * 7919 + size);
   const pick = <T,>(items: T[]) => items[Math.floor(next() * items.length)];

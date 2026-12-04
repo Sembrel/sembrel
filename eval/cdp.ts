@@ -65,6 +65,21 @@ export interface Session {
   close: () => void;
 }
 
+export async function waitForDebugPort(profile: string) {
+  const file = join(profile, "DevToolsActivePort");
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const port = readFileSync(file, "utf8").split("\n")[0].trim();
+      if (/^\d+$/.test(port)) return port;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ENOENT" && code !== "EBUSY") throw error;
+    }
+    await delay(100);
+  }
+  throw new Error("Chrome did not open a debugging port.");
+}
+
 export async function launch(options: { headed?: boolean; width: number; height: number; mobile?: boolean }): Promise<Session> {
   const profile = mkdtempSync(join(tmpdir(), "sembrel-eval-"));
   const browser: ChildProcess = spawn(findChrome(), [...options.headed ? [] : ["--headless=new"], "--remote-debugging-port=0",
@@ -73,12 +88,7 @@ export async function launch(options: { headed?: boolean; width: number; height:
   let client: Cdp | undefined;
   const close = () => { client?.close(); browser.kill(); try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* still in use */ } };
   try {
-    let port = "";
-    for (let attempt = 0; attempt < 100 && !port; attempt++) {
-      const file = join(profile, "DevToolsActivePort");
-      if (existsSync(file)) port = readFileSync(file, "utf8").split("\n")[0].trim(); else await delay(100);
-    }
-    if (!port) throw new Error("Chrome did not open a debugging port.");
+    const port = await waitForDebugPort(profile);
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
     const page = targets.find(target => target.type === "page");
     if (!page) throw new Error("No page target.");

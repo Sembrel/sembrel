@@ -446,7 +446,7 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 /* Strokes are counter-scaled by the zoom rather than relying on vector-effect, which Chrome does not apply inside a CSS-transformed
    ancestor at depth: a hairline here is 1px on screen from 0.1% to 3200%. */
 .area-frames rect { fill: none; stroke: var(--border); stroke-width: calc(1px / var(--zs)); transition: stroke var(--fast) var(--ease); }
-.area-frames .area-outline { stroke-dasharray: calc(5px / var(--zs)) calc(4px / var(--zs)); rx: calc(10px / var(--z)); }
+.area-frames .area-outline { stroke-width: calc(2px / var(--zs)); stroke-dasharray: calc(5px / var(--zs)) calc(4px / var(--zs)); rx: calc(10px / var(--z)); }
 .sema-area.knowledge .area-outline, .sema-area.is-selected .area-outline { stroke-dasharray: none; }
 .sema-area.level-0:hover .area-outline { stroke: color-mix(in srgb, var(--text) 30%, var(--border)); }
 .sema-area.is-selected .area-outline { stroke: var(--accent); }
@@ -455,10 +455,8 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .area-frames .frame.section { stroke: color-mix(in srgb, var(--text) 21%, var(--border)); fill: var(--page); rx: calc(6px / var(--z)); }
 .area-frames .frame.block { stroke: var(--border); fill: var(--panel); }
 .sema-area.level-1 .frame.block { fill: var(--raised); }
-.area-frames path { fill: var(--blue); fill-rule: evenodd; }
-.area-frames path.system { fill: var(--purple); }
-.area-frames path.decision { fill: var(--ochre); }
-.area-frames path.requirement { fill: var(--accent); }
+.graph-row-faces { fill: var(--raised); stroke: var(--border); stroke-width: calc(.8px / var(--zs)); }
+.graph-row-names { fill: var(--text); font: 500 min(calc(12px / (var(--zs) * var(--row-scale))), 24px) var(--mono); }
 /* Keep type at a readable CSS-pixel size. The frame's width and reserved height gate the whole label. */
 .frame-label { --screen-w: calc(var(--w) * var(--z)); --screen-h: calc(var(--h) * var(--z));
   position: absolute; box-sizing: border-box; width: calc(var(--screen-w) * 1px); max-height: calc(var(--screen-h) * 1px);
@@ -484,10 +482,19 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .area-head span { color: var(--faint); font-size: .86em; font-variant-numeric: tabular-nums; }
 .sema-area.is-selected .area-head span { color: var(--muted); }
 .area-head em { color: var(--accent); font-size: .78em; font-style: normal; font-weight: 500; }
-.sema-area.level-0 .area-head { position: relative; display: block; padding: .45em .6em; font-size: calc(15px / var(--z)); }
-.sema-area.level-0 .area-head strong { display: block; white-space: normal; line-height: 1.1; }
+.sema-area.level-0 .area-head { position: relative; display: block; padding: .45em .6em;
+  font-size: calc(clamp(11px, var(--area-width) * var(--zs) * .16px, 15px) / var(--zs)); }
+.sema-area.level-0 .area-head strong { display: block; white-space: nowrap; line-height: 1.1; }
+.sema-area.level-0 .area-head span { opacity: round(down, clamp(0, calc((var(--area-height) * var(--zs) - 29) / 4), 1), 1); }
 .sema-area.level-0 .area-head em { margin-inline-start: .5em; }
-.area-summary { margin: 0 .7em; display: grid; gap: .5em; font-size: calc(12px / var(--z)); line-height: 1.4; }
+.sema-area.level-0.is-compact .area-head { display: flex; }
+.sema-area.level-0.is-compact .area-head strong { white-space: nowrap; }
+.sema-area.level-0.is-compact .area-head span { opacity: 1; }
+.sema-area.level-0.is-compact .area-bar { display: none; }
+.area-summary { margin: 0 .7em; display: grid; gap: .5em; font-size: calc(12px / var(--z)); line-height: 1.4;
+  opacity: round(down, clamp(0, calc((var(--area-height) * var(--zs) - 45) / 6), 1), 1); }
+.sema-area.is-compact .area-summary { opacity: round(down, clamp(0, calc((var(--area-height) * var(--z) - 29) / 4), 1), 1); }
+.area-single-name { font-family: var(--mono); }
 .area-summary p { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .area-summary p.area-subs { color: var(--faint); }
 /* A large area's subsystems, as proportional rows, so the card says what is inside before it is opened. */
@@ -511,30 +518,27 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .graph-canvas.has-emphasis .react-flow__node.sema-node:not(.is-lit), .graph-canvas.has-emphasis .react-flow__node.sema-area.level-0:not(.is-lit) { opacity: .3; }
 .graph-canvas.has-emphasis .react-flow__edge:not(:is(.is-lit, .is-path, .is-inspected)) { opacity: .12; }
 
-/* Relationships: screen-constant strokes at every zoom, arrowheads that take the path's colour. */
+/* Marker units follow the same counter-scaled stroke as the route. */
+.graph-definitions { position: absolute; pointer-events: none; }
 .sema-path { fill: none; stroke: var(--graph-edge); stroke-width: calc(var(--sw, 1.15) * 1px / var(--zs)); transition: stroke var(--fast) var(--ease); }
 .sema-edge-hit { fill: none; stroke: transparent; stroke-width: calc(14px / var(--zs)); pointer-events: stroke; cursor: pointer; }
-.sema-arrow { fill: var(--graph-edge); transform-box: fill-box; transform-origin: 100% 50%; scale: calc(1 / max(var(--z), .5)); transition: fill var(--fast) var(--ease); }
-.react-flow__edge:not(.bundle, .is-lit, .is-inspected, .is-path, :hover) :is(.sema-path, .sema-arrow) { opacity: .58; }
+.react-flow__edge:not(.bundle, .is-lit, .is-inspected, .is-path, :hover) .sema-path { opacity: .58; }
 .react-flow__edge.manual .sema-path { stroke-dasharray: calc(5px / var(--zs)) calc(4px / var(--zs)); }
-.react-flow__edge.bundle .sema-path { stroke: color-mix(in srgb, var(--graph-edge) 70%, var(--muted)); stroke-opacity: .75; }
-.react-flow__edge.bundle .sema-arrow { scale: calc(1 / var(--z)); }
+.react-flow__edge.bundle .sema-path { stroke: color-mix(in srgb, var(--graph-edge) 70%, var(--muted)); stroke-opacity: .75;
+  stroke-width: clamp(calc(.95px / var(--zs)), 13px, calc(var(--sw) * 1px / var(--zs))); }
 /* Inside an area, links between areas step back so they do not cut across its structure. */
 .graph-canvas:is(.level-1, .level-2, .level-3) .react-flow__edge.bundle:not(.is-lit) { opacity: .35; }
 .react-flow__edge:is(.is-lit, .is-path) .sema-path { stroke: var(--accent); stroke-opacity: 1; }
-.react-flow__edge:is(.is-lit, .is-path) .sema-arrow { fill: var(--accent); }
 .react-flow__edge.is-lit.lit-in .sema-path { stroke: var(--graph-in); }
-.react-flow__edge.is-lit.lit-in .sema-arrow { fill: var(--graph-in); }
 .sema-edge-label { display: none; fill: var(--muted); font: calc(11px / max(var(--z), .5)) var(--mono); paint-order: stroke; stroke: var(--page);
   stroke-width: calc(4px / max(var(--z), .5)); stroke-linejoin: round; pointer-events: none;
+  opacity: round(down, clamp(0, calc((var(--label-space) * var(--zs) - var(--label-width)) / 8), 1), 1);
   transform: translateY(calc(-11px / var(--zs))); }
 .react-flow__edge.bundle .sema-edge-label { font-size: calc(11px / var(--z)); stroke-width: calc(4px / var(--z)); }
-.react-flow__edge.is-lit .sema-edge-label, .react-flow__edge.is-inspected .sema-edge-label, .react-flow__edge:hover .sema-edge-label { display: block; }
+.react-flow__edge:is(.is-path, .is-inspected, :hover) .sema-edge-label { display: block; }
 .graph-canvas.has-emphasis .react-flow__edge.is-inspected { opacity: 1; }
 .react-flow__edge.is-inspected .sema-path { stroke: var(--accent); stroke-opacity: 1; stroke-width: calc(2px / var(--zs)); }
-.react-flow__edge.is-inspected .sema-arrow { fill: var(--accent); }
 .react-flow__edge.is-inspected.lit-in .sema-path { stroke: var(--graph-in); }
-.react-flow__edge.is-inspected.lit-in .sema-arrow { fill: var(--graph-in); }
 
 /* Overview map and zoom controls. The minimap steps aside while the whole map is already in view. */
 .graph-minimap[data-whole="true"] { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity var(--med) var(--ease), visibility 0s linear var(--med); }
