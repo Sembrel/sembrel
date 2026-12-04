@@ -83,6 +83,8 @@
 .site-footer .site-frame { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
 .site-footer .lockup { color: var(--muted); }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 20px; }
+.site-footer .site-build { display: flex; flex-wrap: wrap; gap: 6px 20px; min-height: 0; padding-bottom: 20px; justify-content: flex-start; font-size: 12px; }
+.site-build code { color: var(--muted); font: 12px var(--mono); }
 
 /* ---------- Documentation ---------- */
 .docs-shell { width: min(1120px, 100% - 64px); margin-inline: auto; }

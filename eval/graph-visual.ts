@@ -4,7 +4,8 @@
  * Options: --size 1440x900 (default), --mobile, --light, --headed, --geometry (assert edges, rows and marker paint), --prefix name, --eval "js" (evaluated after the steps; result in the report). Steps run in order, separated by ";":
  *   shot:name            screenshot to <out>/<prefix>-<name>.png and print readability measurements
  *   zoom:z               wheel-zoom about the canvas centre until the camera is at zoom z
- *   burst:n,delta        send n wheel zoom events with little time between them
+ *   burst:n,delta        send n pinch (ctrl+wheel) zoom events with little time between them
+ *   wheel:n,delta        send n plain mouse-wheel events, as an ordinary mouse does
  *   pan:dx,dy            mouse-drag the map by (dx, dy) pixels
  *   area:Name            double-click the area card or open area with that name (exploring it)
  *   click:Name           click the area card or concept whose label starts with Name
@@ -15,6 +16,8 @@
  *   expect:selector      fail unless an element matches the CSS selector
  *   wait:ms              pause
  *   state:name           print the level, zoom, history position and selected item
+ * --titles asserts persistent container headers after every shot and during bursts; --titles-report records the same
+ * findings without failing (for capturing an older build). The report also lists the camera pose of every shot.
  * The report lists, per screenshot, the on-screen size of every visible area title (zoom-corrected) and whether it is clipped.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -39,6 +42,7 @@ mkdirSync(out, { recursive: true });
 const session = await launch({ headed: flag("--headed"), width, height, mobile: flag("--mobile") });
 const { client, evaluate } = session;
 const report: Record<string, unknown> = {};
+const titles = flag("--titles") || flag("--titles-report"), strict = flag("--titles");
 const camera = () => evaluate<{ x: number; y: number; zoom: number }>(`(() => {
   const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform);
   return { x: m.e, y: m.f, zoom: m.a }; })()`);
@@ -119,14 +123,18 @@ try {
       const png = Buffer.from(shot.data, "base64");
       writeFileSync(join(out, `${prefix}-${argument}.png`), png);
       if (flag("--geometry")) report[`geometry:${argument}`] = await checkGraphGeometry(evaluate, client, png);
-      if (flag("--titles")) report[`titles:${argument}`] = await checkGraphTitles(evaluate);
+      if (titles) report[`titles:${argument}`] = { ...await checkGraphTitles(evaluate, strict), camera: await camera() };
     } else if (kind === "zoom") await zoomTo(Number(argument));
-    else if (kind === "burst") {
+    else if (kind === "burst" || kind === "wheel") {
       const [steps, deltaY] = argument.split(",").map(Number), rect = await canvasRect();
       for (let i = 0; i < steps; i++) {
         await client.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
-          deltaX: 0, deltaY, modifiers: 2 });
-        if (flag("--titles") && i % 6 === 5) await checkGraphTitles(evaluate);
+          deltaX: 0, deltaY, modifiers: kind === "burst" ? 2 : 0 });
+        if (titles && i % 3 === 2) {
+          await delay(40);
+          const check = await checkGraphTitles(evaluate, strict);
+          if (check.errors.length) report[`titles:${kind}-${i}`] = check;
+        }
       }
       await settle();
     }

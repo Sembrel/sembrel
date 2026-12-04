@@ -43,9 +43,12 @@ export function graphTitleScope(areas: readonly GroupBox[], view: Box, zoom: num
   return last && last.section === section && last.block === block ? last : { area, section, block };
 }
 
-/** Place one breadcrumb within its owner's visible region, using only clear space above the grid. */
+/**
+ * Pin the breadcrumb to the top of the innermost container whose own heading has left the view. The header is a layered
+ * overlay: it floats above concept rows rather than waiting for clear space, so a dense container never loses its name.
+ */
 export function stickyGraphTitle(scope: TitleScope, view: Box, zoom: number, held: boolean, level: number): Box | undefined {
-  const gap = 6 / zoom, height = GRAPH_TITLE_HEIGHT / zoom, minimum = 122 / zoom;
+  const inset = 8 / zoom;
   const readable = (frame: Box, head: number, area = false) => {
     const tolerance = held ? 4 / zoom : 0;
     return frame.x >= view.x + tolerance && frame.y >= view.y + tolerance && frame.x + 78 / zoom <= right(view) &&
@@ -53,35 +56,12 @@ export function stickyGraphTitle(scope: TitleScope, view: Box, zoom: number, hel
       (area ? level === 0 || zoom >= 11 / 24 : head * zoom >= 22);
   };
   const { area, section, block } = scope;
-  const owner = !readable(area, CARD.head, true) ? area :
+  const owner = block && !readable(block, block.head) ? block :
     section && !readable(section, section.head) ? section :
-    block && !readable(block, block.head) ? block : null;
+    !readable(area, CARD.head, true) ? area : null;
   if (!owner) return;
   const part = intersection(owner, view);
-  const left = part.x + gap, end = right(part) - gap;
-  if (end - left < minimum || part.height < height + gap * 2) return;
-
-  const limit = Math.min(bottom(part) - height - gap, part.y + 104 / zoom);
-  const obstacles: Box[] = [];
-  const add = (box: Box) => {
-    if (right(box) > left && box.x < end && bottom(box) > part.y && box.y < limit + height) obstacles.push(box);
-  };
-  // The ordinary heading and its summary can share the top of the visible region with the badge.
-  add({ ...area, height: Math.min(area.height, (level > 0 ? 32 : 72) / zoom) });
-  for (const item of area.sections) add({ ...item, height: Math.min(item.head, (level === 1 ? 39 : 24) / zoom) });
-  for (const item of area.subgroups) add(item);
-  obstacles.sort((a, b) => a.x - b.x);
-
-  // Try the top of the visible region, then the clear line under each heading that crosses it.
-  const rows = [part.y + gap, ...obstacles.map(box => bottom(box) + gap)].filter(y => y >= part.y + gap && y <= limit);
-  for (const y of [...new Set(rows)].sort((a, b) => a - b)) {
-    let x = left;
-    for (const obstacle of obstacles) {
-      if (obstacle.y >= y + height || bottom(obstacle) <= y) continue;
-      if (obstacle.x - gap - x >= minimum) return { x, y, width: Math.min(300 / zoom, obstacle.x - gap - x), height };
-      x = Math.max(x, right(obstacle) + gap);
-      if (x > end - minimum) break;
-    }
-    if (end - x >= minimum) return { x, y, width: Math.min(300 / zoom, end - x), height };
-  }
+  // A sliver of a container is not "meaningfully visible"; the scope's own thresholds normally rule this out first.
+  if (part.width * zoom < 96 || part.height * zoom < GRAPH_TITLE_HEIGHT + 16) return;
+  return { x: part.x + inset, y: part.y + inset, width: Math.min(part.width - inset * 2, 420 / zoom), height: GRAPH_TITLE_HEIGHT / zoom };
 }

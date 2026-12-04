@@ -397,9 +397,11 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .graph-caption .graph-location { display: block; min-width: 0; max-width: min(340px, 100%); color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph-caption > [hidden], .graph-sticky-title[hidden] { display: none; }
-.graph-sticky-title { position: absolute; top: 0; left: 0; z-index: 3; display: flex; align-items: center; gap: 6px;
-  height: 26px; padding: 0 8px; border: 1px solid var(--soft-border); border-radius: var(--radius);
-  background: var(--raised); color: var(--muted); pointer-events: none; white-space: nowrap; font: 12px/1 var(--sans); }
+/* Floats above concept rows (it is a graph overlay), so it always has an opaque surface and the overlay shadow. */
+.graph-sticky-title { position: absolute; top: 0; left: 0; z-index: 4; display: flex; align-items: center; gap: 6px;
+  box-sizing: border-box; height: 26px; padding: 0 9px; border: 1px solid var(--soft-border); border-radius: var(--radius);
+  background: var(--raised); box-shadow: var(--shadow-pop); color: var(--muted); pointer-events: none; white-space: nowrap;
+  font: 12px/1 var(--sans); will-change: transform; }
 .graph-sticky-title :is(span, strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .graph-sticky-title span { flex: 0 4 auto; }
 .graph-sticky-title strong { flex: 0 1 auto; }

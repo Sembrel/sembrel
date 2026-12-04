@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { Session } from "./cdp.ts";
 
-export async function checkGraphTitles(evaluate: Session["evaluate"]) {
+export async function checkGraphTitles(evaluate: Session["evaluate"], strict = true) {
   const result = await evaluate<{ errors: string[]; context: boolean; pinned: boolean; depth: number; cards: number }>(`(() => {
     const canvas = document.querySelector('.graph-canvas').getBoundingClientRect();
     const location = document.querySelector('.graph-location');
@@ -19,12 +19,10 @@ export async function checkGraphTitles(evaluate: Session["evaluate"]) {
       const owners = areas.filter(area => contains(area.getBoundingClientRect(), box));
       if (!contains(canvas, box) || !owners.length) errors.push('Pinned header leaves the visible owning container');
       if (inspector && intersects(box, inspector)) errors.push('Pinned header overlaps the inspector');
-      if (cards.some(card => intersects(box, card.getBoundingClientRect()))) errors.push('Pinned header overlaps a concept');
-      const titles = [...document.querySelectorAll('.area-head, .frame-heading')].filter(title =>
-        Number(getComputedStyle(title.closest('.frame-label') ?? title).opacity) > 0);
-      if (titles.some(title => intersects(box, title.getBoundingClientRect()))) errors.push('Pinned header overlaps an inline title');
       const size = parseFloat(getComputedStyle(badge).fontSize);
       if (size < 11 || size > 15) errors.push('Pinned title font is outside the reading range');
+      if (box.width < 60 || box.height < 20) errors.push('Pinned header is too small to read');
+      if (!badge.lastElementChild.textContent.trim()) errors.push('Pinned header has no title');
     }
     const visible = { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom };
     if (inspector) {
@@ -43,11 +41,20 @@ export async function checkGraphTitles(evaluate: Session["evaluate"]) {
     if (dominant && (!context || !location.textContent.startsWith(dominant.querySelector('.area-head strong').textContent))) {
       errors.push('A dominant visible area lost its readable context');
     }
+    // The persistent header itself, not only the caption: when the area's own heading is off screen, a header must show it.
+    if (dominant) {
+      const head = dominant.querySelector('.area-head').getBoundingClientRect();
+      const headShown = head.left >= visible.left - 1 && head.top >= visible.top - 1 && head.right <= visible.right + 1 && head.bottom <= visible.bottom + 1;
+      if (!headShown && !pinned) errors.push('A dominant area whose heading is off screen has no persistent header');
+      if (!headShown && pinned && !badge.textContent.startsWith(dominant.querySelector('.area-head strong').textContent)) {
+        errors.push('The persistent header names a different area');
+      }
+    }
     if (!areas.some(area => intersects(area.getBoundingClientRect(), canvas)) && (pinned || context)) {
       errors.push('Context outlived its visible container');
     }
     return { errors, context, pinned, depth: context ? location.textContent.split(' / ').length : 0, cards: cards.length };
   })()`);
-  assert.deepEqual(result.errors, []);
+  if (strict) assert.deepEqual(result.errors, []);
   return result;
 }

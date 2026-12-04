@@ -3,6 +3,7 @@ import { ArrowRight, Github } from "lucide-react";
 import { seedDemo } from "../core/service.ts";
 import { Store } from "../core/store.ts";
 import { sourceOffer } from "../core/source-offer.ts";
+import { buildInfo } from "../core/build-info.ts";
 import { taskContext } from "../core/task-context.ts";
 import { markFaces, markFolds } from "./brand.ts";
 import { Lockup } from "./ui.tsx";
@@ -38,6 +39,7 @@ const layers = [
 export function Site({ signIn, primary, message }: { signIn: string | null; primary: { href: string; label: string }; message?: string }) {
   const briefs = sampleOutput();
   const source = sourceOffer();
+  const build = buildInfo();
   return <div className="site">
     <header className="site-header"><div className="site-frame">
       <Link href="/" className="brand" aria-label="Sembrel home"><Lockup height={20} /></Link>
@@ -94,6 +96,10 @@ export function Site({ signIn, primary, message }: { signIn: string | null; prim
     <footer className="site-footer"><div className="site-frame">
       <Lockup height={16} />
       <nav aria-label="Footer"><Link href="/docs">Documentation</Link><Link href="/docs#self-hosting">Self-hosting</Link><Link href="/docs#security">Security &amp; privacy</Link><a href="/preview/fieldnotes.png">Fieldnotes screenshot</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-only</a>{source.url ? <a href={source.url}>{source.upstream ? "Upstream source code" : "Corresponding source code"}</a> : <span>Source URL configuration is invalid</span>}{source.version && <span>Version {source.version}</span>}</nav>
+    </div><div className="site-frame site-build" aria-label="Running build">
+      <span>Sembrel {build.version || "unknown version"}</span>
+      <span>Build <code data-commit={build.commit || undefined}>{build.short || "not recorded"}</code>{build.dirty && " with uncommitted changes"}</span>
+      {build.builtAt && <span>Built <time dateTime={build.builtAt}>{build.builtAt.slice(0, 16).replace("T", " ")} UTC</time></span>}
     </div></footer>
   </div>;
 }
