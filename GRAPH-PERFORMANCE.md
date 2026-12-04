@@ -329,3 +329,32 @@ Tried and not kept: straight bundle edges (helped zoom, not pan, and look stark)
 ### Reproducing
 
 `eval/graph-visual.ts` drives the production graph and captures screenshots with readability measurements (`--steps "shot:overview;area:<name>;zoom:11;shot:z11;search:<concept>;key:["`, `--light`, `--mobile --size 390x844`, `--headed`). `eval/graph-interaction.ts` is the benchmark described above; `eval/cdp.ts` is their shared Chrome DevTools client.
+
+## Graph visual refinement (December 2026)
+
+The overview keeps its area cards and directed bundles. Structure uses graphite sections and directory frames, with counts, kind distributions, and up to three indexed examples per directory. Summary text appears when the frame can contain readable type. Concept silhouettes use one SVG path per visible area and kind. Detail cards use the existing concept nodes, and the inspector shows full names, relationships, and source evidence. The caption shows the area and section beneath the camera centre at deeper zoom levels.
+
+The layout coordinates, tile protocol, camera, compositor hints, and edge budgets are shared with the baseline. The layout summary carries the new samples and counts. The summary counts describe the indexed collection, and individual concept visibility follows the graph filters.
+
+### Production comparison
+
+One headless Chrome 158.0.8127.108 run per build and fixture at 1440 × 900 on Windows with an Intel Core i5-1335U and Node 26.13. Both builds used the same seed-7 SQLite fixtures over loopback. The first drag follows the harness warm-up. Smooth pinch and stress zoom exercise different input sequences through the semantic levels. Input acknowledgment includes browser dispatch and harness time. Style and layout are accumulated Chromium main-thread metrics. GPU and compositor costs are outside those counters.
+
+| Concepts | Scenario | FPS before → after | p95 frame, ms | Graph DOM mutations | Style + layout, ms | p95 input acknowledgment, ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | First drag | 55.3 → 57.4 | 33.3 → 17.0 | 9 → 9 | 39.3 → 38.9 | 25.5 → 22.3 |
+| 10,000 | Smooth pinch | 41.8 → 46.9 | 50.1 → 49.9 | 2,227 → 1,941 | 2,204.9 → 1,896.9 | 103.1 → 89.0 |
+| 10,000 | Stress zoom | 42.6 → 41.3 | 49.8 → 66.6 | 926 → 1,126 | 1,099.3 → 1,268.8 | 101.9 → 108.5 |
+| 100,000 | First drag | 56.6 → 57.8 | 17.2 → 16.8 | 6 → 6 | 48.9 → 50.0 | 20.7 → 20.8 |
+| 100,000 | Smooth pinch | 43.2 → 39.7 | 66.6 → 66.9 | 471 → 411 | 1,395.2 → 1,748.9 | 125.6 → 100.5 |
+| 100,000 | Stress zoom | 51.9 → 57.0 | 33.7 → 17.5 | 450 → 398 | 615.1 → 556.9 | 68.8 → 63.9 |
+
+The last repeat drag reached 60 FPS on both fixtures in both builds. Selection took 126 → 55 ms at 10,000 and 141 → 59 ms at 100,000. The 10,000-concept stress zoom and 100,000-concept pinch had greater style and layout cost in the final sample. A candidate that animated opacity on subsystem labels reached 30.2 FPS in the 100,000-concept pinch and 36.8 FPS in its stress zoom. The final build uses a screen-space visibility threshold for these labels and retains the existing hysteresis between map levels. High-refresh displays and physical mobile input were outside this measurement.
+
+### Visual verification
+
+The [before and after screenshots](design/graph/craft/) use the public 10,000-concept synthetic fixture. They cover the fitted project, an opened area, subsystem summaries, concept glyphs, detailed cards, an inspected link, and a dependency path. To reproduce the five map levels, run `eval/graph-visual.ts` with `--steps "shot:overview;area:Accounts;shot:structure;zoom:3;shot:subsystem;zoom:6;shot:concepts;zoom:12;shot:detail"`.
+
+Production browser checks also used Fieldnotes, a committed Sembrel snapshot, a locally indexed VS Code fork, and 50- and 100,000-concept synthetic fixtures. The local fork captures stayed outside version control. Fieldnotes opened a real indexed source excerpt from its concept inspector. Minimum secondary and tertiary text contrast over the page, panel, raised, and hover surfaces was 7.12:1 and 4.80:1 in dark mode and 7.24:1 and 4.64:1 in light mode. The graph retains layout whitespace where packed groups leave gaps. Small frames need zoom before their labels can fit.
+
+Fieldnotes, the Sembrel snapshot, and the 10,000-concept fixture were checked at 1440 × 900, 1920 × 1080, 1280 × 800, and 390 × 844 in both themes. The 102 captures in this matrix fit horizontally. Selecting a batched concept glyph opened its concept inspector. Back and Forward restored the inspection and dependency-path views with their previous camera positions. The 390 × 844 checks used Chromium mobile emulation.

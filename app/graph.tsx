@@ -48,7 +48,6 @@ function areaLevel(level: number, card: number, concept: number, wide = CARD_ENT
  */
 const linkBudget = (areas: number) => Math.min(30, Math.max(16, areas * 2));
 const MAP_FIT = 2.5;
-const BLOCK_HEAD = CARD.blockHead;
 
 type Mode = { kind: "map" } | { kind: "focus"; id: string; hops: 1 | 2; direction: "both" | "in" | "out"; expanded: string[] }
   | { kind: "path"; from: string; to: string };
@@ -61,10 +60,18 @@ type EdgeData = { width: number; label: string; relationship?: Relationship };
 
 /** The face is drawn at the concept's natural size and scaled to the area's scale; the node box around it is already scaled. */
 const ConceptNode = memo(function ConceptNode({ data }: NodeProps<Node<ConceptData>>) {
+  const { kind, name } = data.entity;
+  // Keep the route tail visible so handlers in the same directory have distinct labels.
+  const route = name.match(/^([A-Z]+ )?(\/\S+)$/);
+  const segments = route?.[2].split("/").filter(Boolean);
+  const label = route && segments && segments.length > 2 && name.length > 20
+    ? `${route[1] ?? ""}…/${segments.slice(-2).join("/")}` : name;
   return <>
     <Handle type="target" position={Position.Left} isConnectable={false} />
-    <span className="concept-face" style={data.scale === 1 ? undefined : { transform: `scale(${data.scale})` }}>
-      <span className="graph-label"><KindIcon kind={data.entity.kind} size={14} /><span>{data.entity.name}</span></span>
+    <span className="concept-face" data-tip={label !== name ? name : undefined}
+      style={{ "--concept-scale": data.scale, transform: `scale(${data.scale})` } as CSSProperties}>
+      <span className="graph-label"><KindIcon kind={kind} size={14} /><span>{label}</span></span>
+      <small className="concept-kind">{kindUi[kind].singular}</small>
     </span>
     <Handle type="source" position={Position.Right} isConnectable={false} />
   </>;
@@ -72,6 +79,14 @@ const ConceptNode = memo(function ConceptNode({ data }: NodeProps<Node<ConceptDa
 
 /** A custom property carrying a frame's width in map units, so CSS can fade it by its size on screen without React. */
 const frameWidth = (width: number) => ({ "--w": width }) as CSSProperties;
+const frameStyle = (frame: Box, area: Box, height = frame.height) => ({
+  "--w": frame.width, "--h": height, left: frame.x - area.x, top: frame.y - area.y,
+}) as CSSProperties;
+
+function Distribution({ counts }: { counts: GroupSummary["counts"] }) {
+  return <div className="area-bar" aria-hidden="true">{kinds.filter(kind => counts[kind]).map(kind =>
+    <i key={kind} className={kind} style={{ flexGrow: counts[kind] }} />)}</div>;
+}
 
 /**
  * An area: a bounded card that holds its own structure. Level 0 summarises it; from level 1 its sections and blocks are
@@ -83,7 +98,6 @@ const AreaNode = memo(function AreaNode({ data }: NodeProps<Node<AreaData>>) {
   const { group, box, level, blocks } = data;
   const total = group.total;
   const framed = level >= 1;
-  const named = box.subgroups.filter(block => block.name);
   const parts = group.sections.length ? group.sections : group.subgroups;
   return <>
     {sideHandles.map(([id, position]) => <Handle key={`in-${id}`} id={`in-${id}`} type="target" position={position} isConnectable={false} />)}
@@ -91,27 +105,39 @@ const AreaNode = memo(function AreaNode({ data }: NodeProps<Node<AreaData>>) {
       <rect className="area-outline" x={0.5} y={0.5} width={box.width - 1} height={box.height - 1} />
       {framed && box.sections.map(section => <rect key={section.name} className="frame section" style={frameWidth(section.width)}
         x={section.x - box.x} y={section.y - box.y} width={section.width} height={section.height} />)}
-      {framed && box.subgroups.map((block, index) => <rect key={`m${index}`} className={`mass ${block.kind}`} x={block.x - box.x}
-        y={block.y - box.y + (block.name ? BLOCK_HEAD : 0)} width={block.mass.width} height={block.mass.height} />)}
-      {framed && named.map((block, index) => <rect key={index} className="frame block" style={frameWidth(block.width)}
+      {framed && box.subgroups.map((block, index) => <rect key={index} className="frame block" style={frameWidth(block.width)}
         x={block.x - box.x} y={block.y - box.y} width={block.width} height={block.height} />)}
       {level === 2 && blocks && [...blocks].map(([kind, path]) => <path key={kind} className={kind} d={path} />)}
     </svg>
     <div className="area-head"><strong>{group.name}</strong><span>{total.toLocaleString()}</span>
       {group.basis === "knowledge" && <em>Product knowledge</em>}</div>
     {!framed && <div className="area-summary">
-      <div className="area-bar" aria-hidden="true">{kinds.filter(kind => group.counts[kind]).map(kind =>
-        <i key={kind} className={kind} style={{ flexGrow: group.counts[kind] }} />)}</div>
+      <Distribution counts={group.counts} />
       <p>{kinds.filter(kind => group.counts[kind]).map(kind => `${group.counts[kind].toLocaleString()} ${(group.counts[kind] === 1 ? kindUi[kind].singular : kindUi[kind].label).toLowerCase()}`).join(" · ")}</p>
       {group.sections.length > 1 ? <ul className="area-parts" aria-label="Subsystems">{group.sections.slice(0, 8).map(part => <li key={part.name}>
         <span>{part.name}</span><i style={{ "--share": part.total / group.sections[0].total } as CSSProperties} /><small>{part.total.toLocaleString()}</small></li>)}
         {group.sections.length > 8 && <li className="area-more">{group.sections.length - 8} more</li>}</ul>
         : parts.length > 1 && <p className="area-subs">{parts.slice(0, 4).map(part => part.name || "Other").join(", ")}{parts.length > 4 ? `, ${parts.length - 4} more` : ""}</p>}
     </div>}
-    {framed && box.sections.map(section => <span key={section.name} className="frame-label section" style={{ ...frameWidth(section.width),
-      left: section.x - box.x, top: section.y - box.y }}>{section.name}<small>{section.total.toLocaleString()}</small></span>)}
-    {framed && named.map((block, index) => <span key={index} className="frame-label block" style={{ ...frameWidth(block.width),
-      left: block.x - box.x, top: block.y - box.y }}>{block.name}</span>)}
+    {framed && box.sections.map(section => <div key={section.name} className="frame-label section" style={frameStyle(section, box, CARD.sectionHead)}>
+      <div className="frame-heading"><strong>{section.name}</strong><small>{section.total.toLocaleString()}</small>
+        <Distribution counts={section.counts} /></div>
+      {level === 1 && section.examples.length > 0 && <div className="section-examples">{section.examples.join(" · ")}
+        {section.total > section.examples.length && ` · +${(section.total - section.examples.length).toLocaleString()}`}</div>}
+    </div>)}
+    {framed && box.subgroups.map((block, index) => (level === 1 || block.name) && <div key={index} className="frame-label block"
+      style={frameStyle(block, box, level === 1 ? block.height : CARD.blockHead)}>
+      <div className="frame-heading">
+        {level === 1 && <KindIcon kind={block.kind} size={12} />}
+        {block.name && <strong>{block.name}</strong>}
+        <small>{block.total.toLocaleString()}{!block.name && (block.total === 1 ? " concept" : " concepts")}</small>
+      </div>
+      {level === 1 && block.total > 1 && <div className="block-summary">
+        <Distribution counts={block.counts} />
+        {block.examples.map(name => <span key={name}>{name}</span>)}
+        {block.total > block.examples.length && <small>+{(block.total - block.examples.length).toLocaleString()} more</small>}
+      </div>}
+    </div>)}
     {sideHandles.map(([id, position]) => <Handle key={`out-${id}`} id={`out-${id}`} type="source" position={position} isConnectable={false} />)}
   </>;
 });
@@ -216,7 +242,7 @@ const emptyCells: Cell[] = [];
 const noPoints: GraphPoint[] = [];
 const noLevels: readonly number[] = [];
 /** `level` is the deepest level of any area; `levels` has one entry per overview box. */
-type Geometry = { level: number; levels: readonly number[]; box: Box | null; cells: Cell[] };
+type Geometry = { level: number; levels: readonly number[]; box: Box | null; cells: Cell[]; area?: string; section?: string };
 const initialGeometry: Geometry = { level: 0, levels: noLevels, box: null, cells: emptyCells };
 
 function pointBounds(points: GraphPoint[]): Box | undefined {
@@ -269,10 +295,21 @@ function conceptNode(point: GraphPoint, selected: string | null, focus: string |
   return node;
 }
 
+// A single path per kind and area. Use the same silhouettes as the reader's kind glyphs.
 function blockPaths(box: GroupBox, points: GraphPoint[]) {
   const blocks = new Map<Kind, string>();
-  const width = round(NODE.width * box.scale), height = round(NODE.height * box.scale);
-  for (const point of points) blocks.set(point.kind, `${blocks.get(point.kind) ?? ""}M${round(point.x - box.x)} ${round(point.y - box.y)}h${width}v${height}h-${width}z`);
+  const radius = round(10 * box.scale), half = round(radius / 2);
+  const glyph = {
+    feature: `m-${radius} -${radius}h${radius * 2}v${radius * 2}h-${radius * 2}z`,
+    system: `m0 -${radius}l${radius} ${half}v${radius}l-${radius} ${half} -${radius} -${half}v-${radius}z`,
+    requirement: `m-${radius} 0a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 -${radius * 2} 0z m${half} 0a${half} ${half} 0 1 0 ${half * 2} 0a${half} ${half} 0 1 0 -${half * 2} 0z`,
+    decision: `m0 -${radius}l${radius} ${radius} -${radius} ${radius} -${radius} -${radius}z`,
+  };
+  for (const point of points) {
+    const x = round(point.x - box.x + NODE.width * box.scale / 2);
+    const y = round(point.y - box.y + NODE.height * box.scale / 2);
+    blocks.set(point.kind, `${blocks.get(point.kind) ?? ""}M${x} ${y}${glyph[point.kind]}`);
+  }
   return blocks;
 }
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -402,17 +439,30 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     // Each visible area picks its level from its own size on screen; areas out of view rest at the summary.
     const boxes = overview.boxes;
     let deepest = 0, changed = old.levels.length !== boxes.length;
+    let area: string | undefined, section: string | undefined;
+    const centre = { x: visible.x + visible.width / 2, y: visible.y + visible.height / 2, width: 0, height: 0 };
     const wide = Math.min(CARD_ENTER, width * 0.8);
     const levels = boxes.map((box, index) => {
       const level = meets(box, visible) ? areaLevel(old.levels[index] ?? 0, box.width * camera.zoom, box.scale * camera.zoom, wide) : 0;
+      if (level > 0 && meets(box, centre)) {
+        area = box.id;
+        section = box.sections.find(frame => meets(frame, centre))?.name;
+      }
       if (level !== old.levels[index]) changed = true;
       if (level > deepest) deepest = level;
       return level;
     });
     const detailed = deepest >= 2;
-    if (!changed && (detailed ? old.box && covers(old.box, visible) && old.box.width < visible.width * 2 : !old.box)) return;
+    const sameWindow = detailed ? old.box && covers(old.box, visible) && old.box.width < visible.width * 2 : !old.box;
+    if (!changed && sameWindow && area === old.area && section === old.section) return;
+    if (!changed && sameWindow) {
+      const next = { ...old, area, section };
+      geometry.current = next;
+      startTransition(() => setViewportWindow(next));
+      return;
+    }
     const box = detailed ? addMargin(visible, 0.22) : null;
-    const next: Geometry = { level: deepest, levels: changed ? levels : old.levels, box, cells: box ? graphCells(box, boxes, index => levels[index] >= 2) : emptyCells };
+    const next: Geometry = { level: deepest, levels: changed ? levels : old.levels, box, cells: box ? graphCells(box, boxes, index => levels[index] >= 2) : emptyCells, area, section };
     geometry.current = next;
     startTransition(() => setViewportWindow(next));
   }, [overview.boxes]);
@@ -627,6 +677,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
 
   const tilePoints = useMemo(() => tiles.tiles.flatMap(tile => tile.points), [tiles.tiles]);
   const points = mode.kind === "map" ? tilePoints : focus?.points ?? noPoints;
+  const { levels, box: renderBox } = viewport;
   const view = useMemo(() => {
     const links = new Map<string, Relationship>();
     const nodes: Node[] = [], edges: Edge[] = [];
@@ -637,7 +688,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       if (links.has(id)) return;
       links.set(id, edge);
       edges.push(linkEdge(edge, id, edge.from, edge.to, edge.label,
-        `${edge.origin}${inspected && id === graphEdgeKey(inspected) ? " is-inspected" : ""}`, 1.1, edge));
+        `${edge.origin}${mode.kind === "path" ? " is-path" : ""}${inspected && id === graphEdgeKey(inspected) ? " is-inspected" : ""}`, 1.1, edge));
     };
     if (focusMode && focus) {
       for (const point of focus.points) nodes.push(conceptNode(point, selected, mode.kind === "focus" ? mode.id : undefined, 1));
@@ -645,19 +696,19 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       for (const edge of context.concat(focus.edges)) if (edges.length < 320) addLink(edge);
       return { nodes, edges, links, footprints: noPoints };
     }
-    const levelOf = (index: number) => viewport.levels[index] ?? 0;
+    const levelOf = (index: number) => levels[index] ?? 0;
     const byArea = new Map<string, GraphPoint[]>();
     const detailed: GraphPoint[] = [];
-    if (viewport.box) for (const point of tilePoints) {
+    if (renderBox) for (const point of tilePoints) {
       const index = areaIndex.get(point.area);
       const level = index === undefined || place.areas[point.area] === false ? 0 : levelOf(index);
-      if (level < 2 || !isVisible(point) || !within(point, viewport.box, overview.boxes[index!].scale)) continue;
+      if (level < 2 || !isVisible(point) || !within(point, renderBox, overview.boxes[index!].scale)) continue;
       if (level === 3) { detailed.push(point); continue; }
       const group = byArea.get(point.area);
       if (group) group.push(point); else byArea.set(point.area, [point]);
     }
     const footprints = [...byArea.values()].flat();
-    const center = viewport.box && { x: viewport.box.x + viewport.box.width / 2, y: viewport.box.y + viewport.box.height / 2 };
+    const center = renderBox && { x: renderBox.x + renderBox.width / 2, y: renderBox.y + renderBox.height / 2 };
     const distance = (point: GraphPoint) => center ? (point.x - center.x) ** 2 + (point.y - center.y) ** 2 : 0;
     if (detailed.length > 260) detailed.sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || distance(a) - distance(b));
     const drawn = new Set(detailed.slice(0, 260).map(point => point.id));
@@ -680,7 +731,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
         String(item.count), `bundle${item.authored === item.count ? " manual" : ""}`, 1 + Math.min(4, Math.log2(item.count + 1) * 0.7), undefined, from && to ? facing(from, to) : undefined));
     }
     return { nodes, edges, links, footprints };
-  }, [tiles.tiles, tilePoints, viewport, place.areas, focus, mode, selected, filters, inspected, overview.boxes, overview.groups.length, areaIndex, boxes, groups, bundles, conceptData]);
+  }, [tiles.tiles, tilePoints, levels, renderBox, place.areas, focus, mode, selected, filters, inspected, overview.boxes, overview.groups.length, areaIndex, boxes, groups, bundles, conceptData]);
 
   const emphasized = useCallback((id: string | null) => {
     const root = canvas.current;
@@ -718,11 +769,11 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       edge: id => { const related = view.links.get(id); if (related) replace({ inspected: related, panel: "right" }); },
       click: (event, node) => {
         const target = { x: event.clientX, y: event.clientY };
-        if (node.type === "area" && event.target instanceof SVGPathElement && instance.current) {
+        if (node.type === "area" && (node.data as AreaData).level === 2 && instance.current) {
           const at = instance.current.screenToFlowPosition(target);
           const point = view.footprints.find(point => {
             const scale = boxes.get(point.area)?.scale ?? 1;
-            return at.x >= point.x && at.x <= point.x + NODE.width * scale && at.y >= point.y && at.y <= point.y + NODE.height * scale;
+            return point.area === node.id && at.x >= point.x && at.x <= point.x + NODE.width * scale && at.y >= point.y && at.y <= point.y + NODE.height * scale;
           });
           if (point) { onSelect(point.id, target); return; }
         }
@@ -771,6 +822,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     return counts;
   }, { feature: 0, system: 0, requirement: 0, decision: 0 });
   const load = mode.kind === "map" ? tiles : focusRequest;
+  const mapLevel = viewport.area ? viewport.levels[areaIndex.get(viewport.area) ?? -1] ?? viewport.level : viewport.level;
   const focusName = mode.kind === "focus" ? focus?.points.find(point => point.id === mode.id)?.name : undefined;
   const close = () => replace(inspected ? { inspected: undefined } : { selected: null, inspected: undefined });
 
@@ -920,10 +972,14 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       </aside>}
     </div>
     <div className="graph-caption">
-      <span className="graph-level">{mode.kind === "focus" ? "Neighbourhood" : mode.kind === "path" ? "Path" : levelNames[viewport.level]}</span>
-      {mode.kind === "map" && <span>{overview.groups.length} areas · {overview.concepts.toLocaleString()} concepts · {overview.relationships.toLocaleString()} relationships</span>}
+      <span className="graph-level">{mode.kind === "focus" ? "Neighbourhood" : mode.kind === "path" ? "Path" : levelNames[mapLevel]}</span>
+      {mode.kind === "map" && (viewport.area ? <span className="graph-location" aria-label="Map location">
+        <span>{groups.get(viewport.area)?.name}</span>{viewport.section && <><span aria-hidden="true">/</span><span>{viewport.section}</span></>}
+      </span> : <span>{overview.groups.length} areas · {overview.concepts.toLocaleString()} concepts · {overview.relationships.toLocaleString()} relationships</span>)}
       {mode.kind === "map" && !viewport.level && bundles.length > linkBudget(overview.groups.length) && <span>{linkBudget(overview.groups.length)} strongest links shown · select an area for all of its links</span>}
-      <span className="legend-edge out" />Points to<span className="legend-line manual" />Authored
+      <span className="graph-legend"><i className="legend-edge out" />Points to</span>
+      <span className="graph-legend"><i className="legend-edge in" />Pointed at by</span>
+      <span className="graph-legend"><i className="legend-line manual" />Authored</span>
       <span className="graph-hint">{mode.kind === "map" ? "Drag to pan · wheel to zoom · double-click to explore" : "Select a link to inspect its direction and evidence"}</span>
     </div>
     {evidence.evidence && <EvidenceDialog evidence={evidence.evidence} onClose={evidence.close} />}

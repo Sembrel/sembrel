@@ -338,12 +338,11 @@ export interface Box { x: number; y: number; width: number; height: number }
 export interface GroupBox extends Box {
   id: string;
   scale: number;
-  sections: (Box & { name: string; total: number })[];
+  sections: (Box & { name: string; total: number; counts: Record<Kind, number>; examples: string[] })[];
   /**
-   * Blocks: `mass` is the extent of the block's concept grid inside its frame (the frame is never smaller than a readable
-   * minimum) and `kind` the most common kind in it, so a block can be drawn as populated before its concepts are.
+   * Blocks retain their count and dominant kind so the structure is useful before tiles arrive.
    */
-  subgroups: (Box & { name: string; total: number; section: string; mass: { width: number; height: number }; kind: Kind })[];
+  subgroups: (Box & { name: string; total: number; section: string; kind: Kind; counts: Record<Kind, number>; examples: string[] })[];
 }
 export interface MapLayout { positions: Map<string, Point>; groups: GroupBox[]; bounds: Box }
 
@@ -560,19 +559,25 @@ export function mapLayout(index: GraphIndex, groups: Group[], groupOf: Map<strin
     const blocks = new Map<number, GroupBox["subgroups"][number]>();
     for (const section of card.packed.sections) {
       const sectionBox = { x: round(at.x + section.x), y: round(at.y + section.y), width: round(section.width), height: round(section.height) };
-      if (section.name) sections.push({ name: section.name, ...sectionBox, total: section.members });
+      const counts = emptyCounts(), examples: string[] = [];
       for (const placed of section.blocks) {
         const x = sectionBox.x + placed.x, y = sectionBox.y + placed.y;
         const head = placed.block.label ? CARD.blockHead : 0;
         for (const [id, point] of placed.block.local) positions.set(id, { x: round(x + point.x * card.scale), y: round(y + head + point.y * card.scale) });
         const source = card.group.subgroups[placed.block.index];
-        const tally = emptyCounts();
-        for (const id of source.members) tally[index.byId.get(id)!.kind]++;
+        const tally = emptyCounts(), sample: string[] = [];
+        for (const id of source.members) {
+          const entity = index.byId.get(id)!;
+          tally[entity.kind]++;
+          counts[entity.kind]++;
+          if (examples.length < 2 && !examples.includes(entity.name)) examples.push(entity.name);
+          if (sample.length < 3 && !sample.includes(entity.name)) sample.push(entity.name);
+        }
         const kind = kinds.reduce((best, item) => tally[item] > tally[best] ? item : best, "system" as Kind);
         blocks.set(placed.block.index, { name: placed.block.label, section: source.section, x: round(x), y: round(y), width: round(placed.width),
-          height: round(placed.height), total: source.members.length, kind,
-          mass: { width: round(Math.min(placed.width, placed.block.width * card.scale)), height: round(Math.min(placed.height - head, placed.block.height * card.scale)) } });
+          height: round(placed.height), total: source.members.length, kind, counts: tally, examples: sample });
       }
+      if (section.name) sections.push({ name: section.name, ...sectionBox, total: section.members, counts, examples });
     }
     for (let i = 0; i < card.group.subgroups.length; i++) if (blocks.has(i)) subgroups.push(blocks.get(i)!);
     return { id: card.group.id, x: origin.x, y: origin.y, width: card.width, height: card.height, scale: card.scale, sections, subgroups };

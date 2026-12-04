@@ -197,7 +197,15 @@ test("areas are bounded cards that contain their sections, blocks and concepts w
   }
   for (const section of box.sections) {
     const members = new Set(area.sections.find(item => item.name === section.name)!.members);
+    const names = new Set(entities.filter(entity => members.has(entity.id)).map(entity => entity.name));
+    assert.equal(section.counts.system, members.size);
+    assert.ok(section.examples.length > 0 && section.examples.length <= 2);
+    assert.ok(section.examples.every(name => names.has(name)));
     for (const id of members) assert.ok(inside(section, { ...layout.positions.get(id)!, width: NODE.width * box.scale, height: NODE.height * box.scale }), "a concept sits inside its section");
+  }
+  for (const block of box.subgroups) {
+    assert.equal(block.counts.system, block.total);
+    assert.ok(block.examples.length > 0 && block.examples.length <= 3);
   }
   for (const [i, a] of layout.groups.entries()) for (const b of layout.groups.slice(i + 1)) {
     assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, "cards never overlap");
