@@ -394,8 +394,17 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .graph-caption > span { display: inline-flex; align-items: center; gap: 6px; }
 .graph-legend { white-space: nowrap; }
 .graph-legend :is(.legend-line, .legend-edge) { margin-right: 0; }
-.graph-caption .graph-location { min-width: 0; max-width: min(340px, 100%); color: var(--muted); }
-.graph-location span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-caption .graph-location { display: block; min-width: 0; max-width: min(340px, 100%); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-caption > [hidden], .graph-sticky-title[hidden] { display: none; }
+.graph-sticky-title { position: absolute; top: 0; left: 0; z-index: 3; display: flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 8px; border: 1px solid var(--soft-border); border-radius: var(--radius);
+  background: var(--raised); color: var(--muted); pointer-events: none; white-space: nowrap; font: 12px/1 var(--sans); }
+.graph-sticky-title :is(span, strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.graph-sticky-title span { flex: 0 4 auto; }
+.graph-sticky-title strong { flex: 0 1 auto; }
+.graph-sticky-title span:empty { display: none; }
+.graph-sticky-title strong { color: var(--text); font-weight: 600; }
 .legend-line { width: 18px; margin-right: -8px; border-top: 1.5px solid var(--graph-edge); }
 .legend-line.manual { border-top-style: dashed; }
 .graph-hint { margin-left: auto; }

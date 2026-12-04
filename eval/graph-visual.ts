@@ -4,6 +4,7 @@
  * Options: --size 1440x900 (default), --mobile, --light, --headed, --geometry (assert edges, rows and marker paint), --prefix name, --eval "js" (evaluated after the steps; result in the report). Steps run in order, separated by ";":
  *   shot:name            screenshot to <out>/<prefix>-<name>.png and print readability measurements
  *   zoom:z               wheel-zoom about the canvas centre until the camera is at zoom z
+ *   burst:n,delta        send n wheel zoom events with little time between them
  *   pan:dx,dy            mouse-drag the map by (dx, dy) pixels
  *   area:Name            double-click the area card or open area with that name (exploring it)
  *   click:Name           click the area card or concept whose label starts with Name
@@ -22,6 +23,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launch } from "./cdp.ts";
 import { checkGraphGeometry } from "./graph-geometry.ts";
+import { checkGraphTitles } from "./graph-title-check.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -117,7 +119,17 @@ try {
       const png = Buffer.from(shot.data, "base64");
       writeFileSync(join(out, `${prefix}-${argument}.png`), png);
       if (flag("--geometry")) report[`geometry:${argument}`] = await checkGraphGeometry(evaluate, client, png);
+      if (flag("--titles")) report[`titles:${argument}`] = await checkGraphTitles(evaluate);
     } else if (kind === "zoom") await zoomTo(Number(argument));
+    else if (kind === "burst") {
+      const [steps, deltaY] = argument.split(",").map(Number), rect = await canvasRect();
+      for (let i = 0; i < steps; i++) {
+        await client.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
+          deltaX: 0, deltaY, modifiers: 2 });
+        if (flag("--titles") && i % 6 === 5) await checkGraphTitles(evaluate);
+      }
+      await settle();
+    }
     else if (kind === "pan") { const [dx, dy] = argument.split(",").map(Number); await drag(dx, dy); }
     else if (kind === "area" || kind === "click") {
       const at = await locate(argument);

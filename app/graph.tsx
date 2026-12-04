@@ -14,6 +14,8 @@ import { NODE } from "../core/graph.ts";
 import type { Box, Bundle, GroupSummary, GroupBox, Point } from "../core/graph.ts";
 import { graphLevel, graphRoutes } from "../core/graph-geometry.ts";
 import type { Route } from "../core/graph-geometry.ts";
+import { graphTitleScope, stickyGraphTitle } from "../core/graph-titles.ts";
+import type { TitleScope } from "../core/graph-titles.ts";
 import { graphAreaPageSize, graphCells, graphDefaults, graphEdgeKey, graphMatches } from "../core/graph-delivery.ts";
 import type { Cell, GraphConcept, GraphFilters, GraphFocus, GraphMapOverview, GraphPoint } from "../core/graph-delivery.ts";
 import { EvidenceDialog, useEvidence, type Request } from "./evidence.tsx";
@@ -64,7 +66,7 @@ const ConceptNode = memo(function ConceptNode({ data }: NodeProps<Node<ConceptDa
   const label = shortRoute(name, 20);
   return <>
     <Handle type="target" position={Position.Left} isConnectable={false} />
-    <span className="concept-face" data-tip={label !== name ? name : undefined}
+    <span className="concept-face" data-tip={label !== name || name.length > 13 ? name : undefined}
       style={{ "--concept-scale": data.scale, transform: `scale(${data.scale})` } as CSSProperties}>
       <span className="graph-label"><KindIcon kind={kind} size={14} /><span>{label}</span></span>
       <small className="concept-kind">{kindUi[kind].singular}</small>
@@ -260,8 +262,8 @@ function zoomAt(view: Viewport, anchor: Point, zoom: number): Viewport {
   return { x: anchor.x - (anchor.x - view.x) * ratio, y: anchor.y - (anchor.y - view.y) * ratio, zoom };
 }
 
-function cameraSpace(element: HTMLElement, panel?: Place["panel"]): Box {
-  const width = element.clientWidth, height = element.clientHeight;
+function cameraSpace(element: HTMLElement, panel?: Place["panel"], size?: { width: number; height: number }): Box {
+  const { width, height } = size ?? { width: element.clientWidth, height: element.clientHeight };
   if (!panel) return { x: 0, y: 0, width, height };
   if (width < 720) return { x: 0, y: panel === "left" ? height * 0.42 : 0, width, height: height * 0.58 };
   return { x: panel === "left" ? 348 : 0, y: 0, width: width - 348, height };
@@ -407,6 +409,11 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
   const settle = useRef(0);
   const lastPose = useRef<Viewport>({ x: 0, y: 0, zoom: 1 });
   const geometry = useRef(initialGeometry);
+  const titleBadge = useRef<HTMLDivElement>(null);
+  const titleLocation = useRef<HTMLSpanElement>(null);
+  const titleTotals = useRef<HTMLSpanElement>(null);
+  const titleState = useRef<{ scope?: TitleScope; pinned: boolean }>({ pinned: false });
+  const titleChrome = useRef<{ map: boolean; panel?: Place["panel"]; areas: Place["areas"] }>({ map: true, areas: {} });
   const size = useRef<{ width: number; height: number } | null>(null);
   const [viewport, setViewportWindow] = useState<Geometry>(initialGeometry);
   const [cameraReady, setCameraReady] = useState(false);
@@ -436,6 +443,37 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
   const bundles = bundleData.data ?? overview.bundles;
   const relationship = useGraphRead<{ from: Entity; to: Entity } | null>(read, namespace, inspected ? { kind: "relationship", edge: inspected } : null);
   const tiles = useGraphTiles(read, namespace, mode.kind === "map" || !focus ? viewport.cells : emptyCells);
+
+  const updateTitles = useCallback((camera: Viewport, width: number, height: number, levels: readonly number[]) => {
+    const element = canvas.current, badge = titleBadge.current, location = titleLocation.current, totals = titleTotals.current;
+    if (!element || !badge || !location || !totals) return;
+    const chrome = titleChrome.current, previous = titleState.current;
+    const screen = chrome.panel ? cameraSpace(element, chrome.panel, { width, height }) : { x: 0, y: 0, width, height };
+    const { x, y, zoom } = camera;
+    const visible = { x: (screen.x - x) / zoom, y: (screen.y - y) / zoom, width: screen.width / zoom, height: screen.height / zoom };
+    const levelOf = (box: GroupBox) => chrome.areas[box.id] === false ? 0 : levels[areaIndex.get(box.id)!] ?? 0;
+    const scope = chrome.map ? graphTitleScope(overview.boxes, visible, zoom, previous.scope, box => levelOf(box) > 0) : undefined;
+    if (scope !== previous.scope) {
+      const parts = scope ? [...new Set([groups.get(scope.area.id)!.name, scope.section?.name, scope.block?.name].filter(Boolean))] : [];
+      const label = parts.join(" / ");
+      badge.firstElementChild!.textContent = parts.length > 1 ? `${parts.slice(0, -1).join(" / ")} /` : "";
+      badge.lastElementChild!.textContent = parts.at(-1) ?? "";
+      location.textContent = label;
+      location.title = label;
+    }
+    if (location.hidden === Boolean(scope)) location.hidden = !scope;
+    const showTotals = chrome.map && !scope;
+    if (totals.hidden === showTotals) totals.hidden = !showTotals;
+    const pin = scope && stickyGraphTitle(scope, visible, zoom, previous.pinned && previous.scope?.area === scope.area, levelOf(scope.area));
+    if (pin) {
+      const transform = `translate(${Math.round(pin.x * zoom + x)}px, ${Math.round(pin.y * zoom + y)}px)`;
+      const maxWidth = `${Math.floor(pin.width * zoom)}px`;
+      if (badge.style.transform !== transform) badge.style.transform = transform;
+      if (badge.style.maxWidth !== maxWidth) badge.style.maxWidth = maxWidth;
+    }
+    if (badge.hidden === Boolean(pin)) badge.hidden = !pin;
+    if (scope !== previous.scope || Boolean(pin) !== previous.pinned) titleState.current = { scope, pinned: Boolean(pin) };
+  }, [areaIndex, groups, overview.boxes]);
 
   const updateViewport = useCallback((camera: Viewport) => {
     const element = canvas.current;
@@ -468,6 +506,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       if (level > deepest) deepest = level;
       return level;
     });
+    updateTitles(camera, width, height, levels);
     const detailed = deepest >= 2;
     const sameWindow = detailed ? old.box && covers(old.box, visible) && old.box.width < visible.width * 2 : !old.box;
     if (!changed && sameWindow && area === old.area && section === old.section) return;
@@ -481,7 +520,12 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     const next: Geometry = { level: deepest, levels: changed ? levels : old.levels, box, cells: box ? graphCells(box, boxes, index => levels[index] >= 2) : emptyCells, area, section };
     geometry.current = next;
     startTransition(() => setViewportWindow(next));
-  }, [groups, overview.boxes]);
+  }, [groups, overview.boxes, updateTitles]);
+
+  useLayoutEffect(() => {
+    titleChrome.current = { map: mode.kind === "map", panel: selected || inspected ? panel : undefined, areas: place.areas };
+    if (instance.current && size.current) updateTitles(instance.current.getViewport(), size.current.width, size.current.height, geometry.current.levels);
+  }, [mode.kind, selected, inspected, panel, place.areas, updateTitles]);
 
   /**
    * Promotes the viewport to its own compositor layer while the camera only translates. Without it, every pan frame
@@ -902,6 +946,7 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
       {pathStart ? <button className="text-button" onClick={() => { setQuery(""); setPathStart(null); }}>Cancel</button>
         : <button className="text-button" onClick={returnToMap}>Return to map</button>}</div>}
     <div className={`graph-canvas level-${viewport.level}`} ref={canvas} onPointerDownCapture={interrupt} onTouchStartCapture={interrupt}>
+      <div ref={titleBadge} className="graph-sticky-title" aria-hidden="true" hidden><span /><strong /></div>
       <svg className="graph-definitions" width="0" height="0" aria-hidden="true"><defs>
         <marker id={arrowMarker} viewBox="0 0 8 8" refX="8" refY="4" orient="auto" markerUnits="strokeWidth" markerWidth="6" markerHeight="6" overflow="visible">
           <path d="M0 0 8 4 0 8Z" fill="context-stroke" />
@@ -1003,9 +1048,8 @@ export default function Graph({ workspace, initialFocus, overview, request }: {
     </div>
     <div className="graph-caption">
       <span className="graph-level">{mode.kind === "focus" ? "Neighbourhood" : mode.kind === "path" ? "Path" : levelNames[mapLevel]}</span>
-      {mode.kind === "map" && (viewport.area ? <span className="graph-location" aria-label="Map location">
-        <span>{groups.get(viewport.area)?.name}</span>{viewport.section && <><span aria-hidden="true">/</span><span>{viewport.section}</span></>}
-      </span> : <span>{overview.groups.length} areas · {overview.concepts.toLocaleString()} concepts · {overview.relationships.toLocaleString()} relationships</span>)}
+      <span ref={titleLocation} className="graph-location" aria-label="Map location" hidden />
+      <span ref={titleTotals} hidden={mode.kind !== "map"}>{overview.groups.length} areas · {overview.concepts.toLocaleString()} concepts · {overview.relationships.toLocaleString()} relationships</span>
       {mode.kind === "map" && !viewport.level && bundles.length > linkBudget(overview.groups.length) && <span>{linkBudget(overview.groups.length)} strongest links shown · select an area for all of its links</span>}
       <span className="graph-legend"><i className="legend-edge out" />Points to</span>
       <span className="graph-legend"><i className="legend-edge in" />Pointed at by</span>
