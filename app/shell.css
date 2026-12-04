@@ -283,3 +283,13 @@
   .auth-footer { flex-wrap: wrap; justify-content: center; }
   .auth-footer > span { display: none; }
 }
+
+.project-glyph { position: relative; flex: 0 0 26px; overflow: hidden; font-size: 12px; font-weight: 600; }
+.project-glyph img { position: absolute; inset: 1px; width: 24px; height: 24px; object-fit: contain; visibility: hidden; }
+.project-glyph:has(img[data-loaded="true"]) { color: transparent; }
+.project-glyph img[data-loaded="true"] { visibility: visible; }
+.project-appearance-preview { display: inline-flex; align-items: center; gap: 8px; }
+.project-appearance-form { display: grid; gap: 10px; }
+.project-appearance-form label { display: grid; gap: 4px; min-width: 0; }
+.project-appearance-form input, .project-appearance-form select { width: 100%; min-width: 0; }
+.project-appearance-form small { color: var(--muted); }

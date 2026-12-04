@@ -1,3 +1,4 @@
+import type { ProjectAppearance } from "./project-identity.ts";
 import { randomUUID } from "node:crypto";
 import { availableParallelism, totalmem } from "node:os";
 import { z } from "zod";
@@ -33,6 +34,7 @@ export interface IndexJob {
   concepts: number; relationships: number; published: number; startedAt: number | null; finishedAt: number | null; updatedAt: number;
   error: string | null; workerOnline: boolean; settings: IndexSettings; requested: "pause" | "cancel" | null;
   refresh: number;
+  project?: ({ id: string; name: string; syncedAt: string | null } & Partial<ProjectAppearance>) | null;
   /** Optional background semantic indexing of the published project, when it is turned on. */
   semantic: { status: string; done: number; total: number } | null;
 }
@@ -67,12 +69,22 @@ export function indexJob(store: Store, id: string, githubJob?: number): IndexJob
   const semantic = rest.workspace && store.get("SELECT 1 FROM semantic_settings WHERE id=1 AND enabled=1")
     ? store.get(`SELECT s.status, s.done, s.total FROM semantic_state s JOIN semantic_settings c ON c.id=1 AND s.model LIKE c.model || '@%'
       WHERE s.workspace_id=?`, rest.workspace) ?? { status: "pending", done: 0, total: 0 } : null;
-  return { ...rest, settings: JSON.parse(String(options)), workerOnline: workerOnline(store), semantic } as IndexJob;
+  const project = rest.workspace ? store.get(`SELECT w.id, w.name, w.synced_at AS syncedAt, a.display_name AS displayName,
+    a.icon_mode AS iconMode, a.emoji, a.version AS appearanceVersion FROM workspaces w
+    LEFT JOIN project_appearance a ON a.workspace_id=w.id WHERE w.id=? AND w.team_id=? AND w.staging=0`, rest.workspace, rest.team) : null;
+  return { ...rest, settings: JSON.parse(String(options)), workerOnline: workerOnline(store), semantic, project } as IndexJob;
 }
 
 export function indexActivity(store: Store, team: string) {
-  return store.all(`SELECT id,name,status FROM index_jobs WHERE team_id=? AND github_job_id IS NULL
-    ORDER BY status IN ('queued','running','paused') DESC, created_at DESC LIMIT 20`, team) as { id: string; name: string; status: IndexStatus }[];
+  const projects = new Map(store.teamWorkspaces(team).map(project => [project.id, project]));
+  const jobs = store.all(`SELECT id,name,status,workspace_id AS workspace FROM index_jobs WHERE team_id=? AND github_job_id IS NULL
+    ORDER BY status IN ('queued','running','paused') DESC, created_at DESC LIMIT 20`, team) as Pick<IndexJob, "id" | "name" | "status" | "workspace">[];
+  return jobs.map(job => {
+    const item = job.workspace ? projects.get(job.workspace) : undefined;
+    const project = item && { id: item.id, name: item.name, displayName: item.displayName, iconMode: item.iconMode,
+      emoji: item.emoji, syncedAt: item.syncedAt, appearanceVersion: item.appearanceVersion };
+    return { ...job, project };
+  });
 }
 
 export function projectIndexSettings(store: Store, workspace: string): IndexSettings | undefined {

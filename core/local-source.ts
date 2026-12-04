@@ -93,6 +93,16 @@ export function readLocalCandidate(root: string, file: LocalCandidate) {
   return bytes;
 }
 
+// Electron builders commonly keep distributable icons in build/. Other source exclusions still apply.
+export const excludedProjectAsset = (path: string) => outsideLocalScope(path.replace(/(^|\/)build(?=\/)/gi, "$1app-assets"));
+
+export function readProjectAsset({ root, files }: LocalSelection, path: string, limit: number) {
+  if (!relativePath(path) || excludedProjectAsset(path) || (files && !files.includes(path))) return undefined;
+  const absolute = join(/* turbopackIgnore: true */ root, path);
+  if (!within(root, absolute) || canonical(root) !== root) return undefined;
+  return safeRead(absolute, limit, true);
+}
+
 export function currentLocalFile({ root, files }: LocalSelection, path: string) {
   if (!sourcePath(path) || path.split("/").some(part => !part || part === "." || part === "..") ||
       (files && !files.includes(path))) throw new Error("The file is not in this project's authorized source selection.");

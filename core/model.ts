@@ -1,3 +1,4 @@
+import type { ProjectAppearance } from "./project-identity.ts";
 export const kinds = ["feature", "system", "requirement", "decision"] as const;
 export type Kind = (typeof kinds)[number];
 export type Verification = "inferred" | "unverified" | "verified";
@@ -54,7 +55,7 @@ export interface Entity extends Omit<Finding, "key"> {
   mergedInto?: string | null;
 }
 
-export interface Workspace {
+export interface Workspace extends Partial<ProjectAppearance> {
   id: string;
   name: string;
   repo: string | null;

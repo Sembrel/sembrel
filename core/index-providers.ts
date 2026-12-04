@@ -75,7 +75,7 @@ const gitEnv = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_L
 const gitArgs = (repo: string, args: string[]) => ["-C", repo, "--no-replace-objects", "-c", "core.fsmonitor=false", ...args];
 
 /** Runs a short git command and collects stdout up to a limit. Never runs hooks or repository code. */
-function gitOutput(repo: string, args: string[], limit = 512 * 1024 * 1024) {
+export function gitOutput(repo: string, args: string[], limit = 512 * 1024 * 1024) {
   return new Promise<Buffer>((accept, reject) => {
     const child = spawn(/* turbopackIgnore: true */ gitExecutable(), gitArgs(repo, args), { cwd: tmpdir(), windowsHide: true, env: gitEnv() });
     const chunks: Buffer[] = [];

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import sharp from "sharp";
+import { discoverProjectIcon } from "../core/project-icons.ts";
+import { normalizeProjectIcon } from "../core/project-icon-image.ts";
+import { localSelection, readProjectAsset } from "../core/local-source.ts";
+
+const icon = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${color}"/></svg>`;
+const input = (files: Record<string, string | Buffer | undefined>) => async (path: string) => {
+  const value = files[path];
+  return value === undefined ? undefined : Buffer.from(value);
+};
+const red = icon("red"), blue = icon("blue");
+
+test("application declarations and framework conventions resolve to local icons", async () => {
+  const png = await normalizeProjectIcon(Buffer.from(red));
+  for (const fixture of [
+    { "app/icon.png": png },
+    { "index.html": '<link href="/app.svg" rel="icon">', "public/app.svg": red, "favicon.svg": blue },
+    { "src/app.html": '<link rel="icon" href="%sveltekit.assets%/mark.svg">', "static/mark.svg": red },
+    { "package.json": '{"build":{"win":{"icon":"mark.svg"},"directories":{"buildResources":"build"}}}', "build/mark.svg": red },
+    { "src-tauri/tauri.conf.json": '{"bundle":{"icon":["icons/mark.svg"]}}', "src-tauri/icons/mark.svg": red },
+    { "favicon.svg": red },
+    { "public/manifest.webmanifest": '{"icons":[{"src":"/mark.svg"}]}', "public/mark.svg": red },
+    { "apps/web/index.html": '<link rel="icon" href="/mark.svg">', "apps/web/public/mark.svg": red, "src/assets/logo.svg": blue },
+  ]) assert.deepEqual(await discoverProjectIcon(input(fixture as Record<string, string | Buffer | undefined>), ["apps/web"]), png, Object.keys(fixture).join(", "));
+});
+
+test("discovery rejects external, unrelated, missing and unsafe image candidates", async () => {
+  const evil = red.replace("</svg>", '<image href="file:///secret.png"/></svg>');
+  assert.equal(await discoverProjectIcon(input({
+    "index.html": '<!-- <link rel="icon" href="/hidden.svg"> --><link rel="icon" href="https://example.invalid/a.svg">' +
+      '<link rel="icon" href="/docs/icon.svg"><link rel="icon" href="../../secret.svg">',
+    "docs/icon.svg": red, "hidden.svg": red, "node_modules/favicon.svg": red, "favicon.svg": evil,
+  })), null);
+  assert.equal(await discoverProjectIcon(input({})), null);
+  for (const unsafe of [evil, "<!DOCTYPE svg><svg/>", red.replace('<rect ', '<rect onload="alert(1)" '),
+    red.replace('fill="red"', 'fill="url(https://example.invalid/a)"'), "garbage"]) {
+    await assert.rejects(normalizeProjectIcon(Buffer.from(unsafe)), /Choose a valid/);
+  }
+  const oversized = await sharp({ create: { width: 2049, height: 1, channels: 3, background: "red" } }).png().toBuffer();
+  await assert.rejects(normalizeProjectIcon(oversized), /Choose a valid/);
+  assert.deepEqual(await normalizeProjectIcon(Buffer.from(red)), await discoverProjectIcon(input({
+    "favicon.ico": Buffer.from("not an ico"), "favicon.svg": red,
+  })));
+});
+
+test("live icon reads respect selections and observe file changes", async t => {
+  const root = mkdtempSync(join(tmpdir(), "sembrel-identity-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, "favicon.svg");
+  writeFileSync(file, red);
+  const selection = localSelection([root]);
+  const read = async (path: string) => readProjectAsset(selection, path, 65536);
+  const first = await discoverProjectIcon(read);
+  writeFileSync(file, blue);
+  const second = await discoverProjectIcon(read);
+  assert.ok(first && second);
+  assert.notDeepEqual(first, second);
+  assert.equal(readProjectAsset({ ...selection, files: ["index.html"] }, "favicon.svg", 65536), undefined);
+  assert.equal(readProjectAsset(selection, "../favicon.svg", 65536), undefined);
+  try { symlinkSync(file, join(root, "logo.svg"), "file"); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EPERM") return;
+    throw error;
+  }
+  assert.equal(readProjectAsset(selection, "logo.svg", 65536), undefined);
+});
+
+test("custom PNG, WebP, JPEG and ICO inputs are normalized to PNG", async () => {
+  const png = await normalizeProjectIcon(Buffer.from(red));
+  const header = Buffer.alloc(22);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(1, 4);
+  header[6] = 64;
+  header[7] = 64;
+  header.writeUInt32LE(png.length, 14);
+  header.writeUInt32LE(header.length, 18);
+  for (const image of [png, await sharp(png).webp().toBuffer(), await sharp(png).jpeg().toBuffer(), Buffer.concat([header, png])]) {
+    assert.equal((await sharp(await normalizeProjectIcon(image)).metadata()).format, "png");
+  }
+});

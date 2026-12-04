@@ -9,6 +9,7 @@ The root AGPL applies to Sembrel first-party software. The following independent
 | Lucide icons | ISC with upstream icon attribution. Retain the distributed Lucide notices, including inherited notices. |
 | TypeScript and Transformers.js | Apache-2.0. Preserve applicable notices and license terms, and identify modifications as required. |
 | ONNX Runtime | MIT. Preserve the runtime license and bundled third-party notices when redistributing platform binaries. |
+| Saxes | ISC. Used to validate SVG structure before project icon rasterization. Retain the upstream copyright and license notice. |
 | Sharp, libvips and native dependencies | Platform-specific packages include Apache-2.0, MIT and LGPL-3.0-or-later components. Review the precise binary payload and satisfy the LGPL source and replacement or relinking requirements when applicable. |
 | caniuse-lite | CC BY 4.0 data. Preserve attribution, the license reference and any applicable change notices when redistributing the data. |
 | Embedding models | Downloads are optional and separate from this source distribution. The BAAI BGE base model declares MIT. See [model sources and terms](SEMANTIC.md). Check the exact converted artifact's provenance and upstream license terms before bundling weights. |

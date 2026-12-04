@@ -365,4 +365,16 @@ END;
 `, `
 ALTER TABLE local_agents ADD COLUMN context_at INTEGER;
 ALTER TABLE semantic_state ADD COLUMN backend TEXT;
+`, `
+CREATE TABLE project_appearance (
+  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  display_name TEXT,
+  icon_mode TEXT NOT NULL DEFAULT 'automatic' CHECK (icon_mode IN ('automatic','image','emoji','initials','generic')),
+  emoji TEXT,
+  version INTEGER NOT NULL DEFAULT 0,
+  custom_image BLOB,
+  auto_image BLOB,
+  auto_revision TEXT,
+  checked_at INTEGER
+);
 `];

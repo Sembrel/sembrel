@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { IndexJob } from "../core/index-jobs.ts";
 import { cleanedIndexOptions, IndexOptions } from "./index-options.tsx";
+import { ProjectIcon, projectName } from "./project-icon.tsx";
 import { request } from "./request.ts";
 import { hrefFor, Lockup, Logo } from "./ui.tsx";
 import "./indexing.css";
@@ -108,7 +109,7 @@ export function Indexing({ initial }: { initial: IndexJob }) {
       <Link className="text-button" href={back}><ArrowLeft size={14} /> Workspace</Link></header>
     <div className="index-body">
       <div className="index-emblem"><Logo size={88} className="index-mark" animatedFaces /></div>
-      <p className="index-project">{job.name}</p>
+      <p className="index-project project-appearance-preview"><ProjectIcon project={job.project ?? undefined} />{job.project ? projectName(job.project) : job.name}</p>
       <h1>{heading}</h1>
       <p className="index-lede">{complete ? "Explore the structure Sembrel found, or connect a coding agent to turn source evidence into product knowledge."
         : job.status === "paused" ? "You can resume from the saved work. Sembrel checks for changed files first."

@@ -12,6 +12,10 @@ type Row = Record<string, string | number | null>;
 const workspaceQuery = `SELECT id, name, repo, commit_id AS 'commit', demo, synced_at AS syncedAt, team_id AS team,
   source_snapshot AS snapshot, coalesce(source_mode, CASE WHEN demo=1 THEN 'sample' WHEN repo IS NOT NULL THEN 'committed'
     WHEN EXISTS (SELECT 1 FROM github_repositories WHERE workspace_id=workspaces.id) THEN 'remote' ELSE 'detached' END) AS sourceMode
+  , (SELECT display_name FROM project_appearance WHERE workspace_id=workspaces.id) AS displayName
+  , (SELECT icon_mode FROM project_appearance WHERE workspace_id=workspaces.id) AS iconMode
+  , (SELECT emoji FROM project_appearance WHERE workspace_id=workspaces.id) AS emoji
+  , (SELECT version FROM project_appearance WHERE workspace_id=workspaces.id) AS appearanceVersion
   FROM workspaces`;
 const entityQuery = `SELECT id, kind, name, description, expected, observed, sources, verification,
   parent_id AS parentId, version, updated_at AS updatedAt, category, archived_at AS archivedAt, merged_into AS mergedInto,

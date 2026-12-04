@@ -65,6 +65,24 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.equal((await call(POST, tokens.alice, { action: "login", key: "anything-at-all-long-enough" })).status, 400, "no key login when hosted");
   assert.equal((await call(POST, tokens.mallory, { action: "task", workspace: repo.id, task: "notes drafts" })).status, 404, "outsiders see not found");
   assert.equal((await call(POST, tokens.mallory, { action: "evidence", workspace: repo.id, id: entity.id, index: 0 })).status, 404);
+  const appearance = { action: "project-appearance", workspace: repo.id, iconMode: "image", displayName: "Draft notes",
+    image: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="red"/></svg>').toString("base64") };
+  const { GET: icon } = await import("../app/api/workspace/icon/route.ts");
+  const getIcon = (token: string) => icon(new Request(`${origin}/api/workspace/icon?workspace=${repo.id}`, {
+    headers: { host: "127.0.0.1:4400", cookie: `sema_session=${token}` },
+  }));
+  assert.equal((await call(POST, tokens.mallory, appearance)).status, 404);
+  assert.equal((await call(POST, tokens.alice, appearance)).status, 200);
+  assert.equal((await getIcon(tokens.mallory)).status, 404);
+  const authorizedImage = await getIcon(tokens.alice);
+  assert.equal(authorizedImage.status, 200);
+  assert.equal(authorizedImage.headers.get("content-type"), "image/png");
+  withStore(store => {
+    assert.equal(store.workspace(repo.id).name, repo.name);
+    assert.equal(store.workspace(repo.id).displayName, "Draft notes");
+  }, db);
+  assert.equal((await call(POST, tokens.alice, { ...appearance, iconMode: "automatic", image: undefined })).status, 200);
+  assert.equal((await getIcon(tokens.alice)).status, 404);
   const changeImpact = { action: "change-impact", workspace: repo.id, type: "entity", value: entity.id };
   assert.equal((await call(POST, tokens.mallory, changeImpact)).status, 404);
   const graphVersion = withStore(store => store.graphData(repo.id).graphOverview!.version, db);

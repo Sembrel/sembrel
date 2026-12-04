@@ -28,6 +28,8 @@ import { EntityForm, Explorer } from "./explorer.tsx";
 import { GitHubView } from "./github.tsx";
 import type { GitHubViewData } from "./github.tsx";
 import { Impact } from "./impact.tsx";
+import { ProjectIcon, projectName } from "./project-icon.tsx";
+import { ProjectAppearanceSettings } from "./project-appearance.tsx";
 import { Integrations } from "./integrations.tsx";
 import { LargeAtlas } from "./large-atlas.tsx";
 import { LinearView } from "./linear.tsx";
@@ -222,7 +224,7 @@ function Welcome({ props, busy, onImport, onDemo, onLogout, onTeam }: {
         {props.indexing.length > 0 && <div className="rail-card settings-card">
           <div className="rail-label"><Database size={15} /><h2>Indexing activity</h2></div>
           <ul className="maintenance-list">{props.indexing.slice(0, 5).map(item => <li key={item.id}>
-            <Link className="text-button" href={`/?index=${item.id}`}>{item.name} <ArrowRight size={13} /></Link><small>{item.status}</small></li>)}</ul>
+            <Link className="text-button" href={`/?index=${item.id}`}><ProjectIcon project={item.project ?? undefined} />{item.project ? projectName(item.project) : item.name} <ArrowRight size={13} /></Link><small>{item.status}</small></li>)}</ul>
         </div>}
       </section>
       <aside className="onboard-visual" aria-labelledby="onboard-model-heading">
@@ -320,6 +322,10 @@ function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mut
       <p>Repository, analysis, usage, and data controls.</p></div>
     <div className="settings-grid">
       <div>
+        {data && <ProjectAppearanceSettings key={`${data.workspace.id}:${data.workspace.appearanceVersion ?? 0}`} project={data.workspace}
+          editable={Boolean(canAdmin)} busy={busy} save={appearance => mutate({
+            action: "project-appearance", workspace: data.workspace.id, ...appearance,
+          }, () => "Project appearance saved.")} />}
         {data && <section className="rail-card settings-card"><div className="rail-label"><GitBranch size={16} /><h2>Repository</h2></div>
            <p>Index limits: {(props.indexPreferences ?? (data.workspace.sourceMode === "remote" ? props.indexDefaults : props.indexLimits)).files.toLocaleString()} eligible files or {(props.indexPreferences ?? (data.workspace.sourceMode === "remote" ? props.indexDefaults : props.indexLimits)).mib} MiB per snapshot. Each file is limited to 256 KiB.</p>
           <strong>{data.workspace.name}</strong>
@@ -355,7 +361,7 @@ function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mut
         {props.indexing.length > 0 && <section className="rail-card settings-card">
           <div className="rail-label"><Database size={15} /><h2>Indexing activity</h2></div>
           <ul className="maintenance-list">{props.indexing.map(item => <li key={item.id}>
-            <Link className="text-button" href={`/?index=${item.id}`}>{item.name} <ArrowRight size={13} /></Link><small>{item.status}</small></li>)}</ul>
+            <Link className="text-button" href={`/?index=${item.id}`}><ProjectIcon project={item.project ?? undefined} />{item.project ? projectName(item.project) : item.name} <ArrowRight size={13} /></Link><small>{item.status}</small></li>)}</ul>
         </section>}
         <AnalysisSettings status={analysis} />
         {mode === "local" && <section className="rail-card settings-card"><div className="rail-label"><Database size={16} /><h2>Local storage</h2></div>
@@ -482,8 +488,8 @@ export function WorkspaceApp(props: AppProps) {
   const paletteItems: PaletteItem[] = [
     ...navItems.filter(item => !item.repo || workspace).map(item => ({ key: item.id, label: item.label, type: "Go to",
       icon: <item.icon size={15} />, run: () => go(href(item.id)) })),
-    ...repositories.filter(item => item.id !== workspace?.id).map(item => ({ key: item.id, label: item.name, type: "Repository",
-      icon: <GitBranch size={15} />, run: () => go(hrefFor(item.id)) })),
+    ...repositories.filter(item => item.id !== workspace?.id).map(item => ({ key: item.id, label: projectName(item), type: "Repository",
+      icon: <ProjectIcon project={item} />, run: () => go(hrefFor(item.id)) })),
     ...teams.filter(item => item.id !== team?.id).map(item => ({ key: item.id, label: item.name, type: "Workspace",
       icon: <Users size={15} />, run: () => go(hrefFor(undefined, "overview", undefined, item.id)) })),
     ...(canWrite && workspace ? [{ key: "new", label: "New entity", type: "Action", icon: <Plus size={15} />, run: onCreate }] : []),
@@ -531,20 +537,20 @@ export function WorkspaceApp(props: AppProps) {
       {signedIn && team && <div className="sidebar-content">
           <div className="switcher">
             <button className="switch-button repository" aria-expanded={menu === "repository"} aria-haspopup="menu" onClick={() => setMenu(menu === "repository" ? null : "repository")}>
-              <span className="repo-glyph"><GitBranch size={13} /></span>
-              <span className="switch-text"><strong>{workspace?.name ?? "No repository"}</strong>
+              <ProjectIcon project={workspace ?? undefined} watch />
+              <span className="switch-text"><strong>{workspace ? projectName(workspace) : "No repository"}</strong>
                  <small>{github.connection ? `${github.connection.branch} · ${github.connection.state}` : workspace ? sourceModeLabel[workspace.sourceMode ?? "detached"] : `${repositories.length} repositories`}</small></span>
               <ChevronsUpDown size={13} />
             </button>
             {menu === "repository" && <div className="switch-menu" role="menu">
               <span>Repositories in {team.name}</span>
               {repositories.map(item => <Link role="menuitem" key={item.id} href={hrefFor(item.id)} onClick={() => { setMenu(null); setMobileOpen(false); }}
-                aria-current={item.id === workspace?.id ? "page" : undefined}><GitBranch size={14} /><strong>{item.name}</strong>
+                aria-current={item.id === workspace?.id ? "page" : undefined}><ProjectIcon project={item} /><strong>{projectName(item)}</strong>
                 {item.demo ? <small>sample</small> : null}{item.id === workspace?.id && <Check size={13} />}</Link>)}
                {!repositories.length && <p className="switch-empty">No repositories yet.</p>}
                {props.indexing.filter(job => ["running", "queued", "paused", "failed"].includes(job.status)).map(job =>
                  <Link role="menuitem" key={job.id} href={`/?index=${job.id}`} onClick={() => setMenu(null)}>
-                   <Database size={14} /><strong>{job.name}</strong><small>{job.status}</small></Link>)}
+                   <ProjectIcon project={repositories.find(item => item.id === job.workspace)} /><strong>{job.project ? projectName(job.project) : job.name}</strong><small>{job.status}</small></Link>)}
               {canWrite && <Link role="menuitem" href={href("github")} onClick={() => setMenu(null)}><Github size={14} /> Connect from GitHub</Link>}
                {mode === "local" && canWrite && <button role="menuitem" onClick={onImport}><FolderGit2 size={14} /> Open local project</button>}
             </div>}
@@ -576,7 +582,7 @@ export function WorkspaceApp(props: AppProps) {
         <div className="breadcrumb">
           <button className="icon-button expand-button" aria-label="Expand sidebar" data-tip="Expand sidebar" data-tip-side="right" onClick={() => setCollapsed(false)}><PanelLeftOpen size={16} /></button>
           <button className="icon-button mobile-sidebar-button" aria-label="Toggle sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><PanelLeftOpen size={16} /></button>
-          {workspace && needsRepo ? <span className="breadcrumb-workspace">{workspace.name}</span> : team && <span className="breadcrumb-workspace">{team.name}</span>}
+          {workspace && needsRepo ? <span className="breadcrumb-workspace">{projectName(workspace)}</span> : team && <span className="breadcrumb-workspace">{team.name}</span>}
           <ChevronRight size={12} />
           {entity ? <><Link href={href(kind ?? "overview")}>{active.label}</Link><ChevronRight size={12} />
             <strong>{entity.name}</strong></> : <strong>{title}</strong>}

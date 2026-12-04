@@ -32,6 +32,23 @@ Remote MCP credentials are per repository, hashed, expiring, `read` or `propose`
 them: a credential stops authenticating if its creator leaves the workspace, and `propose` degrades to `read` if the creator
 becomes a viewer. stdio access is trusted as the local OS user.
 
+## Project appearance
+
+The repository row keeps its source name, path, and ID. A separate appearance record stores an optional display name,
+an icon mode, and a cached PNG. Admins edit appearance and viewers can read the current icon through the same-origin
+repository icon endpoint. Appearance stays in the installation database and is excluded from portable knowledge exports.
+Repository source images are distinct from authored knowledge and observations.
+
+The first icon request checks bounded conventional paths and data-only declarations, including a bounded set of candidate
+applications inside common monorepo directories. Local file reads respect the registered selection and reject links and
+junctions. Committed checkouts and GitHub use their indexed commit, with GitHub reads using a repository-scoped token.
+Local live icon checks are cached for a minute. Immutable Git results are cached by revision. Workspaces without a readable
+source, including detached snapshots and ZIP imports, can use a custom image or a fallback.
+
+Source images are capped at 256 KiB and custom uploads at 64 KiB. The stored PNG fits within 96 × 96. SVG input accepts
+static shapes and internal references. Active content, external references, stylesheets and unsupported image formats
+are refused. Icon discovery does not execute project configuration or consult an external favicon service.
+
 ## Data ownership and review
 
 Repositories partition entities, relationships, file index entries, revisions, sync runs, proposals, interpretations, agent
