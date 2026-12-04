@@ -113,6 +113,12 @@ Read `requirements[].basis` for approved intent and `requirements[].coverage.sta
 
 *The same draft task in the web app. The response shows its retrieval mode, token budget, approved intent, and indexed evidence.*
 
+### Carry context between agents
+
+Open **Project context** for a compact, source-backed briefing or an unfinished handoff. Connected agents can orient with `get_project_briefing`, then use `get_task_context` for the actual task. With proposal access, agents can save findings, verification, and handoffs using `manage_session`; another client can retrieve them with `get_session_context`. Handoff text is unverified and changed source references are flagged. Reviewed knowledge still goes through **Change review**.
+
+Use **Coverage** to find gaps worth investigating rather than judging understanding by indexing completeness. See the [operator guide](docs/operator-guide.md#transfer-work-between-clients) for a two-client walkthrough.
+
 ## Architecture
 
 <picture>
