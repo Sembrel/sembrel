@@ -12,6 +12,7 @@ import type { Workspace } from "../core/model.ts";
 import type { Request } from "./evidence.tsx";
 import { CopyButton, dateLabel, Dialog } from "./ui.tsx";
 import { LocalAgents } from "./local-agents.tsx";
+import { AgentIdentity } from "./agent-identity.tsx";
 
 type Client = "claude" | "codex" | "cursor";
 type Transport = "stdio" | "remote";
@@ -90,7 +91,9 @@ export function Integrations({ workspace, config, request, remoteUrl, credential
       {transport === "remote" && <li><RemoteAccess workspace={workspace} request={request} url={remoteUrl} items={credentials} asOf={asOf} role={role} /></li>}
       <li className="rail-card settings-card"><div className="step-head"><span>{transport === "remote" ? 3 : 2}</span><h2>Install agent instructions</h2></div>
         <p>Add this to <code>{agentTargets[target].file}</code> in your project, or preview the marked section with <code>npm run sembrel -- agents install {target} /path/to/project</code>. To write it, repeat the command with <code>--approve</code> and the preview fingerprint.</p>
-        <div className="config-heading"><strong><FileText size={13} /> {agentTargets[target].file}</strong><CopyButton value={instructions} /></div>
+        <div className="config-heading"><AgentIdentity client={target} name={agentTargets[target].label}>
+          <small><code>{agentTargets[target].file}</code></small>
+        </AgentIdentity><CopyButton value={instructions} /></div>
         <pre className="instructions">{instructions}</pre>
       </li>
       <li className="rail-card settings-card"><div className="step-head"><span>{transport === "remote" ? 4 : 3}</span><h2>Retrieve your first context</h2></div>

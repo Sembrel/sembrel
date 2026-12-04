@@ -14,4 +14,17 @@ The root AGPL applies to Sembrel first-party software. The following independent
 | Embedding models | Downloads are optional and separate from this source distribution. The BAAI BGE base model declares MIT. See [model sources and terms](SEMANTIC.md). Check the exact converted artifact's provenance and upstream license terms before bundling weights. |
 | Fieldnotes, synthetic fixtures, screenshots and brand assets | Repository-authored examples and generated captures. First-party examples follow the project license. Font software and displayed third-party icons retain their respective terms. |
 
+## Coding agent marks
+
+These assets identify external clients in the connection UI. The product names and marks belong to their respective owners. The marks are separate from Sembrel's AGPL-licensed software.
+
+| Mark | Source and terms |
+| --- | --- |
+| OpenAI Codex | The monochrome Codex glyphs are from [SVGL at revision 275f60c](https://github.com/pheralb/svgl/tree/275f60cdca53ebad501aa5cc2af5bc5d0819f99b/static/library). See the [SVGL MIT notice](public/agent-icons/SVGL-LICENSE.txt) and [OpenAI mark usage terms](https://openai.com/brand/#usage-terms). |
+| OpenCode | Light and dark logo SVGs from the [OpenCode brand kit](https://opencode.ai/brand#logo). OpenCode and its logo are Anomaly trademarks. |
+| Cursor | Light and dark 2D cube SVGs from the [Cursor brand kit](https://cursor.com/brand). The marks belong to Anysphere. |
+| GitHub Copilot | The 24px [Copilot Octicon](https://github.com/primer/octicons/blob/3373ca66d742139a82ba6cac8e25bde287b79c15/icons/copilot-24.svg) uses the [Octicons MIT license](public/agent-icons/OCTICONS-LICENSE.txt). GitHub retains its trademark rights. The row identifies Copilot as the agent and VS Code as the editor whose executable is detected. |
+
+Claude Code uses a text label. [Anthropic's trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines) require permission for use of its artwork. See [Microsoft's VS Code icon guidelines](https://code.visualstudio.com/brand) for the separate editor mark.
+
 The lockfile records the resolved package versions and declared license expressions. For a binary package, browser bundle, or container image, inventory the actual shipped files and preserve package license texts, copyright and NOTICE files, and any source offers required by their terms. Include transitive and platform dependencies, and review the Node and operating-system packages for containers. Package metadata alone does not establish compliance for a specific binary distribution.

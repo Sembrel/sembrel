@@ -6,6 +6,7 @@ import type { AgentOperation, agentInventory, previewAgent } from "../core/local
 import type { Workspace } from "../core/model.ts";
 import type { Request } from "./evidence.tsx";
 import { Dialog } from "./ui.tsx";
+import { AgentIdentity } from "./agent-identity.tsx";
 
 type Inventory = ReturnType<typeof agentInventory>;
 type Pending = { agent: Inventory[number]; operation: AgentOperation; preview: ReturnType<typeof previewAgent> };
@@ -17,6 +18,7 @@ export function LocalAgents({ workspace, request, readOnly }: { workspace: Works
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const id = workspace.id;
+  const agentLabel = (agent: Inventory[number]) => agent.client === "vscode" ? "GitHub Copilot in VS Code" : agent.name;
   useEffect(() => {
     let cancelled = false;
     request<Inventory>({ action: "local-agents", workspace: id }).then(
@@ -39,14 +41,16 @@ export function LocalAgents({ workspace, request, readOnly }: { workspace: Works
     <div className="rail-label"><Plug2 size={16} /><h2>Connect a local coding agent</h2></div>
     <p>Configuration stays in this project. Approval shows the exact Sembrel entry before it is written. Client installation is detected from local executable locations.</p>
     <label className="integration-permission">New connections: {readOnly ? "Read-only" : "Read and submit proposals"}</label>
-    <div className="remote-credentials">{agents.map(agent => <div key={agent.client}>
-      <div><strong>{agent.name}</strong><small>{agent.installed ? "Executable found" : "Executable not detected"} ·
+    <div className="remote-credentials local-agent-list">{agents.map(agent => <div key={agent.client}>
+      <AgentIdentity client={agent.client} name={agentLabel(agent)}>
+        <small>{agent.installed ? (agent.client === "vscode" ? "VS Code executable found" : "Executable found") :
+          (agent.client === "vscode" ? "VS Code executable not detected" : "Executable not detected")} ·
         {agent.contextAt ? " Project context retrieved" : agent.connectedAt ? " MCP handshake observed" : agent.configured
           ? " Configured, awaiting client approval or start" : agent.problem ? " Needs attention" : " Not configured"}</small>
         {agent.configured && <small>{agent.readOnly ? "Read-only" : "Can propose"} · {agent.hint}</small>}
         {agent.legacy && <small>Legacy configuration. Use Repair to preview the Sembrel entry.</small>}
         {agent.problem && <small>{agent.problem}</small>}
-      </div>
+      </AgentIdentity>
       <div className="settings-actions">
         <button className="button" disabled={working} onClick={() => preview(agent, agent.configured || agent.problem ? "repair" : "connect")}>
           {agent.configured || agent.problem ? "Repair" : "Connect"}</button>
@@ -63,7 +67,7 @@ export function LocalAgents({ workspace, request, readOnly }: { workspace: Works
     })}>Refresh status</button>
     {notice && <p role="status">{notice}</p>}
     {error && !pending && <p className="error" role="alert">{error}</p>}
-    {pending && <Dialog title={`${pending.operation[0].toUpperCase()}${pending.operation.slice(1)} · ${pending.agent.name}`} onClose={() => { if (!working) setPending(null); }}>
+    {pending && <Dialog title={<AgentIdentity client={pending.agent.client} name={`${pending.operation[0].toUpperCase()}${pending.operation.slice(1)} · ${agentLabel(pending.agent)}`} />} onClose={() => { if (!working) setPending(null); }}>
       <div className="dialog-form"><p>Project-scoped configuration at <code className="wrapping-code">{pending.preview.path}</code>.</p>
         <p>{pending.operation === "disconnect" ? "Remove only Sembrel’s server entry." : pending.operation === "rollback"
           ? "Restore the backup of this configuration from before Sembrel’s last write."

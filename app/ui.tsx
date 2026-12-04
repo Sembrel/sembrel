@@ -91,7 +91,7 @@ export function CopyButton({ value, label = "Copy", copied = "Copied", iconOnly 
 }
 
 export function Dialog({ title, onClose, children, compact = false, wide = false }: {
-  title: string; onClose: () => void; children: ReactNode; compact?: boolean; wide?: boolean;
+  title: ReactNode; onClose: () => void; children: ReactNode; compact?: boolean; wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

@@ -707,6 +707,24 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .remote-credentials { margin-top: 10px; }
 .remote-credentials > div { padding: 10px 0; border-top: 1px solid var(--soft-border); }
 .remote-credentials small { display: block; color: var(--muted); font-size: 12px; }
+.local-agent-list > div { gap: 8px 16px; border-radius: var(--radius); padding-inline: 8px; }
+.local-agent-list > div:hover { background: var(--hover); }
+.local-agent-list .agent-identity { flex: 1 1 190px; }
+.local-agent-list .settings-actions { margin: 0 0 0 auto; }
+.agent-identity { display: inline-flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.agent-identity-copy { min-width: 0; overflow-wrap: anywhere; }
+.agent-identity-copy small { display: block; color: var(--muted); font-size: 12px; }
+.agent-mark { flex: 0 0 26px; width: 26px; height: 26px; display: grid; place-items: center; }
+.agent-mark img { object-fit: contain; }
+.agent-mark .agent-mark-opencode { width: 20px; height: 25px; }
+.agent-mark .agent-mark-light { display: none; }
+.agent-copilot-mark { width: 24px; height: 24px; background: var(--text); mask: url("/agent-icons/copilot.svg") center / contain no-repeat; }
+:root[data-theme="light"] .agent-mark-dark { display: none; }
+:root[data-theme="light"] .agent-mark-light { display: block; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .agent-mark-dark { display: none; }
+  :root:not([data-theme]) .agent-mark-light { display: block; }
+}
 .setup-steps { display: grid; gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
 .setup-steps > li > .rail-card, .setup-steps > li.rail-card { margin: 0; }
 .step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
