@@ -381,4 +381,31 @@ CREATE TABLE project_appearance (
 ALTER TABLE project_appearance ADD COLUMN candidates TEXT;
 ALTER TABLE project_appearance ADD COLUMN selected_source TEXT;
 ALTER TABLE project_appearance ADD COLUMN selected_reason TEXT;
+`, `
+CREATE TABLE agent_sessions (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id TEXT NOT NULL, actor_id TEXT NOT NULL, agent_id TEXT, client_id TEXT,
+  title TEXT NOT NULL, objective TEXT NOT NULL, task TEXT,
+  status TEXT NOT NULL CHECK(status IN ('active','completed','archived')),
+  starting_snapshot TEXT, latest_snapshot TEXT,
+  version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,id)
+) STRICT;
+CREATE INDEX agent_sessions_recent ON agent_sessions(workspace_id,status,updated_at DESC);
+CREATE TABLE agent_session_events (
+  id INTEGER PRIMARY KEY, workspace_id TEXT NOT NULL, session_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
+  source_refs TEXT NOT NULL, snapshot TEXT, created_at TEXT NOT NULL,
+  FOREIGN KEY(workspace_id,session_id) REFERENCES agent_sessions(workspace_id,id) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX agent_session_events_recent ON agent_session_events(workspace_id,session_id,id DESC);
+CREATE TABLE agent_handoffs (
+  workspace_id TEXT NOT NULL, id TEXT NOT NULL, session_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','resumed','completed','archived')),
+  version INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL, source_refs TEXT NOT NULL,
+  snapshot TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,id),
+  FOREIGN KEY(workspace_id,session_id) REFERENCES agent_sessions(workspace_id,id) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX agent_handoffs_recent ON agent_handoffs(workspace_id,status,updated_at DESC);
 `];
