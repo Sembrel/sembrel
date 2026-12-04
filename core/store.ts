@@ -16,6 +16,7 @@ const workspaceQuery = `SELECT id, name, repo, commit_id AS 'commit', demo, sync
   , (SELECT icon_mode FROM project_appearance WHERE workspace_id=workspaces.id) AS iconMode
   , (SELECT emoji FROM project_appearance WHERE workspace_id=workspaces.id) AS emoji
   , (SELECT version FROM project_appearance WHERE workspace_id=workspaces.id) AS appearanceVersion
+  , (SELECT checked_at FROM project_appearance WHERE workspace_id=workspaces.id) AS appearanceScan
   FROM workspaces`;
 const entityQuery = `SELECT id, kind, name, description, expected, observed, sources, verification,
   parent_id AS parentId, version, updated_at AS updatedAt, category, archived_at AS archivedAt, merged_into AS mergedInto,

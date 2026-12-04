@@ -1,3 +1,4 @@
+import { cachedProjectIcons, projectIconDetails } from "../../../core/project-icons.ts";
 import { appearanceModes } from "../../../core/project-identity.ts";
 import { normalizeProjectIcon, uploadIconLimit } from "../../../core/project-icon-image.ts";
 import { randomUUID } from "node:crypto";
@@ -98,8 +99,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("knowledge-find"), workspace, query: z.string().max(200) }),
   z.object({ action: z.literal("graph-read"), workspace, version: z.number().int().nonnegative(), query: graphQuery }),
   z.object({ action: z.literal("mcp-diagnostic"), workspace, readOnly: z.boolean(), client: z.enum(localClients).optional() }),
+  z.object({ action: z.literal("project-icons"), workspace }),
+  z.object({ action: z.literal("rescan-project-icons"), workspace }),
   z.object({ action: z.literal("project-appearance"), workspace, iconMode: z.enum(appearanceModes),
-    preview: z.literal(true).optional(), displayName: z.string().trim().max(80), emoji: z.string().trim().max(32).optional(),
+    candidate: z.string().regex(/^[0-9a-f]{64}$/).optional(), preview: z.literal(true).optional(), displayName: z.string().trim().max(80), emoji: z.string().trim().max(32).optional(),
     image: z.string().max(Math.ceil(uploadIconLimit / 3) * 4).regex(/^[A-Za-z0-9+/]+={0,2}$/).optional() }),
   z.object({ action: z.literal("local-agents"), workspace }),
   z.object({ action: z.literal("agent-preview"), ...localAgentChange }),
@@ -154,7 +157,7 @@ const repositoryRole: Partial<Record<Body["action"], Role>> = {
   create: "member", edit: "member", verify: "member", link: "member", review: "member",
   "schedule-proposal": "member", "edit-proposal": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
   "semantic-review": "member", task: "viewer", "mcp-diagnostic": "member", "issue-mcp-credential": "viewer",
-  "project-appearance": "admin", "local-agents": "admin", "agent-preview": "admin", "agent-apply": "admin",
+  "project-icons": "viewer", "rescan-project-icons": "admin", "project-appearance": "admin", "local-agents": "admin", "agent-preview": "admin", "agent-apply": "admin",
   "local-source": "viewer", "reveal-project": "viewer",
   "revoke-mcp-credential": "viewer", "delete-repository": "admin", "record-verification": "member", "upload-results": "member",
   merge: "member", archive: "member", "bulk-review": "member", "close-enrichment": "member",
@@ -196,6 +199,9 @@ export async function POST(request: Request) {
 }
 
 async function handle(body: Body, principal: User, token: string | undefined) {
+  if (body.action === "project-icons" || body.action === "rescan-project-icons") {
+    return ok(await projectIconDetails(token, body.workspace, body.action === "rescan-project-icons"));
+  }
   if (body.action === "project-appearance") {
     if (body.displayName && /[\p{Cc}\p{Bidi_Control}]/u.test(body.displayName)) throw new Error("Enter a display name without control characters.");
     if (body.iconMode === "emoji" && (!body.emoji || !/[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u.test(body.emoji) ||
@@ -210,12 +216,18 @@ async function handle(body: Body, principal: User, token: string | undefined) {
     return ok(withStore(store => store.transaction(() => {
       authorizeRepository(store, principal, body.workspace, "admin");
       const old = store.get("SELECT custom_image FROM project_appearance WHERE workspace_id=?", body.workspace);
-      if (body.iconMode === "image" && !image && !old?.custom_image) throw new Error("Choose a custom image.");
-      store.run(`INSERT INTO project_appearance(workspace_id,display_name,icon_mode,emoji,custom_image,version)
-        VALUES (?,?,?,?,?,1) ON CONFLICT(workspace_id) DO UPDATE SET display_name=excluded.display_name,
+      const candidate = body.iconMode === "image" && body.candidate
+        ? cachedProjectIcons(store, body.workspace).find(item => item.id === body.candidate) : undefined;
+      if (body.candidate && !candidate) throw new Error("This icon changed. Browse the current discoveries and choose it again.");
+      if (body.iconMode === "image" && !candidate && !image && !old?.custom_image) throw new Error("Choose a custom image.");
+      const newImage = candidate ? Buffer.from(candidate.png, "base64") : image;
+      store.run(`INSERT INTO project_appearance(workspace_id,display_name,icon_mode,emoji,custom_image,selected_source,selected_reason,version)
+        VALUES (?,?,?,?,?,?,?,1) ON CONFLICT(workspace_id) DO UPDATE SET display_name=excluded.display_name,
         icon_mode=excluded.icon_mode, emoji=excluded.emoji,
-        custom_image=coalesce(excluded.custom_image,project_appearance.custom_image), version=project_appearance.version+1`,
-        body.workspace, body.displayName || null, body.iconMode, body.iconMode === "emoji" ? body.emoji ?? null : null, image);
+        custom_image=coalesce(excluded.custom_image,project_appearance.custom_image),
+        selected_source=CASE WHEN excluded.custom_image IS NULL THEN project_appearance.selected_source ELSE excluded.selected_source END,
+        selected_reason=CASE WHEN excluded.custom_image IS NULL THEN project_appearance.selected_reason ELSE excluded.selected_reason END, version=project_appearance.version+1`,
+        body.workspace, body.displayName || null, body.iconMode, body.iconMode === "emoji" ? body.emoji ?? null : null, newImage, candidate?.path ?? null, candidate?.reason ?? null);
     })));
   }
   if (body.action === "queue-index" || body.action === "index-status" || body.action === "index-control") {

@@ -293,3 +293,9 @@
 .project-appearance-form label { display: grid; gap: 4px; min-width: 0; }
 .project-appearance-form input, .project-appearance-form select { width: 100%; min-width: 0; }
 .project-appearance-form small { color: var(--muted); }
+
+.project-icon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 6px; }
+.project-icon-grid .button { height: auto; min-height: 52px; justify-content: flex-start; text-align: left; white-space: normal; padding: 6px; }
+.project-icon-grid img { object-fit: contain; flex: 0 0 32px; }
+.project-icon-grid span { min-width: 0; overflow-wrap: anywhere; }
+.project-icon-grid small { display: block; color: var(--muted); }

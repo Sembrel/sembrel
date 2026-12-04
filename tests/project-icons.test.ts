@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import sharp from "sharp";
-import { discoverProjectIcon } from "../core/project-icons.ts";
+import { discoverProjectIcon, discoverProjectIcons } from "../core/project-icons.ts";
 import { normalizeProjectIcon } from "../core/project-icon-image.ts";
 import { localSelection, readProjectAsset } from "../core/local-source.ts";
 
@@ -81,4 +81,83 @@ test("custom PNG, WebP, JPEG and ICO inputs are normalized to PNG", async () => 
   for (const image of [png, await sharp(png).webp().toBuffer(), await sharp(png).jpeg().toBuffer(), Buffer.concat([header, png])]) {
     assert.equal((await sharp(await normalizeProjectIcon(image)).metadata()).format, "png");
   }
+});
+test("ranked desktop icons outrank web fallbacks and file association graphics", async () => {
+  const png = await normalizeProjectIcon(Buffer.from(red));
+  const alternate = await normalizeProjectIcon(Buffer.from(blue));
+  const files = {
+    "product.json": '{"applicationName":"sample-editor","nameShort":"Sample Editor","linuxIconName":"sample-editor"}',
+    "resources/linux/editor.png": png, "resources/win32/editor.png": alternate,
+    "resources/win32/javascript.ico": alternate, "resources/darwin/javascript.icns": alternate,
+    "resources/server/favicon.png": alternate, "docs/app-icon.png": alternate,
+  };
+  const icons = await discoverProjectIcons(input(files), [], Object.keys(files), "source-checkout");
+  assert.equal(icons[0]?.path, "resources/linux/editor.png");
+  assert.match(icons[0]?.reason, /across desktop platforms/);
+  assert.ok(!icons.some(({ path }) => /javascript|docs/.test(path)));
+});
+
+test("declared desktop, mobile, Flutter and packaged app assets beat a conventional favicon", async () => {
+  const cases = [
+    { "resources/sample.desktop": "[Desktop Entry]\nIcon=distinct\n", "resources/icons/distinct.svg": red },
+    { "windows/app.rc": 'IDI_APP_ICON ICON "assets\\mark.svg"', "windows/assets/mark.svg": red },
+    { "Product.app/Contents/Info.plist": "<plist><dict><key>CFBundleIconFile</key><string>AppMark</string></dict></plist>",
+      "Product.app/Contents/Resources/AppMark.svg": red },
+    { "android/app/src/main/AndroidManifest.xml": '<application android:icon="@mipmap/launcher_mark"/>',
+      "android/app/src/main/res/mipmap-hdpi/launcher_mark.png": await normalizeProjectIcon(Buffer.from(red)) },
+    { "flutter_launcher_icons.yaml": "flutter_launcher_icons:\n  image_path: assets/mark.svg\n", "assets/mark.svg": red },
+    { "electron-builder.yml": "win:\n  icon: build/custom.svg\n", "build/custom.svg": red },
+    { "product.json": '{"nameShort":"Sample Editor"}', "branding/sample-editor.svg": red },
+  ];
+  for (const config of cases) {
+    const files = { ...config, "favicon.svg": blue };
+    const [result] = await discoverProjectIcons(input(files as Record<string, string | Buffer | undefined>), [], Object.keys(files), "different-repo-name");
+    assert.ok(result && result.path !== "favicon.svg", Object.keys(config).join(", "));
+  }
+});
+
+test("ICNS accepts bounded embedded PNG frames and rejects corrupt chunks", async () => {
+  const png = await normalizeProjectIcon(Buffer.from(red));
+  const header = Buffer.alloc(16);
+  header.write("icns", 0);
+  header.writeUInt32BE(png.length + 16, 4);
+  header.write("icp6", 8);
+  header.writeUInt32BE(png.length + 8, 12);
+  assert.deepEqual(await normalizeProjectIcon(Buffer.concat([header, png])), png);
+  header.writeUInt32BE(0, 12);
+  await assert.rejects(normalizeProjectIcon(Buffer.concat([header, png])));
+});
+
+test("forced discovery refreshes a cached live icon without changing the indexed revision", async t => {
+  const { Store } = await import("../core/store.ts");
+  const { seedDemo } = await import("../core/service.ts");
+  const { createSession, localOperatorId } = await import("../core/accounts.ts");
+  const { projectIconDetails } = await import("../core/project-icons.ts");
+  const root = mkdtempSync(join(tmpdir(), "sembrel-ranking-"));
+  const saved = process.env.SEMBREL_DB;
+  process.env.SEMBREL_DB = join(root, "test.sqlite");
+  t.after(() => {
+    if (saved === undefined) delete process.env.SEMBREL_DB; else process.env.SEMBREL_DB = saved;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const file = join(root, "favicon.svg");
+  writeFileSync(file, red);
+  const db = new Store();
+  const project = seedDemo(db);
+  db.run("UPDATE workspaces SET demo=0, repo=?, source_mode='live', source_snapshot=? WHERE id=?",
+    localSelection([root]).root, "fixture-revision", project.id);
+  const token = createSession(db, localOperatorId);
+  db.close();
+  const first = await projectIconDetails(token, project.id);
+  assert.equal(first.candidates[0]?.path, "favicon.svg");
+  writeFileSync(file, blue);
+  assert.deepEqual(await projectIconDetails(token, project.id), first);
+  const rescanned = await projectIconDetails(token, project.id, true);
+  assert.notEqual(rescanned.candidates[0]?.id, first.candidates[0]?.id);
+  const reopened = new Store();
+  try {
+    assert.equal(reopened.workspace(project.id).snapshot, "fixture-revision");
+    assert.equal(JSON.parse(String(reopened.get("SELECT candidates FROM project_appearance WHERE workspace_id=?",project.id)?.candidates))[0].id,
+      rescanned.candidates[0]?.id);
+  } finally { reopened.close(); }
 });

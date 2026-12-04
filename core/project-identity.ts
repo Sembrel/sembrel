@@ -6,4 +6,12 @@ export interface ProjectAppearance {
   iconMode: AppearanceMode;
   emoji: string | null;
   appearanceVersion: number;
+  appearanceScan: number | null;
+}
+
+export interface DiscoveredIcon {
+  id: string;
+  path: string;
+  reason: string;
+  png: string;
 }

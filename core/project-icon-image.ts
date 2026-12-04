@@ -69,18 +69,41 @@ function icoFrame(bytes: Buffer) {
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const options = { limitInputPixels: 2048 * 2048, failOn: "error" as const };
-export async function normalizeProjectIcon(bytes: Buffer) {
+function icnsImage(bytes: Buffer) {
+  if (bytes.length < 16 || bytes.readUInt32BE(4) !== bytes.length) throw new Error("Invalid ICNS.");
+  const frames: Buffer[] = [];
+  for (let offset = 8, count = 0; offset < bytes.length; count++) {
+    if (count >= 64 || offset + 8 > bytes.length) throw new Error("Invalid ICNS.");
+    const length = bytes.readUInt32BE(offset + 4);
+    if (length < 8 || offset + length > bytes.length) throw new Error("Invalid ICNS.");
+    const data = bytes.subarray(offset + 8, offset + length);
+    if (data.subarray(0, 8).equals(pngSignature) && data.length >= 24 && data.toString("ascii", 12, 16) === "IHDR") frames.push(data);
+    offset += length;
+  }
+  const eligible = frames.filter(data => data.readUInt32BE(16) <= 2048 && data.readUInt32BE(20) <= 2048);
+  const frame = eligible.sort((a, b) => b.readUInt32BE(16) - a.readUInt32BE(16))[0];
+  if (!frame) throw new Error("ICNS has no supported PNG frame.");
+  return sharp(frame, options);
+}
+
+export async function inspectProjectIcon(bytes: Buffer) {
   if (bytes.length < 6 || bytes.length > iconLimit) throw new Error("Image is missing or exceeds the size limit.");
   try {
     const ico = bytes.readUInt32LE(0) === 0x10000;
-    const svg = !ico && bytes.toString("utf8", 0, 32).trimStart().startsWith("<");
+    const icns = bytes.toString("ascii", 0, 4) === "icns";
+    const svg = !ico && !icns && bytes.toString("utf8", 0, 32).trimStart().startsWith("<");
     if (svg) svgDimensions(bytes);
-    const image = ico ? icoFrame(bytes) : sharp(bytes, options);
-    const { format, width, height } = await image.metadata();
+    const image = ico ? icoFrame(bytes) : icns ? icnsImage(bytes) : sharp(bytes, options);
+    const { format, width, height, hasAlpha } = await image.metadata();
     if (!width || !height || width > 2048 || height > 2048 ||
-      (!ico && !(svg ? format === "svg" : ["png", "jpeg", "webp"].includes(format ?? "")))) throw new Error();
-    return await image.timeout({ seconds: 2 }).rotate().resize(96, 96, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+      (!ico && !icns && !(svg ? format === "svg" : ["png", "jpeg", "webp"].includes(format ?? "")))) throw new Error();
+    const png = await image.timeout({ seconds: 2 }).rotate().resize(96, 96, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+    return { png, width, height, hasAlpha };
   } catch {
     throw new Error("Choose a valid PNG, SVG, WebP, JPEG, or ICO under 2048 × 2048. SVGs must use static shapes and local references.");
   }
+}
+
+export async function normalizeProjectIcon(bytes: Buffer) {
+  return (await inspectProjectIcon(bytes)).png;
 }

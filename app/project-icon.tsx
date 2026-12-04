@@ -5,7 +5,7 @@ import { FolderGit2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Workspace } from "../core/model.ts";
 
-export type ProjectIdentity = Pick<Workspace, "id" | "name" | "displayName" | "iconMode" | "emoji" | "appearanceVersion" | "syncedAt">;
+export type ProjectIdentity = Pick<Workspace, "id" | "name" | "displayName" | "iconMode" | "emoji" | "appearanceVersion" | "appearanceScan" | "syncedAt">;
 export const projectName = (item: Pick<ProjectIdentity, "name" | "displayName">) => item.displayName || item.name;
 
 export function ProjectIcon({ project, watch = false, preview }: { project?: ProjectIdentity; watch?: boolean; preview?: string }) {
@@ -20,7 +20,7 @@ export function ProjectIcon({ project, watch = false, preview }: { project?: Pro
     return () => window.clearInterval(timer);
   }, [watch, mode]);
   const url = preview ?? (project ? `/api/workspace/icon?workspace=${encodeURIComponent(project.id)}&v=${encodeURIComponent(
-    `${project.appearanceVersion ?? 0}:${project.syncedAt ?? ""}:${refresh}`)}` : "");
+    `${project.appearanceVersion ?? 0}:${project.appearanceScan ?? 0}:${project.syncedAt ?? ""}:${refresh}`)}` : "");
   const label = project ? projectName(project) : "";
   const letters = label.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [];
   const initials = letters.slice(0, 2).flatMap(word => [...word].slice(0, 1)).join("").toLocaleUpperCase() || "•";

@@ -72,6 +72,17 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
     headers: { host: "127.0.0.1:4400", cookie: `sema_session=${token}` },
   }));
   assert.equal((await call(POST, tokens.mallory, appearance)).status, 404);
+  assert.equal((await call(POST, tokens.mallory, { action: "project-icons", workspace: repo.id })).status, 404);
+  assert.equal((await call(POST, tokens.mallory, { action: "rescan-project-icons", workspace: repo.id })).status, 404);
+  const { normalizeProjectIcon } = await import("../core/project-icon-image.ts");
+  const candidate = { id: "a".repeat(64), path: "resources/icon.png", reason: "Application icon convention",
+    png: (await normalizeProjectIcon(Buffer.from(appearance.image, "base64"))).toString("base64") };
+  withStore(store => store.run("INSERT INTO project_appearance(workspace_id,candidates,auto_revision,checked_at) VALUES (?,?,?,?)",
+    repo.id, JSON.stringify([candidate]), store.workspace(repo.id).snapshot ?? store.workspace(repo.id).commit ?? "", Date.now()), db);
+  assert.equal((await call(POST, tokens.alice, { ...appearance, image: undefined, candidate: "b".repeat(64) })).status, 400);
+  assert.equal((await call(POST, tokens.alice, { ...appearance, image: undefined, candidate: candidate.id })).status, 200);
+  withStore(store => assert.equal(store.get("SELECT selected_source FROM project_appearance WHERE workspace_id=?", repo.id)?.selected_source, candidate.path), db);
+  withStore(store => store.run("UPDATE project_appearance SET candidates=NULL WHERE workspace_id=?", repo.id), db);
   assert.equal((await call(POST, tokens.alice, appearance)).status, 200);
   assert.equal((await getIcon(tokens.mallory)).status, 404);
   const authorizedImage = await getIcon(tokens.alice);

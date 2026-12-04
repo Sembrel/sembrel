@@ -377,4 +377,8 @@ CREATE TABLE project_appearance (
   auto_revision TEXT,
   checked_at INTEGER
 );
+`, `
+ALTER TABLE project_appearance ADD COLUMN candidates TEXT;
+ALTER TABLE project_appearance ADD COLUMN selected_source TEXT;
+ALTER TABLE project_appearance ADD COLUMN selected_reason TEXT;
 `];

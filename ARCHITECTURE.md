@@ -39,14 +39,15 @@ an icon mode, and a cached PNG. Admins edit appearance and viewers can read the 
 repository icon endpoint. Appearance stays in the installation database and is excluded from portable knowledge exports.
 Repository source images are distinct from authored knowledge and observations.
 
-The first icon request checks bounded conventional paths and data-only declarations, including a bounded set of candidate
-applications inside common monorepo directories. Local file reads respect the registered selection and reject links and
+The first icon request ranks bounded asset inventories using data-only declarations, product names, platform conventions,
+and image characteristics. Settings can list the cached PNG candidates and repository-relative paths, pin one as a saved
+image, or explicitly rescan without reindexing. Local file reads respect the registered selection and reject links and
 junctions. Committed checkouts and GitHub use their indexed commit, with GitHub reads using a repository-scoped token.
 Local live icon checks are cached for a minute. Immutable Git results are cached by revision. Workspaces without a readable
 source, including detached snapshots and ZIP imports, can use a custom image or a fallback.
 
 Source images are capped at 256 KiB and custom uploads at 64 KiB. The stored PNG fits within 96 × 96. SVG input accepts
-static shapes and internal references. Active content, external references, stylesheets and unsupported image formats
+static shapes and internal references. ICNS discovery accepts embedded PNG frames. Active content, external references, stylesheets and unsupported image formats
 are refused. Icon discovery does not execute project configuration or consult an external favicon service.
 
 ## Data ownership and review
