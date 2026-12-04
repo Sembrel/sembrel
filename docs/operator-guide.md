@@ -100,6 +100,26 @@ Read tools: `get_task_context`, `expand_context`, `search_knowledge`, `get_cover
 Proposal tools (people review each one): `record_work`, `propose_entity`, `record_decision`, `propose_link`,
 `report_discrepancy`, `propose_knowledge_update`, `propose_interpretation`, `refresh_evidence`.
 
+## Transfer work between clients
+
+Use a disposable project and start Sembrel using `npm run local`. Open the project through the app, wait for indexing, then use **Agents → Connect** to preview and approve a project-scoped connection for both Claude Code and Codex, with proposal access. Do not approve changes to agent files without reviewing the preview. In that project directory, launch the installed clients on your machine:
+
+```sh
+claude
+# After saving the handoff and exiting Claude Code, launch the second client:
+codex
+```
+
+Ask the first agent to call `get_project_briefing` with `{"budget":"compact"}`, call `get_task_context` with the task, and start a session with `manage_session` and `{"change":{"operation":"start","title":"Investigate the draft flow","objective":"Trace the draft flow and identify a regression test"}}`. To append findings or verification, use `operation: "record"`, the returned `sessionId`, a `kind` such as `discovery` or `verification`, and concise `content`. Supply indexed relative `paths` and the published `snapshot` so claims can be checked against changes.
+
+Ask the agent to save `operation: "save-handoff"` with the session ID, snapshot, paths, and `data` containing `progress`, optionally `remaining`, `tests`, `uncertainties` and `nextActions`. Durable findings should be submitted separately through the knowledge proposal tools and reviewed by a person in **Change review**. To exercise stale evidence, edit a cited path after saving and let the live watcher publish a new snapshot.
+
+Ask the second agent to call `get_session_context` with `{"handoffStatus":"open"}`, open the result by `handoffId`, read current task context, and verify any stale claims. Use `manage_session` with `operation: "update-handoff"`, `handoffId`, `expectedVersion` and `status: "resumed"` or `"completed"` to track the transition. Restart Sembrel and check **Project context** to verify persistence. Only run a model session if you intend to spend the provider's quota.
+
+Without a model, inspect the same records from the installation's checkout with `npm run sembrel -- briefing --budget compact --workspace ID --json`, `npm run sembrel -- sessions --workspace ID --json` or `npm run sembrel -- handoff HANDOFF_ID --workspace ID --json`. Repository admins can delete a session and its records from **Project context**. An operator can also run `npm run sembrel -- delete-session SESSION_ID --workspace ID` locally. Handoffs are not a transcript export. Everyone authorized to read the repository in Sembrel can read the saved context, so omit secrets and irrelevant private information.
+
+For enrichment, use **Coverage** to generate a focused investigation for a concept or use `get_knowledge_gaps`. Submit observations, inferences, uncertainties, and reproducible verification separately with evidence. No agent needs to be invoked automatically.
+
 ## CLI
 
 Use `sembrel impact PATH` to trace an indexed file, or `sembrel impact ID --entity` for a concept.
