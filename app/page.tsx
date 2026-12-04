@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     const largeAtlas = large ? store.largeAtlas(workspace.id, one(params.q)?.slice(0, 200) ?? "",
       Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 20_000) : 0) : null;
     const data = !workspace ? null : largeAtlas ? { workspace, entities: [], relationships: [], proposals: [], revisions: [], syncs: [] }
-      : view === "graph" ? store.graphData(workspace.id) : store.data(workspace.id, id);
+      : ["graph", "project-context"].includes(view) ? store.graphData(workspace.id) : store.data(workspace.id, id);
     const remote = workspace ? connection(store, workspace.id) ?? null : null;
     const entity = data && id && data.entities.some(item => item.id === id) ? id : undefined;
     const canAdmin = team ? atLeast(team.role, "admin") : false;
