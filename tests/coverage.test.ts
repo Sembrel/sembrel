@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { investigationRequest, knowledgeCoverage } from "../core/coverage.ts";
+import type { Entity, KnowledgeCoverageInput } from "../core/coverage.ts";
+
+const entity = (id: string, kind: Entity["kind"], fields: Partial<Entity> = {}): Entity => ({
+  id, kind, name: id, observed: "", description: "", expected: "", sources: [], verification: "unverified",
+  parentId: null, updatedAt: "2026-01-01T00:00:00.000Z", version: 1, ...fields,
+});
+
+const source = (path: string, blob: string) => ({ path, line: 1, blob, commit: null });
+
+test("knowledge coverage reports independent dimensions without an aggregate intelligence score", () => {
+  const feature = entity("feature", "feature");
+  const requirement = entity("requirement", "requirement", { parentId: feature.id, expected: "It works", verification: "verified" });
+  const system = entity("system", "system", { description: "Owns the API", sources: [source("src/api.ts", "a")] });
+  const decision = entity("decision", "decision");
+  const input: KnowledgeCoverageInput = {
+    entities: [feature, requirement, system, decision], relationships: [],
+    indexed: new Map([["src/api.ts", "a"], ["src/unexplained.ts", "b"]]),
+  };
+
+  const result = knowledgeCoverage(input);
+  assert.deepEqual(result.dimensions.structural, {
+    indexedFiles: 2, filesWithEntityEvidence: 1, filesWithoutEntityEvidence: 1, evidenceRate: 50,
+    note: "This measures indexed files referenced by knowledge entities, not filesystem indexing completeness.",
+  });
+  assert.deepEqual(result.dimensions.semantic.systems, { described: 1, total: 1 });
+  assert.deepEqual(result.dimensions.semantic.requirements, { withImplementation: 0, withTests: 0, total: 1 });
+  assert.equal(result.dimensions.review.approvedRequirements, 1);
+  assert.equal(result.dimensions.review.proposalsRequireHumanReview, true);
+  assert.equal("overallScore" in result, false);
+  assert.equal(result.gaps.some(gap => gap.dimension === "structural" && gap.targets[0]?.path === "src/unexplained.ts"), true);
+  assert.equal(result.gaps.some(gap => gap.dimension === "semantic" && gap.issue === "Decisions lack context."), true);
+});
+
+test("source freshness and pending proposals remain distinct from approval and verification", () => {
+  const requirement = entity("req", "requirement", { expected: "Must work", sources: [source("src/old.ts", "old")] });
+  const proposal = {
+    id: "proposal", entityId: requirement.id, origin: "agent" as const, status: "pending" as const, summary: "Update evidence",
+    patch: {}, baseVersion: requirement.version, createdAt: "2026-01-01T00:00:00.000Z", deferredUntil: null, editVersion: 1,
+  };
+  const result = knowledgeCoverage({ entities: [requirement], relationships: [], indexed: new Map([["src/old.ts", "new"]]), proposals: [proposal] });
+
+  assert.deepEqual(result.dimensions.freshness, { current: 0, stale: 1, unknown: 0, totalWithSources: 1 });
+  assert.equal(result.dimensions.review.pendingProposals, 1);
+  assert.equal(result.dimensions.review.approvedRequirements, 0);
+  assert.equal(result.dimensions.verification.unexecuted, 1);
+  assert.equal(result.gaps.some(gap => gap.dimension === "freshness"), true);
+  assert.equal(result.gaps.some(gap => gap.dimension === "review" && gap.issue.includes("awaiting human review")), true);
+});
+
+test("investigation requests are focused, bounded, source-backed, and non-promoting", () => {
+  const feature = entity("feature", "feature", { sources: [source("src/feature.ts", "feature-blob")] });
+  const requirement = entity("req", "requirement", { parentId: feature.id, expected: "Exports the feature" });
+  const implementation = entity("impl", "system", { sources: [source("src/impl.ts", "impl-blob")] });
+  const testEntity = entity("test", "system", { sources: [source("tests/feature.test.ts", "test-blob")] });
+  const unrelated = entity("other", "system", { sources: [source("src/other.ts", "other-blob")] });
+  const input: KnowledgeCoverageInput = {
+    entities: [feature, requirement, implementation, testEntity, unrelated],
+    relationships: [
+      { from: requirement.id, to: implementation.id, label: "implements", origin: "manual" },
+      { from: testEntity.id, to: implementation.id, label: "imports", origin: "observed" },
+    ],
+    indexed: new Map([["src/feature.ts", "feature-blob"], ["src/impl.ts", "impl-blob"],
+      ["tests/feature.test.ts", "test-blob"], ["src/other.ts", "other-blob"]]),
+  };
+
+  const request = investigationRequest(input, feature.id, { maxEntities: 3, maxSources: 2 });
+  assert.ok(request);
+  assert.equal(request.focus.id, feature.id);
+  assert.equal(request.scope.entities.some(item => item.id === unrelated.id), false);
+  assert.equal(request.sources.length, 2);
+  assert.equal(request.sources.every(item => item.freshness === "current"), true);
+  assert.equal(request.scope.truncated, true);
+  assert.match(request.submission, /proposals for human review/);
+  assert.match(request.submission, /do not approve proposals/);
+  assert.equal(investigationRequest(input, "missing"), null);
+});
