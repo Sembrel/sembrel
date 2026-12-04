@@ -59,7 +59,7 @@ Not verified: a real GitHub sign-in, App installation, private-repository sync, 
 
 ### Launch gates
 
-GitHub OAuth, private App installation and delivery recovery still need confirmation with a registered live App. Linear was tested with GraphQL fixtures; connect a restricted key to validate it against the target workspace. Docker tooling was unavailable on the development host, so build and smoke-test the image at the deployment target. No paid coding-agent comparison was run. The operator runbook is in [README.md](README.md#deploy-a-public-beta).
+GitHub OAuth, private App installation and delivery recovery still need confirmation with a registered live App. Linear was tested with GraphQL fixtures; connect a restricted key to validate it against the target workspace. Docker tooling was unavailable on the development host, so build and smoke-test the image at the deployment target. No paid coding-agent comparison was run. The operator runbook is in [README.md](docs/operator-guide.md#deploy-a-public-beta).
 
 ## Next milestones
 

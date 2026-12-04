@@ -31,7 +31,7 @@ desktop updates are separate release gates.
 - **Container.** From a disposable checkout, build `docker build -t sembrel-preview .`. Start a disposable local-mode
   instance with `docker run --rm -p 127.0.0.1:3030:3000 sembrel-preview`. Check `/api/health` and `/about`.
   For hosted validation, configure a separate App and persistent test volume as described in the
-  [deployment guide](README.md#deploy-a-public-beta). Check the worker heartbeat, health, and restart persistence.
+  [deployment guide](docs/operator-guide.md#deploy-a-public-beta). Check the worker heartbeat, health, and restart persistence.
 - **GitHub App.** After authorization, register the App on a disposable installation, configure exact callback, setup
   and webhook URLs, and put the private key outside the checkout. Sign in as an authorized user, install on one
   disposable private repository, select the branch, and verify the indexed commit and cited blobs. Push and merge
