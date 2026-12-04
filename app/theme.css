@@ -1,0 +1,265 @@
+/*
+ * Sembrel design system — tokens and primitives.
+ *
+ * Near-monochrome graphite. Personality comes from type, the folded-ribbon geometry and density, not colour.
+ * Mint is semantic: focus, the current selection, relationships and approved intent. Never decoration.
+ * Kind colours (feature, system, requirement, decision) are muted and used only on kind glyphs and graph nodes.
+ *
+ * Type: Inter (variable, optical sizes) for interface, JetBrains Mono for anything read from a repository.
+ *   11  micro   — keyboard hints, mono metadata
+ *   12  small   — captions, secondary metadata
+ *   13  base    — interface text, navigation, rows
+ *   14  read    — prose the user actually reads (descriptions, intent)
+ *   16  lead    — concept summaries
+ *   20  title   — page titles
+ *   26  display — the concept being read
+ * Radii: 4 chips & kbd · 6 controls & rows · 8 menus, popovers & small cards · 10 panels · 12 dialogs.
+ * Contrast: --text for content, --muted for secondary text (≥ 7:1), --faint for tertiary metadata (≥ 4.5:1 on
+ * --page, --panel and --hover in both themes). Never use --faint for anything a person must read to act.
+ * Motion: 100ms press, 120ms hover and colour, 160ms small state changes and popovers, 200–220ms panels and dialogs.
+ */
+:root {
+  color-scheme: dark;
+  --page: #101011;
+  --side: #141415;
+  --panel: #151516;
+  --raised: #19191b;
+  --hover: #1f1f22;
+  --active: #252529;
+  --border: #2d2d31;
+  --soft-border: #232326;
+  --line: var(--soft-border);
+  --text: #f1f1f2;
+  --muted: #aaaab1;
+  --faint: #8a8a92;
+  --invert: #ededee;
+  --invert-ink: #101011;
+  --accent: #5ed3a8;
+  --accent-ink: #062016;
+  --accent-bg: #5ed3a814;
+  --accent-line: #5ed3a83d;
+  --green: #5ed3a8;
+  --blue: #7f9ff0;
+  --purple: #a690f2;
+  --ochre: #dfb15e;
+  --red: #ef7a6d;
+  --ok-bg: #5ed3a812;
+  --warn-bg: #dfb15e14;
+  --danger-bg: #ef7a6d14;
+  --graph-dot: #232326;
+  --graph-edge: #4a4a50;
+  --graph-in: #b4b4bb;
+  --graph-mask: #101011b8;
+  --shadow-pop: 0 0 0 1px #ffffff0f, 0 12px 32px -6px #000000b3, 0 2px 6px #00000066;
+  --shadow-dialog: 0 0 0 1px #ffffff12, 0 32px 80px -16px #000000d9;
+  --backdrop: #0000008c;
+  --mark-fold: .5;
+
+  --r-xs: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --r-panel: 10px;
+  --r-xl: 12px;
+  --control: 28px;
+  --sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-mono), "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --press: 100ms;
+  --fast: 120ms;
+  --med: 160ms;
+  --slow: 220ms;
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  --row: 32px;
+  --sidebar: 228px;
+  --topbar: 44px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --page: #fcfcfc; --side: #f5f5f6; --panel: #ffffff; --raised: #ffffff; --hover: #f0f0f2; --active: #e8e8eb;
+    --border: #dfdfe4; --soft-border: #e9e9ec; --text: #18181b; --muted: #4e4e56; --faint: #6b6b74;
+    --invert: #18181b; --invert-ink: #fcfcfc;
+    --accent: #0c7c59; --accent-ink: #ffffff; --accent-bg: #0c7c5912; --accent-line: #0c7c5940;
+    --green: #0c7c59; --blue: #2f5fc7; --purple: #6a4ccf; --ochre: #9a6810; --red: #c2402f;
+    --ok-bg: #0c7c590f; --warn-bg: #9a681012; --danger-bg: #c2402f0f; --graph-dot: #e4e4e8; --graph-edge: #b4b4bb; --graph-in: #5c5c65; --graph-mask: #fcfcfcc4;
+    --shadow-pop: 0 0 0 1px #0000000f, 0 12px 32px -8px #18181b29, 0 2px 4px #18181b0f;
+    --shadow-dialog: 0 0 0 1px #00000014, 0 32px 80px -20px #18181b4d;
+    --backdrop: #18181b38; --mark-fold: .45;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #fcfcfc; --side: #f5f5f6; --panel: #ffffff; --raised: #ffffff; --hover: #f0f0f2; --active: #e8e8eb;
+  --border: #dfdfe4; --soft-border: #e9e9ec; --text: #18181b; --muted: #4e4e56; --faint: #6b6b74;
+  --invert: #18181b; --invert-ink: #fcfcfc;
+  --accent: #0c7c59; --accent-ink: #ffffff; --accent-bg: #0c7c5912; --accent-line: #0c7c5940;
+  --green: #0c7c59; --blue: #2f5fc7; --purple: #6a4ccf; --ochre: #9a6810; --red: #c2402f;
+  --ok-bg: #0c7c590f; --warn-bg: #9a681012; --danger-bg: #c2402f0f; --graph-dot: #e4e4e8; --graph-edge: #b4b4bb; --graph-in: #5c5c65; --graph-mask: #fcfcfcc4;
+  --shadow-pop: 0 0 0 1px #0000000f, 0 12px 32px -8px #18181b29, 0 2px 4px #18181b0f;
+  --shadow-dialog: 0 0 0 1px #00000014, 0 32px 80px -20px #18181b4d;
+  --backdrop: #18181b38; --mark-fold: .45;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+body { margin: 0; background: var(--page); color: var(--text); font: 400 13px/1.54 var(--sans); letter-spacing: -.003em;
+  font-feature-settings: "cv11", "ss03", "calt"; font-optical-sizing: auto; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; }
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; color: inherit; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+input, textarea, select { min-width: 0; min-height: 30px; padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--page); color: var(--text); transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 0; border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+  box-shadow: var(--ring); }
+select { padding-right: 28px; appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='m1 1 4 4 4-4' stroke='%238a8a93' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
+input[type="checkbox"], input[type="radio"] { width: 14px; height: 14px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+textarea { resize: vertical; line-height: 1.55; }
+code, pre, kbd, samp { font-family: var(--mono); font-variant-ligatures: none; }
+code { font-size: .9em; }
+svg { flex-shrink: 0; vertical-align: middle; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.018em; overflow-wrap: anywhere; }
+h2 { font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: -.008em; }
+h3 { font-size: 13px; font-weight: 600; line-height: 1.4; }
+strong, b { font-weight: 550; }
+time, .count, .usage-value, .tabular { font-variant-numeric: tabular-nums; }
+label { display: grid; gap: 6px; color: var(--text); font-size: 12px; font-weight: 500; }
+.muted { color: var(--muted); }
+.wrapping-code { overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 10px; background: var(--border) padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--text) 22%, transparent); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- Brand ---------- */
+.mark { display: block; color: var(--text); }
+.mark .fold { fill-opacity: var(--mark-fold); }
+.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); }
+.brand .lockup { display: block; height: 20px; width: auto; }
+
+/* ---------- Controls ---------- */
+.button, .icon-button, .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.button { height: var(--control); padding: 0 11px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); color: var(--text);
+  font-size: 12.5px; font-weight: 500; box-shadow: 0 1px 1px #0000001a; }
+.button svg { color: var(--muted); }
+.button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 16%, var(--border)); background: var(--hover); }
+.button:active:not(:disabled) { background: var(--active); }
+.button.primary { border-color: transparent; background: var(--invert); color: var(--invert-ink); font-weight: 550; box-shadow: none; }
+.button.primary svg { color: inherit; }
+.button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--invert) 90%, var(--page)); }
+.button.destructive { border-color: color-mix(in srgb, var(--red) 40%, var(--border)); background: transparent; color: var(--red); }
+.button.destructive svg { color: inherit; }
+.button.destructive:hover:not(:disabled) { border-color: var(--red); background: var(--danger-bg); }
+.button.danger-quiet:hover:not(:disabled), .button.danger-quiet:hover:not(:disabled) svg { color: var(--red); }
+.icon-button { position: relative; width: var(--control); height: var(--control); padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); }
+.icon-button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button:active:not(:disabled) { background: var(--active); }
+.text-button { gap: 5px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 12.5px; font-weight: 500;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 25%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.text-button svg { color: var(--muted); }
+.text-button:hover:not(:disabled) { text-decoration-color: currentColor; }
+/* Pressing settles the control by a hair; it never moves surrounding layout. */
+:is(.button, .icon-button):active:not(:disabled) { scale: .97; }
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Copy controls confirm in place: the icon becomes a check for a moment, announced politely. */
+.copy-button[data-copied] svg { color: var(--accent) !important; }
+.copy-button svg { transition: color var(--fast) var(--ease); }
+/* Rows that live inside scroll containers take an inset ring, so the container can never clip it. */
+:is(.atlas-item, .atlas-group, .relation, .structure-row, .navigation a, .explorer-row a, .palette-results button, .switch-menu a,
+  .switch-menu button, .gh-list button, .graph-found button, .inspector-link, .reader-crumb):focus-visible { outline-offset: -2px; border-radius: var(--radius); }
+kbd { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 18px; height: 18px; padding: 0 4px;
+  border: 1px solid var(--border); border-radius: var(--r-xs); background: var(--panel); color: var(--muted); font: 500 10.5px/1 var(--sans);
+  box-shadow: inset 0 -1px 0 var(--soft-border); }
+
+/* Segmented filters — one component for tabs-in-a-pill, queue switches and graph filters. */
+.filters { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--soft-border); border-radius: var(--radius-lg); background: var(--panel); }
+.filters button { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; }
+.filters button:hover:not(:disabled) { color: var(--text); }
+.filters button[aria-pressed="true"] { background: var(--active); color: var(--text); box-shadow: 0 1px 2px #0000002e; }
+.filters button span { color: var(--faint); font-variant-numeric: tabular-nums; }
+.filters button[aria-pressed="true"] span { color: var(--muted); }
+
+/* Tooltips: icon-only controls carry data-tip; the label stays in aria-label. The bubble exists only while
+   hovered or focused, so an idle tooltip can never extend the page or a scroll container. */
+[data-tip]:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; z-index: 30; top: calc(100% + 6px); left: 50%; translate: -50% 0;
+  padding: 4px 8px; border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow-pop); color: var(--text);
+  font: 500 11.5px/1.3 var(--sans); letter-spacing: 0; white-space: nowrap; pointer-events: none; animation: sema-tip var(--fast) var(--ease-out) 420ms both; }
+/* Keyboard focus is deliberate, so its tooltip appears without the hover delay. */
+[data-tip]:focus-visible::after { animation-delay: 0ms; }
+[data-tip-side="right"]:is(:hover, :focus-visible)::after { top: 50%; left: calc(100% + 8px); translate: 0 -50%; }
+[data-tip-side="left"]:is(:hover, :focus-visible)::after { left: auto; right: 0; translate: none; }
+[data-tip-side="top"]:is(:hover, :focus-visible)::after { top: auto; bottom: calc(100% + 6px); }
+@keyframes sema-tip { from { opacity: 0; } to { opacity: 1; } }
+@media (hover: none) { [data-tip]::after { display: none; } }
+
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+/* Loading: a single quiet spinner and a skeleton bar. */
+.spinner { width: 13px; height: 13px; border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor;
+  border-radius: 50%; animation: sema-spin 700ms linear infinite; }
+.skeleton { display: block; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--hover), var(--active), var(--hover));
+  background-size: 200% 100%; animation: sema-shimmer 1.4s ease-in-out infinite; }
+
+/* ---------- Small typographic labels ---------- */
+.eyebrow { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.signal { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.signal.neutral { background: var(--faint); }
+.section-meta { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font: 11.5px var(--mono); white-space: nowrap; }
+
+/* ---------- Knowledge semantics ---------- */
+.kind-icon { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--blue); }
+.kind-icon.system { color: var(--purple); }
+.kind-icon.requirement { color: var(--accent); }
+.kind-icon.decision { color: var(--ochre); }
+.status { display: inline-flex; align-items: center; gap: 5px; width: max-content; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.status svg { color: var(--faint); }
+.status.verified, .status.verified svg { color: var(--green); }
+.status.unverified, .status.unverified svg { color: var(--ochre); }
+.chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 20px; padding: 0 6px; border-radius: var(--r-xs); background: var(--hover);
+  color: var(--muted); font: 11px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.chip:hover { color: var(--text); background: var(--active); }
+.role-pill { color: var(--faint); font: 11px var(--mono); font-weight: 400; }
+.basis { color: var(--faint); font: 11px var(--mono); }
+.basis.approved { color: var(--green); }
+.coverage-status { display: inline-flex; align-items: center; gap: 6px; width: max-content; font-size: 12px; font-weight: 500; }
+.coverage-status:not(:has(svg))::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.coverage-status.ok { color: var(--green); }
+.coverage-status.warn { color: var(--ochre); }
+.coverage-status.danger { color: var(--red); }
+.coverage-status.muted { color: var(--faint); }
+.signal-text { color: var(--ochre) !important; font-size: 12px; }
+
+/* ---------- Motion ---------- */
+@keyframes sema-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes sema-dialog { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes sema-fade { from { opacity: 0; } }
+@keyframes sema-rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes sema-toast { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes sema-toast-out { to { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes sema-preview { from { opacity: 0; transform: translateY(-2px); } }
+@keyframes sema-preview-up { from { opacity: 0; transform: translateY(2px); } }
+@keyframes sema-spin { to { rotate: 360deg; } }
+@keyframes sema-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .button, .icon-button, .text-button, input, textarea, select, .navigation a, .switch-button, .explorer-row, .source-button, .gh-list button,
+  .palette-results button, .filters button, .atlas-tree a, .relation, .lens-nav a, .chip { transition: background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), text-decoration-color var(--fast) var(--ease),
+    scale var(--press) var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  .spinner { animation: sema-spin 1.4s linear infinite !important; }
+}

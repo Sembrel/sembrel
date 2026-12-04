@@ -1,0 +1,25 @@
+# Security and privacy
+
+Report a suspected vulnerability privately to a Sembrel maintainer. Once the preview repository has GitHub private
+vulnerability reporting enabled, use **Security → Report a vulnerability** there. Include the affected version,
+impact, and a description using synthetic data. Keep private source, credentials, databases, and logs out of public issues.
+
+## Trust boundaries
+
+- Local mode binds to loopback. The access key signs in the local operator. Same-origin requests and repository roles
+  protect native dialogs, editor operations, configuration writes, and source reads. A process running as the same OS
+  user can read the data directory and use trusted stdio. Protect the host account and the data directory.
+- Hosted requests resolve the repository, team, and membership. GitHub webhooks are authenticated and remote MCP/CI
+  credentials are scoped to one repository. Use TLS through a trusted proxy and configure the expected public origin.
+- Indexers read repository data. They do not run build scripts, project hooks, or instructions from the repository.
+  Filesystem walks skip links, and ZIP entries are read in memory with size and path checks. Ignore rules and sensitive-file
+  filters reduce exposure, but are not a substitute for choosing a safe indexing scope.
+- Repository text, agent submissions, and remote issue content are untrusted evidence. Agent submissions cannot approve
+  intent or grant access. Test outcomes are attributed claims tied to a revision. Review important changes in Sembrel.
+- Local embeddings need no external inference service. Model installation downloads assets only after consent. External
+  coding clients can forward the context they receive to their own providers under their own settings. Optional provider
+  analysis inside Sembrel is restricted to explicit requests using public GitHub observations.
+- SQLite and model caches live on the host. Database backups and portable exports can contain indexed source and reviewed
+  knowledge. Store backups and keys privately. Local SQLite is designed for one host, with a web process and a worker.
+
+See [RELEASE.md](RELEASE.md) for the preview audit and remaining deployment checks.

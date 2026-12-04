@@ -1,0 +1,58 @@
+{
+  "name": "sembrel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "sembrel": "bin/sembrel.js",
+    "sema": "bin/sema.js"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "local": "node --env-file-if-exists=.env.local bin/local.ts",
+    "watch:local": "node --env-file-if-exists=.env.local bin/local-watch.ts",
+    "index:local": "node --env-file-if-exists=.env.local bin/index-jobs.ts",
+    "start": "next start --hostname 127.0.0.1",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "sembrel": "node --env-file-if-exists=.env.local bin/sembrel.js",
+    "sema": "node --env-file-if-exists=.env.local bin/sema.js",
+    "seed": "node --env-file-if-exists=.env.local bin/sembrel.js demo",
+    "worker": "node --env-file-if-exists=.env.local bin/worker.ts",
+    "start:hosted": "next start --hostname 0.0.0.0",
+    "doctor": "node --env-file-if-exists=.env.local bin/sembrel.js doctor",
+    "eval": "node eval/run.ts",
+    "eval:agent": "node eval/agent.ts",
+    "audit:deps": "npm audit --omit=dev"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@xyflow/react": "^12.10.0",
+    "ignore": "^5.3.2",
+    "jsonc-parser": "^3.3.1",
+    "lucide-react": "^0.577.0",
+    "next": "^16.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "smol-toml": "^1.9.1",
+    "typescript": "~5.9.3",
+    "yauzl": "^3.4.0",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/yauzl": "^3.4.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.2.0"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  }
+}

@@ -1,0 +1,10 @@
+name: Product feedback
+description: Describe a workflow that could work better
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow and desired outcome
+      description: Explain what you are trying to accomplish. Omit private project data.
+    validations:
+      required: true

@@ -1,0 +1,189 @@
+# Sembrel
+
+**Software understood.** Sembrel (SEM-brel) is the local-first knowledge layer for agentic software development.
+It connects implementation, product intent, architectural decisions, and verification evidence into a living model
+of your software.
+
+- **Understand your software.** Open a local folder, files, ZIP, or repository. Findings cite the exact indexed file contents
+  and their working-tree snapshot or Git commit.
+- **Preserve product intent.** Requirements and decisions are written and approved by people. Sync proposes evidence updates
+  for review and never rewrites approved intent.
+- **Give agents better context.** `get_task_context` returns a budgeted package of requirements, decisions, discrepancies,
+  tests, dependents and files for a task. Agents record decisions, rules and completed work back as reviewable proposals.
+
+Upgrading from Sema? See the [migration guide](MIGRATION.md).
+
+Follow the developer preview at the [Sembrel GitHub organization](https://github.com/sembrel).
+For installation help see [Troubleshooting](TROUBLESHOOTING.md). The [release checklist](RELEASE.md) tracks what
+still needs verification for public distribution.
+
+![Sembrel atlas showing the synthetic Fieldnotes repository](public/preview/fieldnotes.png)
+
+## Modes
+
+| | Local (default) | Hosted |
+| --- | --- | --- |
+| Sign-in | Installation access key | GitHub |
+| People | One operator | Personal and team workspaces, invitations, owner/admin/member/viewer |
+| Repositories | Live folders and files, ZIP archives, committed checkouts, and GitHub | GitHub |
+| Agents | stdio MCP; optional remote MCP | Remote MCP with scoped credentials |
+| Network | Loopback only; optional webhook/MCP ingress | Behind an HTTPS reverse proxy |
+
+Both modes use the same code, schema, and authorization checks. Local installs are a single "Local" workspace owned by the
+local operator.
+
+## Run locally
+
+Requires Node.js 24+. Git is optional for live folders and files; install it to index committed local snapshots.
+
+```sh
+npm ci
+npm run sembrel -- key         # access key for the browser
+npm run local               # development on http://127.0.0.1:3000, with automatic indexing
+```
+
+Unlock with the key, choose **Open a local project**, and use **Open folder**, **Open file**, **Open multiple files** or
+**Import ZIP** on Windows. The dialogs are native and run on the same machine as the loopback Sembrel web server. The absolute
+path fallback works on macOS and Linux too. Use **Preview scope** before opening a large folder. Reopen an indexed project from
+the project switcher. You can also connect GitHub or explore the Fieldnotes sample.
+
+- **Live files** is the default. It reads the actual files on disk, including untracked and unstaged changes. Indexing keeps the
+  last successful snapshot if the location is unavailable. In **Settings**, pause or resume automatic indexing; use **Check
+  for changes** to rescan immediately. Choose **Use live files** to convert a committed checkout in place.
+- New live projects use the persistent indexing queue. Leave the progress screen and return later through **Indexing activity**.
+  Pause, resume, retry, or cancel from the job page. **Indexing scope and budget** sets directories and limits before opening;
+  **Settings → Indexing performance** can apply new preferences and reindex an existing live or committed project.
+- **Source evidence** shows the cited revision. For a local file, compare the indexed excerpt with current disk contents,
+  copy either path, reveal the file, or open the current file at the cited line in a detected VS Code or Cursor installation.
+- For a production local run, use `npm run build` then `npm run local -- --production`. `npm run dev` and `npm start` still
+  start the web server alone; use `npm run index:local` for the job queue and `npm run watch:local` for filesystem updates.
+  Fresh installations use `.sembrel/sembrel.sqlite`. Existing installations reuse `.sema/sema.sqlite`. Set
+  `SEMBREL_DB` to an absolute path to select an installation.
+
+## Deploy a public beta
+
+The GitHub worker stages analysis in SQLite and keeps the previous searchable revision available until publication. Repository
+admins can adjust GitHub-relative directories, file and byte budgets, and parser workers in **Settings → Indexing performance**.
+GitHub's REST rate limits can delay a large initial sync. The connection page shows its stage and next retry time.
+
+1. Use one host with persistent local storage and configure an HTTPS reverse proxy for your Sembrel domain. Forward to `127.0.0.1:3000`, preserve the original `Host`, and append the client IP to `X-Forwarded-For`. Do not expose the upstream port directly. For one proxy, set `SEMBREL_TRUST_PROXY=1` and `SEMBREL_TRUSTED_PROXY_HOPS=1`.
+2. In GitHub **Settings → Developer settings → GitHub Apps**, create an App with **Contents: Read**, **Pull requests: Read**, and **Metadata: Read**. Subscribe to **Push**, **Pull request**, and **Repository**; installation events are automatic. Leave “Request user authorization during installation” off, keep token expiration on, and turn on “Redirect on update” for the setup URL.
+   - Callback: `https://YOUR_HOST/api/github/callback`
+   - Setup: `https://YOUR_HOST/api/github/setup`
+   - Webhook: `https://YOUR_HOST/api/github/webhook` (Active). Generate a dedicated webhook secret, e.g. `openssl rand -hex 32`.
+3. Copy `.env.example` to `.env.production`. Set `SEMBREL_MODE=hosted`, `SEMBREL_PUBLIC_URL=https://YOUR_HOST`, `SEMBREL_DB=/data/sema.sqlite`, the proxy settings, and `SEMBREL_SECRET` (a **separate** random value, e.g. `openssl rand -hex 32`). Set the App slug, client ID, client secret, callback URL and the exact webhook secret in `SEMBREL_GITHUB_*`. Generate an App RSA private key in GitHub; put it at `./secrets/sembrel-app.pem` on the host and set `SEMBREL_GITHUB_PRIVATE_KEY_FILE=/secrets/sembrel-app.pem`. Give the container user (UID `10001`) read access and restrict access to the operator and service. Keep real values and the key out of version control.
+4. Run `docker compose up -d --build`, `docker compose exec web node bin/sembrel.js doctor`, and `curl -fsS https://YOUR_HOST/api/health`. Confirm the database and worker checks are healthy. For native deployment, use Node 24+ and Git, run `npm ci` and `npm run build`, then supervise `npm start` and `node bin/worker.ts` with the same exported hosted environment, the same absolute `SEMBREL_DB` on local disk, and a host-readable private key path.
+5. Before inviting users, sign in with a real GitHub account, install the App on a disposable **private** repository, and select it in **GitHub**. Confirm **Diagnose** and the first snapshot. Push a commit, merge a PR, and check the installation’s **Recent deliveries** and Sembrel’s sync history. Redeliver a webhook and confirm it does not duplicate work. Stop and restart the worker with a queued run and ensure it finishes. Revoke an MCP credential and confirm it is rejected before sharing access. These live checks and the container image still need verification at the target installation.
+
+Back up with `sembrel backup FILE` (consistent copy via `VACUUM INTO`). Use a unique filename on persistent storage, copy the backup off the host, and retain the matching `SEMBREL_SECRET` or local installation key separately to recover encrypted integration settings. To restore, stop the web and worker, move the old database and any `-wal`/`-shm` sidecars aside, copy in the backup, fix ownership, and restart. Confirm health, repository access and sync before restoring traffic. Use `sembrel export` / `sembrel import` for portable knowledge, omitting credentials and server paths.
+
+## Verify and maintain knowledge
+
+- Open **Coverage** to distinguish linked tests, recorded results, and approved intent. Record a manual check from the requirement, or report structured results using `report_test_results` over MCP. CI can post JUnit or JSON to `/api/verification` as `{ format, report, commit, runUrl? }` with `Authorization: Bearer $SEMBREL_MCP_TOKEN` (read-and-propose credential). `report` is a string; `commit` is the full commit SHA from the run. Use `[req: REQUIREMENT_ID]` in the testcase name to say explicitly what it checks; import-based associations count as test evidence rather than explicit behavioral verification. A run against a different indexed revision is retained as history.
+- In **Changes**, copy the enrichment prompt into your agent. `start_enrichment` guides the agent through gaps and groups its proposed entities and links for review. Use the maintenance panel to review similar or conflicting knowledge, merge duplicates, and restore archived records.
+- Connect **Linear** with a read-only API key restricted to the relevant teams, then share specific issues from a project. Sembrel encrypts the credential at rest and lets workspace members read the selected issues. An issue excerpt can become a review proposal; Linear remains the place to edit the issue. Merged GitHub PRs that include a shared issue identifier are associated automatically. Refresh or unshare issues on demand; this version uses API keys and manual refresh.
+- Use the feedback button in the application to report incorrect knowledge, weak retrieval, confusing interactions, or bugs. Workspace admins triage reports in **Settings**.
+
+## Connect a coding agent
+
+In a local project, open **Agents**, choose a detected client, and select **Connect**. Review the project-scoped change and select
+**Approve change**. The connector supports the main Claude Code, Codex, and OpenCode configuration formats, plus Cursor and
+VS Code/Copilot. Codex must trust the project before loading `.codex/config.toml`; the global `codex mcp add` command is not
+needed for this path. Sembrel leaves project trust/approval to the client. **Test connection** runs an isolated MCP launcher
+check; the client row records a separate handshake when that client initializes Sembrel. Use **Disconnect**, **Repair** or
+**Roll back** to manage the entry. Keep the generated local paths out of shared configuration; they are for this installation.
+
+From the terminal, `sembrel connect` lists detected clients for the deepest registered folder containing the current working
+directory (when `sembrel` is on `PATH`). From the Sembrel checkout the equivalent commands are:
+
+```sh
+npm run sembrel -- connect --project "/path/to/project"
+npm run sembrel -- connect claude --project "/path/to/project"
+npm run sembrel -- connect claude --project "/path/to/project" --approve PREVIEW_FINGERPRINT
+npm run sembrel -- agents install claude /path/to/project   # preview a marked section in CLAUDE.md
+npm run sembrel -- agents install claude /path/to/project --approve PREVIEW_FINGERPRINT
+```
+
+Enable **Allow proposals and work records** before connecting if you plan to use **Understand this project with your coding
+agent**. Copy its focused task into the existing agent, then review the batch in **Change review**. Each batch links claims to
+indexed files. Sembrel does not launch a model, spend model credits, or approve the proposals.
+
+Hosted: create a repository-scoped credential in **Agents** and use
+`claude mcp add --transport http sembrel https://HOST/api/mcp --header "Authorization: Bearer $SEMBREL_MCP_TOKEN"` or
+`codex mcp add sembrel --url https://HOST/api/mcp --bearer-token-env-var SEMBREL_MCP_TOKEN`.
+
+Read tools: `get_task_context`, `expand_context`, `search_knowledge`, `get_coverage`, `get_feature`, `get_system`,
+`get_requirements`, `get_decisions`, `get_dependencies`, `get_related_files`, `get_change_impact`, `get_product_overview`.
+Proposal tools (people review each one): `record_work`, `propose_entity`, `record_decision`, `propose_link`,
+`report_discrepancy`, `propose_knowledge_update`, `propose_interpretation`, `refresh_evidence`.
+
+## CLI
+
+Use `sembrel impact PATH` to trace an indexed file, or `sembrel impact ID --entity` for a concept.
+The same report is available under **Task context → Trace a file or concept** and in MCP with
+`get_change_impact` and `detail: true`. It combines mapped dependents, linked intent, and tests and
+separates stale evidence from possible drift.
+
+```sh
+npm run sembrel -- init "/abs/path/to/project"    # open a live project
+npm run sembrel -- index "/abs/path/to/project"   # queue a large live index (local job service required)
+npm run sembrel -- index --committed --ref main "/abs/path/to/checkout"  # a branch, tag or commit through the job engine
+npm run sembrel -- index --archive "/abs/path/to/project.zip"            # stream a ZIP through the job engine
+npm run sembrel -- index-status JOB_ID
+npm run sembrel -- preview "/abs/path/to/project"
+npm run sembrel -- init --committed "/abs/path/to/checkout"
+npm run sembrel -- init --archive "/abs/path/to/project.zip"
+npm run sembrel -- enable-live --workspace ID
+npm run sembrel -- task "Let authors publish drafts" --budget 1200 --workspace ID   # --retrieval lexical|structural to compare
+npm run sembrel -- semantic status                       # optional local semantic retrieval (see SEMANTIC.md)
+npm run sembrel -- semantic download bge-small-en-v1.5   # explicit consent: downloads about 35 MB beside the database by default
+npm run sembrel -- semantic enable ; npm run sembrel -- semantic calibrate ; npm run sembrel -- semantic index --workspace ID
+npm run sembrel -- expand ID core/accounts.ts --workspace ID
+npm run sembrel -- coverage --workspace ID
+npm run sembrel -- sync --workspace ID
+npm run sembrel -- export out.json --team ID ; npm run sembrel -- import out.json --team ID
+npm run sembrel -- backup /backups/sembrel.sqlite
+npm run sembrel -- doctor
+```
+
+Add `--json` for machine-readable output and `--db PATH` to select a database.
+
+## Evaluation
+
+`npm run eval` measures task-context retrieval on representative repositories, Sembrel's own source, and separate
+holdout tasks. Set `SEMBREL_MODEL_DIR` to a directory with downloaded models to include hybrid runs. Use
+`npm run eval -- --out REPORT.md` to save a new report. `npm run eval:agent -- --check` validates the four agent
+conditions and their MCP responses without contacting a coding agent. See [EVALUATION.md](EVALUATION.md) for measured
+retrieval results and the explicitly opt-in paid run. Agent effectiveness has not been measured.
+
+## Analysis scope
+
+Sembrel honors `.sembrelignore`, `.semaignore`, and `.gitignore` when scanning local folders.
+Sembrel skips linked files and directories, common generated and secret paths, detected key material, binary and invalid UTF-8
+files, and files over 256 KiB. Folder discovery applies nested `.gitignore` and `.semaignore` patterns, with `.semaignore` last
+in each directory. Explicit file selections bypass ignore rules (built-in exclusions still apply). ZIPs are immutable
+imports; their entry paths are validated and no files are extracted. ZIP ignore files are not applied. The live job engine
+defaults to 125,000 files and 2 GiB on machines with at least 8 GiB RAM, and 50,000 files and 512 MiB otherwise. Set a project
+limit in the interface (up to 250,000 candidates or 4 GiB). Disk, dependency size, and relationship safeguards still apply;
+an over-budget job does not publish. Committed revisions and ZIPs opened in the interface or with `sembrel index` use the same
+engine and budgets. GitHub sync and synchronous `sembrel init --committed` / `sembrel init --archive` still use the in-memory limits: 20,000 files and 128 MiB on local machines with at least 16 GiB RAM, 10,000 files and 64 MiB with 8 GiB,
+otherwise (and in hosted mode) 2,500 files and 16 MiB. `SEMBREL_INDEX_MAX_FILES` / `SEMBREL_INDEX_MAX_MIB` override them. Use live files or
+`sembrel index` for larger projects.
+Sembrel recognizes Next.js file routes, literal router calls, exported JS/TS symbols, relative and repository-configured alias imports, tests, selected package
+dependencies, Prisma and SQL declarations, READMEs and ADRs. Other supported languages are indexed as structural files; coverage
+outside JS/TS is limited. Extractor upgrades re-extract existing repositories on their next
+sync; changes for identical source are applied as attributed revisions, real code changes go through review.
+
+## Checks
+
+```sh
+npm test            # unit, integration, authorization, tenant isolation, MCP (stdio + HTTP), migration, retrieval gate
+npm run typecheck
+npm run lint
+npm run build
+npm run eval
+npm run audit:deps
+```
+
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Status and next steps: [ROADMAP.md](ROADMAP.md).
+Live indexing benchmark: [LOCAL-PERFORMANCE.md](LOCAL-PERFORMANCE.md).

@@ -1,0 +1,88 @@
+.index-screen {
+  min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+  max-width: 1480px; margin-inline: auto; padding-inline: clamp(20px, 5vw, 76px);
+}
+.index-header, .index-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 66px;
+}
+.index-header { border-bottom: 1px solid var(--soft-border); }
+.index-header > a { display: inline-flex; align-items: center; gap: 8px; }
+.index-footer { border-top: 1px solid var(--soft-border); color: var(--faint); font-size: 12px; }
+.index-body {
+  width: min(100%, 470px); margin: auto; padding-block: clamp(36px, 7vh, 92px);
+  text-align: center; align-self: center;
+}
+.index-emblem { display: grid; place-items: center; margin: 0 auto 22px; width: 112px; height: 112px; }
+.index-mark { display: block; }
+.index-screen[data-running="true"] .index-face { animation: ribbon-face 2.7s var(--ease-out) infinite; }
+.index-screen[data-running="true"] .face-1 { animation-delay: .2s; }
+.index-screen[data-running="true"] .face-2 { animation-delay: .4s; }
+.index-screen[data-status="complete"] .index-mark { animation: atlas-ready var(--slow) var(--ease-out) both; }
+@keyframes ribbon-face { 0%, 60%, 100% { opacity: .54; } 22%, 32% { opacity: 1; } }
+@keyframes atlas-ready { from { opacity: .7; } to { opacity: 1; } }
+.index-project {
+  margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere;
+}
+.index-body h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.18; font-weight: 650; letter-spacing: -.045em; }
+.index-lede { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 12px auto 29px; max-width: 39ch; text-wrap: pretty; }
+.index-progress {
+  min-height: 107px; display: grid; gap: 9px; align-content: start; text-align: left;
+  padding: 16px; border: 1px solid var(--soft-border); border-radius: var(--r-panel); background: var(--panel);
+}
+.index-stage { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.index-screen[data-status="complete"] .index-stage svg { color: var(--success, var(--accent)); }
+.index-progress p { margin: 0; font-size: 12px; }
+.index-stage-detail { color: var(--muted); }
+.index-progress-count { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.index-progress progress { width: 100%; height: 4px; appearance: none; border: none; border-radius: 4px; background: var(--hover); color: var(--text); overflow: hidden; }
+.index-progress progress::-webkit-progress-bar { background: var(--hover); }
+.index-progress progress::-webkit-progress-value { background: var(--text); border-radius: 4px; }
+.index-progress progress::-moz-progress-bar { background: var(--text); border-radius: 4px; }
+.index-progress progress:indeterminate {
+  background: linear-gradient(to right, var(--hover) 0%, var(--hover) 40%, var(--faint) 40%, var(--faint) 60%, var(--hover) 60%) 0 0 / 180% 100%;
+  animation: index-pulse 2s ease-in-out infinite alternate;
+}
+.index-progress progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes index-pulse { to { background-position: 100% 0; } }
+.index-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-block: 16px 22px; }
+.index-controls .text-button { padding-inline: 8px; }
+.index-details, .index-options { text-align: left; border-top: 1px solid var(--soft-border); }
+.index-details summary, .index-options summary {
+  display: flex; align-items: center; justify-content: space-between; padding: 12px 1px; cursor: pointer;
+  list-style: none; color: var(--muted); font-weight: 550;
+}
+.index-details summary::-webkit-details-marker, .index-options summary::-webkit-details-marker { display: none; }
+.index-details[open] summary svg { transform: rotate(180deg); }
+.index-phases { margin: 0; padding: 2px 2px 12px; list-style: none; color: var(--muted); }
+.index-phases li { display: flex; align-items: center; gap: 9px; margin-block: 7px; }
+.index-phases li span { width: 6px; height: 6px; border: 1px solid var(--faint); border-radius: 50%; }
+.index-phases li[aria-current] { color: var(--text); font-weight: 600; }
+.index-phases li[aria-current] span { background: var(--accent); border-color: var(--accent); }
+.index-phases li[data-done] { color: var(--text); }
+.index-phases li[data-done] span { background: var(--muted); border-color: var(--muted); }
+.index-details dl { display: grid; grid-template-columns: 1fr auto; margin: 0 0 12px; padding: 10px 2px; gap: 4px 10px; border-top: 1px solid var(--soft-border); font-size: 12px; }
+.index-details dt { color: var(--muted); }
+.index-details dd { margin: 0; font-variant-numeric: tabular-nums; }
+.index-fields { margin: 0; border: 0; padding: 2px 0 12px; min-width: 0; display: grid; gap: 9px; }
+.index-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.index-fields input { width: 100%; min-width: 0; }
+.index-numeric { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.large-atlas { height: 100%; }
+.large-atlas h1 { margin: 0; font-size: 26px; letter-spacing: -.035em; }
+.large-atlas .block-head h2 { margin: 0; font-size: 14px; }
+.large-atlas-search, .large-atlas-pages { display: flex; align-items: center; gap: 8px; margin-block: 12px; }
+.large-atlas-search input { flex: 1; min-width: 0; }
+.large-atlas .structure-row small { max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.index-activity-link { align-items: center; gap: 5px; display: inline-flex; }
+@media (max-width: 500px) {
+  .index-header, .index-footer { min-height: 54px; }
+  .index-body { padding-block: 36px; }
+  .index-emblem { width: 88px; height: 88px; margin-bottom: 16px; }
+  .index-mark { width: 70px; height: 70px; }
+  .index-activity-link span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .index-screen[data-running="true"] .index-face, .index-screen[data-status="complete"] .index-mark,
+  .index-progress progress:indeterminate { animation: none; }
+}

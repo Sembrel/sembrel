@@ -1,0 +1,13 @@
+node_modules
+.next
+.sema
+.sembrel
+.env*
+!.env.example
+secrets
+*.sqlite*
+*.pem
+tsconfig.tsbuildinfo
+.playwright-mcp
+*.onnx
+agent-evaluation.json
