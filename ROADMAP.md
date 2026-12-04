@@ -63,6 +63,10 @@ GitHub OAuth, private App installation and delivery recovery still need confirma
 
 ## Next milestones
 
+### Persistent development context
+
+The first workflow covers budgeted project orientation, persistent session findings, indexed handoff freshness, human-reviewed durable knowledge, and navigation from knowledge gaps to focused investigations. Scripted MCP reconnects verify protocol and persistence, not model performance. Keep matched agent measurements, retention policy beyond explicit deletion, and large concurrent workloads as separate release gates.
+
 ### Developer preview gates
 
 - [x] Exercise live folder indexing, MCP task retrieval, revision-bound test reporting, and human review as one workflow.
