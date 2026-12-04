@@ -311,11 +311,12 @@ export function taskContext(store: Store, workspaceId: string, input: string, op
       const entity = byId.get(unit.id);
       if (unit.section === "requirements" && entity?.verification === "verified") return 0;
       if (unit.section === "discrepancies") return 1;
-      if (unit.section === "entities" && focus.findIndex(hit => hit.id === unit.id) < 2) return 2;
-      if (unit.section === "decisions" && entity?.verification === "verified") return 3;
       const position = focus.findIndex(hit => hit.id === unit.id);
-      if (unit.section === "entities" && position < 6) return 7;
-      // Files and tests are cheap and point straight at code, so they beat weaker structural neighbors.
+      if (unit.section === "entities" && position >= 0 && position < 2) return 2;
+      if (unit.section === "decisions" && entity?.verification === "verified") return 3;
+      if (unit.section === "entities" && position >= 0 && position < 6) return 7;
+      // Prioritize already-ranked source locations over repeated descriptions and relationships.
+      if (unit.section === "files") return 7;
       return { requirements: 4, decisions: 5, constraints: 6, tests: 8, files: 9, entities: 10, impact: 11 }[unit.section];
     };
     const sorted = units.map((unit, index) => ({ unit, index })).sort((a, b) => rankOf(a.unit) - rankOf(b.unit) || a.index - b.index).map(item => item.unit);
