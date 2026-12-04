@@ -10,10 +10,13 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
-      SEMBREL_DB: ${{ runner.temp }}/sembrel-build.sqlite
-      SEMBREL_MODEL_DIR: ${{ runner.temp }}/sembrel-ci-models
       NEXT_TELEMETRY_DISABLED: 1
     steps:
+      - name: Configure temporary Sembrel paths
+        shell: pwsh
+        run: |
+          "SEMBREL_DB=$(Join-Path $env:RUNNER_TEMP 'sembrel-build.sqlite')" >> $env:GITHUB_ENV
+          "SEMBREL_MODEL_DIR=$(Join-Path $env:RUNNER_TEMP 'sembrel-ci-models')" >> $env:GITHUB_ENV
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
