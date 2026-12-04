@@ -719,6 +719,7 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .agent-mark .agent-mark-opencode { width: 20px; height: 25px; }
 .agent-mark .agent-mark-light { display: none; }
 .agent-copilot-mark { width: 24px; height: 24px; background: var(--text); mask: url("/agent-icons/copilot.svg") center / contain no-repeat; }
+.agent-claude-mark { width: 24px; height: 24px; background: var(--text); mask: url("/agent-icons/claude.svg") center / contain no-repeat; }
 :root[data-theme="light"] .agent-mark-dark { display: none; }
 :root[data-theme="light"] .agent-mark-light { display: block; }
 @media (prefers-color-scheme: light) {

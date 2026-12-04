@@ -9,8 +9,9 @@ export function AgentIdentity({ client, name, children }: {
 }) {
   return <span className="agent-identity">
     <span className="agent-mark" aria-hidden="true">
-      {client === "vscode" ? <span className="agent-copilot-mark" /> :
-        client !== "claude" && (["dark", "light"] as const).map(theme =>
+      {client === "claude" ? <span className="agent-claude-mark" /> :
+        client === "vscode" ? <span className="agent-copilot-mark" /> :
+        (["dark", "light"] as const).map(theme =>
           <Image key={theme} className={`agent-mark-${theme} agent-mark-${client}`}
             src={`/agent-icons/${client}-${theme}.svg`} alt="" width={24} height={24} unoptimized />)}
     </span>
