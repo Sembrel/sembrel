@@ -10,7 +10,7 @@ import "./site.css";
 const inter = localFont({ src: "./fonts/inter-latin-opsz.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
 const mono = localFont({ src: "./fonts/jetbrains-mono-latin-wght.woff2", variable: "--font-mono", weight: "100 800", display: "swap" });
 
-const description = "The knowledge layer for agentic software development.";
+const description = "The free and open-source, local-first knowledge layer for agentic software development.";
 
 export const metadata: Metadata = {
   // Social images need an absolute origin: the configured public URL when hosted, the local address otherwise.

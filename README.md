@@ -1,8 +1,12 @@
 # Sembrel
 
-**Software understood.** Sembrel (SEM-brel) is the local-first knowledge layer for agentic software development.
-It connects implementation, product intent, architectural decisions, and verification evidence into a living model
-of your software.
+**Software understood.**
+
+## Read between the lines of code.
+
+Sembrel is the free and open-source, local-first knowledge layer for agentic software development. It connects implementation, product intent, architecture, and verification evidence into a living understanding of your software.
+
+**Your code. Your knowledge. Your machine.** The complete local application is freely available. Optional local semantic intelligence runs without an external AI API account.
 
 - **Understand your software.** Open a local folder, files, ZIP, or repository. Findings cite the exact indexed file contents
   and their working-tree snapshot or Git commit.
@@ -13,7 +17,7 @@ of your software.
 
 Upgrading from Sema? See the [migration guide](MIGRATION.md).
 
-Follow the developer preview at the [Sembrel GitHub organization](https://github.com/sembrel).
+Follow the developer preview at the [Sembrel repository](https://github.com/sembrel/sembrel).
 For installation help see [Troubleshooting](TROUBLESHOOTING.md). The [release checklist](RELEASE.md) tracks what
 still needs verification for public distribution.
 
@@ -187,3 +191,7 @@ npm run audit:deps
 
 Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Status and next steps: [ROADMAP.md](ROADMAP.md).
 Live indexing benchmark: [LOCAL-PERFORMANCE.md](LOCAL-PERFORMANCE.md).
+
+## License
+
+Sembrel first-party software is licensed under [GNU AGPL v3.0 only](LICENSE) (`AGPL-3.0-only`). Commercial use is permitted. See [licensing and corresponding source](LICENSING.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

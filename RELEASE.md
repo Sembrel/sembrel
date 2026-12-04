@@ -5,11 +5,7 @@ The GitHub API did not return a public repository during verification. The websi
 
 ## Publication gates
 
-- Approve the license and third-party notices. Confirm the right to publish the tracked graph screenshots and fonts.
-  Use Fieldnotes or another synthetic demo for public preview screenshots.
-- Review the exact commit and ref list before authorizing a push. The scan found browser artifacts under historical
-  local tool checkpoint refs, including console logs, page snapshots and screenshots. They are outside the two commits
-  reachable from `main` at audit time. Keep local checkpoint refs private and publish only a reviewed branch.
+- Verify the exact release commit and branch. Review [third-party notices](THIRD_PARTY_NOTICES.md) for the intended distribution format.
 - The current tree and reachable Git objects were checked for common token/private-key signatures and database,
   model, archive and environment filenames. Only the environment template was expected for active configuration.
   Pattern matching cannot establish that prose, arbitrary strings or images are safe. Review flagged paths and
@@ -21,17 +17,9 @@ The GitHub API did not return a public repository during verification. The websi
   [security policy](SECURITY.md) and [contributing guide](CONTRIBUTING.md) in the preview.
 - Confirm the hosted origin only if launching a hosted preview. Confirm Docker and the live GitHub App checks below.
 
-## License options for the owner
+## License and source availability
 
-| Option | Distribution, contribution and hosting implications |
-| --- | --- |
-| MIT | Allows commercial use, redistribution and hosted offerings with notice preservation. Simple integration and contributor expectations. [License text](https://opensource.org/license/mit) |
-| Apache-2.0 | Permissive commercial distribution and hosting with explicit patent grants and redistribution notices, including notices on modified files. Its contribution terms have an inbound licensing default. [License text](https://www.apache.org/licenses/LICENSE-2.0.html) |
-| AGPL-3.0 | Permits commercial use. Its network clause requires an offer of corresponding source to users interacting remotely with a modified version. Review integration and contributor expectations before adopting it. [License text](https://www.gnu.org/licenses/agpl-3.0.html) |
-| Business Source License 1.1 | Source-available terms grant non-production use and can add a defined production-use grant. Commercial licensing may be needed outside that grant until the change date. Choose the grant, change license, and contribution terms with counsel. [License text](https://mariadb.com/bsl11/) |
-
-No project license has been applied. Before accepting contributions, decide whether normal inbound licensing is sufficient
-or whether a separate agreement is needed for a future dual-licensed hosted product.
+First-party software is licensed under [AGPL-3.0-only](LICENSE). Follow the [distribution and hosted deployment instructions](LICENSING.md) and verify the About page points to the source of the running version before releasing a modified deployment.
 
 ## Deployment verification
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Github } from "lucide-react";
 import { seedDemo } from "../core/service.ts";
 import { Store } from "../core/store.ts";
+import { sourceOffer } from "../core/source-offer.ts";
 import { taskContext } from "../core/task-context.ts";
 import { markFaces, markFolds } from "./brand.ts";
 import { Lockup } from "./ui.tsx";
@@ -36,6 +37,7 @@ const layers = [
 
 export function Site({ signIn, primary, message }: { signIn: string | null; primary: { href: string; label: string }; message?: string }) {
   const briefs = sampleOutput();
+  const source = sourceOffer();
   return <div className="site">
     <header className="site-header"><div className="site-frame">
       <Link href="/" className="brand" aria-label="Sembrel home"><Lockup height={20} /></Link>
@@ -46,9 +48,10 @@ export function Site({ signIn, primary, message }: { signIn: string | null; prim
     <main>
       <section className="site-hero site-frame">
         <div className="site-hero-copy">
-          <h1>Software understood.</h1>
-          <p className="site-lede">Sembrel is the local-first knowledge layer for agentic software development. It connects implementation, product intent, architectural decisions, and verification evidence into a living model of your software.</p>
-          <p className="site-support">Give coding agents the understanding they need without making them rediscover your entire codebase every session.</p>
+          <p className="site-support">Software understood.</p>
+          <h1>Read between the lines of code.</h1>
+          <p className="site-lede">Sembrel is the free and open-source, local-first knowledge layer for agentic software development. It connects implementation, product intent, architecture, and verification evidence into a living understanding of your software.</p>
+          <p className="site-support">Your code. Your knowledge. Your machine. The complete local application is freely available, including optional local semantic intelligence.</p>
           <div className="action-row">{signIn ? <a href={primary.href} className="button primary site-cta"><Github size={15} /> {primary.label}</a>
             : <Link href={primary.href} className="button primary site-cta">{primary.label} <ArrowRight size={15} /></Link>}
             <Link href="/docs#start" className="button site-cta">Read the guide</Link></div>
@@ -90,7 +93,7 @@ export function Site({ signIn, primary, message }: { signIn: string | null; prim
     </main>
     <footer className="site-footer"><div className="site-frame">
       <Lockup height={16} />
-      <nav aria-label="Footer"><Link href="/docs">Documentation</Link><Link href="/docs#self-hosting">Self-hosting</Link><Link href="/docs#security">Security &amp; privacy</Link><a href="/preview/fieldnotes.png">Fieldnotes screenshot</a><a href="https://github.com/sembrel">GitHub</a></nav>
+      <nav aria-label="Footer"><Link href="/docs">Documentation</Link><Link href="/docs#self-hosting">Self-hosting</Link><Link href="/docs#security">Security &amp; privacy</Link><a href="/preview/fieldnotes.png">Fieldnotes screenshot</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0-only</a>{source.url ? <a href={source.url}>{source.upstream ? "Upstream source code" : "Corresponding source code"}</a> : <span>Source URL configuration is invalid</span>}{source.version && <span>Version {source.version}</span>}</nav>
     </div></footer>
   </div>;
 }

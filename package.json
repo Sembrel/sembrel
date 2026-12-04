@@ -2,6 +2,11 @@
   "name": "sembrel",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sembrel/sembrel.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

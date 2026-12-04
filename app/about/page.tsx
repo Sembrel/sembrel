@@ -3,7 +3,7 @@ import { Site } from "../site.tsx";
 
 export const metadata = {
   title: { absolute: "Sembrel — Software understood." },
-  description: "Sembrel connects implementation, product intent, architectural decisions, and verification evidence into a living model of your software.",
+  description: "Sembrel is free and open-source software under AGPL-3.0-only. Connect implementation, product intent, architecture, and verification evidence on your machine.",
 };
 export const dynamic = "force-dynamic";
 
