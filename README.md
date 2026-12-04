@@ -13,13 +13,11 @@
   <a href="SEMANTIC.md"><img alt="On-device semantic retrieval" src="https://img.shields.io/badge/semantic%20retrieval-on--device-303036?style=flat-square"></a>
 </p>
 
-<!-- Publication: verify the three public-data endpoints before enabling this row. See design/readme/README.md.
 <p align="center">
-  <a href="https://github.com/sembrel/sembrel/actions/workflows/checks.yml"><img alt="GitHub Actions checks" src="https://img.shields.io/github/actions/workflow/status/sembrel/sembrel/checks.yml?branch=main&logo=githubactions&amp;style=flat-square"></a>
-  <a href="https://github.com/sembrel/sembrel/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/sembrel/sembrel?logo=github&color=303036&amp;style=flat-square"></a>
-  <a href="https://github.com/sembrel/sembrel/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/sembrel/sembrel?logo=github&color=303036&amp;style=flat-square"></a>
+  <a href="https://github.com/sembrel/sembrel/actions/workflows/checks.yml"><img alt="GitHub Actions checks" src="https://img.shields.io/github/actions/workflow/status/sembrel/sembrel/checks.yml?branch=main&amp;logo=githubactions&amp;color=303036&amp;style=flat-square"></a>
+  <a href="https://github.com/sembrel/sembrel"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Sembrel/sembrel?logo=github&amp;color=303036&amp;style=flat-square"></a>
+  <a href="https://github.com/sembrel/sembrel/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Sembrel/sembrel?logo=github&amp;color=303036&amp;style=flat-square"></a>
 </p>
--->
 
 <p align="center">
   <a href="#getting-started">Get started</a> ·
