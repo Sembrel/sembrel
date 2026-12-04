@@ -1,3 +1,6 @@
+import { briefingBudgetInput, projectBriefing } from "../../../core/briefing.ts";
+import { handoffStatus, sessionContext, sessionReadInput } from "../../../core/session-input.ts";
+import { deleteHandoff, deleteSession, updateHandoff } from "../../../core/sessions.ts";
 import { cachedProjectIcons, projectIconDetails } from "../../../core/project-icons.ts";
 import { appearanceModes } from "../../../core/project-identity.ts";
 import { normalizeProjectIcon, uploadIconLimit } from "../../../core/project-icon-image.ts";
@@ -63,6 +66,11 @@ const graphQuery = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("relationship"), edge: z.object({ from: idInput, to: idInput, label: z.string().max(60), origin: graphOrigin }) }),
 ]);
 const bodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("project-briefing"), workspace, budget: briefingBudgetInput.optional() }),
+  z.object({ action: z.literal("session-context"), workspace, query: sessionReadInput }),
+  z.object({ action: z.literal("handoff-status"), workspace, id: idInput, status: handoffStatus, version: z.number().int().positive() }),
+  z.object({ action: z.literal("handoff-delete"), workspace, id: idInput }),
+  z.object({ action: z.literal("session-delete"), workspace, id: idInput }),
   z.object({ action: z.literal("login"), key: z.string().min(1).max(256) }),
   z.object({ action: z.literal("logout") }),
   z.object({ action: z.literal("demo"), team }),
@@ -151,6 +159,7 @@ type Body = z.infer<typeof bodySchema>;
 
 /** Minimum role per repository-scoped action. Viewers read; members curate knowledge; admins manage connections. */
 const repositoryRole: Partial<Record<Body["action"], Role>> = {
+  "project-briefing": "viewer", "session-context": "viewer", "handoff-status": "member", "session-delete": "admin", "handoff-delete": "admin",
   sync: "member", "enable-live": "admin", "local-status": "viewer", "pause-local": "admin",
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",
   "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer",
@@ -413,6 +422,12 @@ async function handle(body: Body, principal: User, token: string | undefined) {
   return ok(withStore(store => {
     const actor = principal.login;
     switch (body.action) {
+      case "project-briefing": return projectBriefing(store, body.workspace, { budget: body.budget });
+      case "session-context": return sessionContext(store, body.workspace, body.query);
+      case "handoff-status": return updateHandoff(store, { workspaceId: body.workspace, handoffId: body.id, actorId: actor,
+        status: body.status, expectedVersion: body.version });
+      case "handoff-delete": return deleteHandoff(store, { workspaceId: body.workspace, handoffId: body.id, actorId: actor });
+      case "session-delete": return deleteSession(store, { workspaceId: body.workspace, sessionId: body.id, actorId: actor });
       case "demo": {
         authorizeTeam(store, principal, body.team, "member");
         return seedDemo(store, body.team);
