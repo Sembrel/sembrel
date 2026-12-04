@@ -122,10 +122,66 @@ Average serialized holdout context used 1,045, 1,164, and 1,173 estimated tokens
 latency. The static fixtures had zero stale entries. The live MCP workflow separately tests attribution and review using
 a changed published snapshot, and verification tests cover stale results. The labels measure retrieval against authored expectations.
 
-`npm run eval:agent -- --check` validates equivalent starting commits, baseline oracles, and read-only MCP retrieval
-under repository-only, structural, hybrid, and enriched conditions. With an installed BGE model, checks require the hybrid
-arms to report hybrid. The comparison separates implementation outcomes, requirement violations, out-of-scope edits, reads,
-tool calls, reported token usage, and elapsed time. To run the paid comparison after explicit authorization, set
-`SEMBREL_MODEL_DIR`, then use `npm run eval:agent -- --run-paid --model MODEL --output REPORT.json`.
-The seven tasks have four conditions, with a $0.50 CLI budget per run. On Windows,
-pass `--cli-script` for a Node-based CLI or `--cli` for the native executable. Agent effectiveness remains unmeasured.
+`npm run eval:agent -- --check` validates equivalent starting commits, baseline oracles, retrieval mode/budgets, and the E
+handoff path across five conditions. With an installed BGE model, checks require hybrid arms to report hybrid. The
+comparison separates implementation outcomes, requirement violations, out-of-scope edits, reads, tool calls, provider
+usage, and elapsed time. Paid A–E runs require explicit authorization and a local model; see the reproduction command
+below. Seven tasks × five conditions have a $0.50 CLI budget per call. On Windows, pass `--cli-script` for a Node-based
+CLI or `--cli` for the native executable. Agent effectiveness remains unmeasured until a paid run is conducted.
+
+## Matched real-agent protocol (A–E)
+
+The retrieval benchmark above is not a coding-agent effectiveness result. Real-agent comparisons require explicit authorization, an already-installed provider CLI, and a model available through that CLI. Do not run a paid agent from CI or routine tests.
+
+### Conditions and isolation
+
+Use identical task wording, fixture repository, starting commit, model, CLI version, tool permissions, timeout, per-call budget, and completion/invariant oracles in every arm. Give each arm a fresh checkout and isolated Sembrel store. Do not share conversations, filesystem changes, or database state between arms. The current `eval/agent.ts` runner rotates condition order per task and records each checkout commit.
+
+| Arm | Context supplied | Current runner status |
+| --- | --- | --- |
+| **A — repository only** | Repository access, no Sembrel context. | Implemented as `repository`. |
+| **B — structural** | Sembrel task context using structural retrieval. | Implemented as `structural`. |
+| **C — hybrid** | The same task-context request with hybrid retrieval using the local BGE model. | Implemented as `hybrid`; requires the complete local model. If unavailable, `--check` expects structural fallback and is not a hybrid result. |
+| **D — enriched** | Compact project briefing plus hybrid task context over runner-seeded `agentIntent`. | Implemented as `enriched`; runtime prompt and tool allowlist include `get_project_briefing` and task context. Offline checks verify a ≤500-token briefing and retrieve the seeded audit decision. Requires the local model for true hybrid retrieval. |
+| **E — handoff resume** | D's briefing and enriched task context plus a persisted handoff, retrieved by ID; the continuation verifies cited source before proceeding. | Implemented as a deterministic fixture handoff. Seeding uses propose access; the agent runtime MCP is read-only and allowlists briefing, task-context, and handoff reads. Offline checks verify briefing, seeded knowledge, and handoff flows. The fixture explicitly says no agent authored or verified its content. |
+
+For the runnable E fixture, the evaluator copies D's indexed database for each task, starts a session through MCP, and saves a reproducible handoff whose objective and cited paths come from the case definition. The MCP tool attaches current indexed source evidence; the seeded narrative is intentionally non-assertive and labels itself as evaluator data. It then retrieves the open-handoff list and the full record by ID through a separate MCP client, checking the unverified marker and expected evidence paths. The repository source snapshot and indexed knowledge are therefore identical to D; E adds only its isolated session/handoff record. In a paid comparison, a fresh E agent process has read-only MCP access and must call the compact project briefing, task context, and handoff by ID before continuing. Offline checks exercise the briefing and seeded enriched decision over MCP for both D and E. This validates retrieval paths and enables an opt-in comparison, but the fixture is not an actual first-agent investigation and cannot establish the effectiveness of agent-authored handoffs. A separate authoring/resume study must run a real preparation session, preserve its claims and usage as provider-reported evidence, and use matched continuations from the same post-interruption source/index snapshot.
+
+Do not compare different tasks or starting snapshots as matched. Report per-task results and paired differences before aggregate summaries. Keep tuning tasks separate from untouched holdouts; do not tune retrieval, task wording, or handoff templates against holdout outcomes.
+
+### Reproduction commands and spend guard
+
+From the repository root, validate the offline fixture and MCP runner:
+
+```sh
+npm run eval:agent -- --check
+```
+
+This contacts no coding agent. It checks seven fixtures across five arms, validates read-only task-context retrieval and its 1,800-token limit, validates the ≤500-token compact briefing and seeded enriched decision in D/E, and exercises E's propose-access seed plus read-only list/retrieve flow through live stdio MCP. It is a runner/API check, not evidence of agent success, token savings, or cost reduction.
+
+To run the current real-agent A–E comparison, install `bge-small-en-v1.5` locally through the supported model setup, confirm that the `claude` CLI is already authenticated, and obtain explicit authorization for the possible spend. Set `SEMBREL_MODEL_DIR` to that complete local model directory and replace the model identifier with one supported by the installed CLI:
+
+```sh
+export SEMBREL_MODEL_DIR="/absolute/path/to/bge-small-en-v1.5"
+MODEL="<provider-supported-model-id>"
+npm run eval:agent -- --run-paid --model "$MODEL" --cli claude \
+  --output "$PWD/agent-evaluation-$(date -u +%Y%m%dT%H%M%SZ).json"
+```
+
+The runner executes seven tasks × five arms (35 agent calls), with a 180-second timeout and a `$0.50` CLI budget per call (up to `$17.50` across 35 calls at those configured caps). The budget is per call, not a total-run cap; do not start without approval for the possible aggregate spend. The output path must not already exist. The runner uses temporary isolated checkouts/stores and removes them after completion, so retain the JSON output outside those temporary directories. On Windows, use `--cli` for the native executable or `--cli-script` for a Node-based CLI as supported by the runner. The E run uses deterministic fixture-seeded prior state, not a real preparation agent; it therefore reports continuation outcomes only, not claimed authoring-session metrics.
+
+### Measurement semantics
+
+Use each JSON arm result as the source of truth. The runner records requested and observed model identifiers, elapsed wall time, CLI status/error, raw provider `usage`, provider-reported cost when available, observed Read calls and distinct paths, Sembrel calls, changed and out-of-scope files, and independently evaluated completion/tests/requirement violations. Its derived `tokens` value sums `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens` only when all are finite; retain the raw `usage` object because provider/CLI field definitions vary. E rows also include the exact fixture `handoffId` and `handoffSeed: "deterministic-fixture"` so the record is traceable without claiming it came from an agent. Missing usage or cost is null, not zero or an estimate.
+
+If MCP response size is added, report it separately as bytes/characters or a clearly labeled tokenizer estimate. Serialized retrieval size is not the agent's paid input; file-read count is not token usage. Do not infer monetary savings from response size, reads, latency, or missing provider fields. Report task success against the separate scenario oracle, test results, requirement violations, regressions/out-of-scope edits, tool/read counts, actual provider token/cache/cost fields, and elapsed time as distinct measures. For resumed tasks, break out preparation and continuation usage and time, then include both in the total-to-completion figure.
+
+No paid agent comparison has been run for this report. This checkout had no complete local embedding model, so today's retrieval evaluation used structural retrieval only and emitted no hybrid measurements. E's live MCP fixture path is implemented and offline-validated; effectiveness of agent-authored handoffs remains unmeasured because the fixture seed is not a real preparation session.
+
+### Persistent-context validation
+
+On the pinned starting checkout and this checkout, the structural holdout result was 86% essential-file recall across 12 tasks at an estimated 1,800-token budget. The 23-task tuning result was 90% on the starting checkout and 86% with the expanded corpus; the self-evaluation gained files and the two corpus results are not a fixed-corpus ranking comparison. Hybrid retrieval was not rerun without the complete local BGE model. These are deterministic retrieval measurements, not paid-agent usage.
+
+On a local Fieldnotes fixture, compact, standard and expanded briefings used approximately 414, 1,304 and 1,304 tokens respectively; on an indexed Sembrel snapshot, approximately 484, 1,436 and 2,974. These estimates divide serialized JSON character count by four and exclude the protocol envelope. Short projects need not fill the budget.
+
+`node eval/contention.ts 10000` completed the initial index and targeted refresh while an independent MCP connection loaded briefings and appended session notes. In this sandbox run, all 109 reads and 109 writes succeeded; p50 was 21 ms for reads and 20 ms for writes, and p99 was 94 ms and 343 ms respectively. The separate `node eval/stream-index.ts 100000` run indexed 100,000 synthetic files in 25.6 s with peak RSS of 379 MiB. These are single-sandbox measurements, not performance guarantees.
