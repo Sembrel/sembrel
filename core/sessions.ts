@@ -8,6 +8,7 @@ export const SESSION_LIMITS = {
   eventsPerSession: 1_000,
   handoffsPerSession: 100,
   sourceRefsPerRecord: 20,
+  revisionsPerHandoff: 100,
 } as const;
 
 const credentialPatterns = [
@@ -381,6 +382,9 @@ export function updateHandoff(store: Store, input: {
   return store.transaction(() => {
     const handoff = getHandoff(store, input.workspaceId, input.handoffId);
     if (handoff.version !== input.expectedVersion) throw new Error("Handoff changed; reload it before updating.");
+    if (handoff.version >= SESSION_LIMITS.revisionsPerHandoff) {
+      throw new Error("Handoff revision limit reached. Save a new handoff or delete the old record when it is no longer needed.");
+    }
     if (!(["open", "resumed", "completed", "archived"] as string[]).includes(input.status)) throw new Error("Invalid handoff status.");
     if (handoff.status === "archived" && input.status !== "archived") throw new Error("Archived handoffs cannot be reopened.");
     const data = input.data ? normalizeHandoffData(input.data) : handoff.data;
