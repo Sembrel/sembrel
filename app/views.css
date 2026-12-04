@@ -934,3 +934,16 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .intelligence-consent p { margin: 0 0 10px; }
 .intelligence-consent code { display: block; margin-top: 4px; }
 .intelligence-progress { width: 100%; height: 4px; margin: 4px 0 10px; }
+
+/* ---------- Project context ---------- */
+.project-context { max-width: 780px; overflow-wrap: anywhere; }
+.project-context section { margin-bottom: 32px; }
+.context-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
+.context-toolbar h2 { margin-right: auto; }
+.context-description { margin-block: 8px; color: var(--muted); }
+.context-sections { margin-block: 12px; padding: 0; list-style: none; border: 1px solid var(--soft-border); border-radius: var(--r-panel); background: var(--panel); }
+.context-sections > :is(details, li) { padding: 12px; }
+.context-sections > :is(details, li) + :is(details, li) { border-top: 1px solid var(--soft-border); }
+.context-sections summary { cursor: pointer; font-weight: 600; }
+.project-context section :is(p, h3) { margin-block: 6px; }
+.project-context ul ul, .project-context section > ul:not(.context-sections), .project-context section div > ul:not(.context-sections) { padding-inline-start: 20px; }
