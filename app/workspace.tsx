@@ -23,6 +23,7 @@ import type { Store } from "../core/store.ts";
 import type { usageSummary } from "../core/usage.ts";
 import { Account } from "./account.tsx";
 import { Changes } from "./changes.tsx";
+import { KnowledgeCoverage } from "./knowledge-coverage.tsx";
 import { CoverageView } from "./coverage.tsx";
 import { EntityForm, Explorer } from "./explorer.tsx";
 import { GitHubView } from "./github.tsx";
@@ -40,6 +41,7 @@ import type { LinearData } from "./linear.tsx";
 import { Maintenance } from "./maintenance.tsx";
 import type { ReviewDetails } from "./maintenance.tsx";
 import { Atlas } from "./overview.tsx";
+import { ProjectContext } from "./project-context.tsx";
 import { request } from "./request.ts";
 import { AnalysisSettings } from "./semantics.tsx";
 import type { AnalysisStatus } from "./semantics.tsx";
@@ -54,7 +56,8 @@ const sections: { heading: string | null; items: NavItem[] }[] = [
   { heading: "Explore", items: [{ id: "overview", label: "Product atlas", icon: BookOpen, repo: true, key: "o" },
     { id: "graph", label: "Graph", icon: Network, repo: true, key: "g" },
     ...kinds.map(id => ({ id, label: kindUi[id].label, icon: kindUi[id].icon, repo: true, key: id[0] }))] },
-  { heading: "Investigate", items: [{ id: "impact", label: "Task context", icon: Focus, repo: true, key: "i" }] },
+  { heading: "Investigate", items: [{ id: "impact", label: "Task context", icon: Focus, repo: true, key: "i" },
+    { id: "project-context", label: "Project context", icon: BookOpen, repo: true }] },
   { heading: "Review", items: [{ id: "changes", label: "Change review", icon: GitPullRequest, repo: true, key: "c" },
     { id: "coverage", label: "Coverage", icon: FileCheck2, repo: true, key: "v" },
   ] },
@@ -632,7 +635,11 @@ export function WorkspaceApp(props: AppProps) {
         {data?.graphOverview && active.id === "graph" && <Graph key={`${data.workspace.id}:${entityId ?? ""}`}
           overview={data.graphOverview} workspace={data.workspace.id} initialFocus={entityId} request={request} />}
           {data && active.id === "impact" && <Impact key={`${data.workspace.id}:${entityId ?? ""}`} initialTask={data.entities.find(item => item.id === entityId)?.name} data={data} request={request} repositories={repositories} />}
-        {data && active.id === "coverage" && props.coverage && <CoverageView data={data} coverage={props.coverage} />}
+        {workspace && active.id === "project-context" && <ProjectContext key={workspace.id} workspace={workspace.id} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} />}
+        {data && active.id === "coverage" && <>
+          {props.coverage && <CoverageView data={data} coverage={props.coverage} />}
+          <KnowledgeCoverage key={data.workspace.id} workspace={data.workspace.id} />
+        </>}
          {workspace && active.id === "integrations" && <Integrations key={workspace.id} workspace={workspace} config={props.config} request={request}
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}

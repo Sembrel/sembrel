@@ -196,6 +196,14 @@ The web, CLI, and MCP change-impact reports follow directed relationships from a
 stale source evidence and verification separately from possible drift based on review signals. A mapped relationship
 supports structural impact. Behavioral consequences and reported contradictions still require evidence and human review.
 
+## Persistent agent context
+
+Project briefings read published repository data. They distinguish implementation observations, reviewed intent, pending proposals, freshness, and open questions. Depth controls the serialized response; token counts are estimates, not provider usage. Stable concept IDs can be passed to `expand_context`.
+
+Development sessions, append-only events, and versioned handoffs are scoped by repository ID. MCP uses an already-scoped connection, and web mutations require repository roles. Appends are transactional; lifecycle edits check the version so separate clients cannot silently replace one another's work. Indexed relative paths resolve to the published blob and snapshot. Later reads compare cited blobs with the published index; this detects changed evidence, not whether the agent's conclusion was true. Findings and session verification stay unverified; approved project knowledge is maintained separately through human review.
+
+Session records are opt-in, bounded, and deleted with their repository or explicitly by a repository admin. Do not record credentials, private absolute paths, conversation dumps, or hidden reasoning. Session data is not sent to a provider by Sembrel; an authorized client may include retrieved context in its own model request.
+
 ## GitHub connector
 
 User authorization uses PKCE and a one-use state. A sign-in flow creates a Sembrel session; a repository-selection flow is bound
