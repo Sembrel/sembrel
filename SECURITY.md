@@ -22,4 +22,11 @@ impact, and a description using synthetic data. Keep private source, credentials
 - SQLite and model caches live on the host. Database backups and portable exports can contain indexed source and reviewed
   knowledge. Store backups and keys privately. Local SQLite is designed for one host, with a web process and a worker.
 
+- Code intelligence reads only published index content: retained blobs, Git objects, or a live file whose hash still matches the
+  index. It parses with the TypeScript parser, resolves imports only among indexed paths, and never reads `node_modules`, runs
+  scripts or loads compiler plugins. Files the index excludes, such as `.env` and credential-like names, are not analysed. Symbol
+  ids are looked up in the workspace's own rows, so a crafted path or another workspace's id returns nothing. Comments and strings are
+  data: they cannot change analysis, permissions or knowledge, and quoted comments are labelled untrusted. Per-file and per-function
+  budgets bound parser work; exceeding one is recorded and partial results are kept.
+
 See [RELEASE.md](RELEASE.md) for the preview audit and remaining deployment checks.

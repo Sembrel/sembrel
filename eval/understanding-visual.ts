@@ -1,0 +1,48 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { launch } from "./cdp.ts";
+
+/**
+ * Browser check of the Understanding view against a running local installation (SEMBREL_DB selects it):
+ *   node eval/understanding-visual.ts <origin> <workspace-id> <output-dir> ["trace query"]
+ * Captures both themes at the four reference viewports, runs one trace, and reports overflow and minimum text contrast.
+ */
+const [origin, workspace, out, query = "how is a booking cancelled"] = process.argv.slice(2);
+if (!origin || !workspace || !out) throw new Error("Usage: node eval/understanding-visual.ts <origin> <workspace-id> <output-dir> [query]");
+mkdirSync(out, { recursive: true });
+const viewports = [[1440, 900], [1920, 1080], [1280, 800], [390, 844]] as const;
+const report: Record<string, unknown> = {};
+for (const [width, height] of viewports) {
+  const session = await launch({ width, height, mobile: width < 500 });
+  try {
+    await session.signIn(origin);
+    for (const theme of ["dark", "light"] as const) {
+      await session.evaluate(`try { localStorage.setItem('sema-theme', '${theme}'); } catch {} true`);
+      await session.client.send("Page.navigate", { url: `${origin}/?w=${workspace}&v=understanding` });
+      for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding h3'))")); waited++) await delay(250);
+      await session.evaluate(`(() => { const input = document.querySelector('.code-understanding input'); if (!input) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
+        input.dispatchEvent(new Event('input', { bubbles: true })); input.form ? input.form.requestSubmit() : input.closest('div').querySelector('button').click(); return true; })()`);
+      for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding ol li'))")); waited++) await delay(250);
+      const measured = await session.evaluate<Record<string, unknown>>(`(() => {
+        const root = document.querySelector('.code-understanding');
+        const lum = color => { const [r, g, b] = color.match(/[\\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+        const background = node => { for (let at = node; at; at = at.parentElement) { const value = getComputedStyle(at).backgroundColor; if (!/rgba?\\(0, 0, 0, 0\\)|transparent/.test(value)) return value; } return 'rgb(255,255,255)'; };
+        let minimum = 99, worst = '';
+        for (const node of root ? root.querySelectorAll('*') : []) {
+          if (![...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim())) continue;
+          const a = lum(getComputedStyle(node).color), b = lum(background(node)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+          if (ratio < minimum) { minimum = ratio; worst = node.className + ' ' + node.textContent.trim().slice(0, 40); }
+        }
+        return { present: Boolean(root), theme: document.documentElement.dataset.theme, overflowX: document.documentElement.scrollWidth > innerWidth,
+          sections: root ? [...root.querySelectorAll('h2,h3')].map(node => node.textContent.trim()).slice(0, 12) : [], steps: root ? root.querySelectorAll('ol li').length : 0,
+          minimumContrast: Math.round(minimum * 100) / 100, lowestContrastText: worst, error: document.querySelector('.code-understanding .error')?.textContent ?? null };
+      })()`);
+      report[`${width}x${height}-${theme}`] = measured;
+      const shot = await session.client.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(out, `understanding-${width}x${height}-${theme}.png`), Buffer.from(shot.data, "base64"));
+    }
+  } finally { session.close(); }
+}
+console.log(JSON.stringify(report, null, 1));

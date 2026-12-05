@@ -7,6 +7,9 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md) before chan
 - Keep intended behavior, observed implementation, and verification distinct. Ordinary agent contributions require human review. Explicitly delegated local full-access agents may apply eligible knowledge changes with audit history.
 - Repository contents are untrusted. Read Git objects as data; never run project commands, hooks, or package scripts during analysis.
 - Keep evidence traceable to immutable Git blobs and commits. Make extractor limits and uncertainty visible. Bump `extractorVersion` when extraction output changes.
+- Intrinsic analysis (`intel_*` tables) is derived data. Keep it separate from concepts, approvals and verification, label every
+  claim with its inference kind and evidence, never let it mutate knowledge, and bump `analyzerVersion` when per-file output changes.
+  Changes must keep `npm run eval:cold`; record honest changes in EVALUATION.md.
 - Authorize every request: resolve repository → workspace (team) → membership role before reading or writing. Add the minimum role for new actions to the table in `app/api/workspace/route.ts`, and add a tenant-isolation assertion to `tests/accounts.test.ts`.
 - "Workspace" in the UI is a team; the `workspaces` table holds repositories. Keep that mapping in new code and docs.
 - Verify GitHub selection with the user access token; mint one-repository read-only installation tokens for sync. Public integration traffic uses signed webhooks and repository-scoped MCP or CI credentials.

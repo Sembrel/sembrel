@@ -187,6 +187,13 @@ npm run sembrel -- doctor
 
 Add `--json` for machine-readable output and `--db PATH` to select a database.
 
+### Code intelligence
+
+`sembrel intelligence` prints what Sembrel inferred from source alone: `overview`, `status`, `features`, `subsystems`,
+`subsystem KEY`, `patterns`, `invariants`, `entry-points`, `uncertainty`, `search QUERY`, `symbols NAME`, `symbol PATH#NAME`,
+`references PATH#NAME` and `path "ROUTE or question"`. The web app shows the same under **Review → Understanding**. No model
+or setup is needed; analysis runs on first use and refreshes after each sync. See [code intelligence](code-intelligence.md).
+
 ## Evaluation
 
 `npm run eval` measures task-context retrieval on representative repositories, Sembrel's own source, and separate
@@ -194,6 +201,7 @@ holdout tasks. Set `SEMBREL_MODEL_DIR` to a directory with downloaded models to 
 `npm run eval -- --out REPORT.md` to save a new report. `npm run eval:agent -- --check` validates the four agent
 conditions and their MCP responses without contacting a coding agent. See [EVALUATION.md](../EVALUATION.md) for measured
 retrieval results and the explicitly opt-in paid run. Agent effectiveness has not been measured.
+`npm run eval:cold` runs the cold-start intelligence benchmark; add `-- --repo PATH` to time a local checkout in a throwaway database.
 
 ## Analysis scope
 

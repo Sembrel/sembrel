@@ -158,6 +158,20 @@ updates and validation for its Node/SQLite runtime. Prefer a small signed launch
 prove the web and worker lifecycle, loopback controls, upgrades, signature/uninstall behavior, and native dialogs on each
 supported OS before broad release. Native installers, menus and auto-updates are not part of this launcher.
 
+## Intrinsic code intelligence
+
+`core/code-analysis.ts` analyses one TypeScript or JavaScript file with the TypeScript parser and returns symbols, calls, behaviour
+facts and entry points. It reads nothing else and runs no repository code, so its result is cached by blob and `analyzerVersion`.
+`core/intelligence.ts` stores those results in `intel_files` and `intel_symbols`, resolves calls, inheritance and registrations
+across files into `intel_edges` and `intel_entries` with an explicit resolution level, and refreshes only changed files and the
+files that depend on them. `core/intelligence-synthesis.ts` builds subsystems, feature candidates, patterns, candidate invariants
+and behavioural paths on request and caches them in `intel_synthesis`.
+
+These tables are derived data. They are separate from entities, relationships, proposals and verification, they carry no
+approval, and the analysis has no path to mutate knowledge. Reads go through `inspectIntelligence`, which the web action
+`code-intelligence` (viewer role), `sembrel intelligence` and the MCP tool `inspect_intelligence` share. Bump `analyzerVersion`
+when per-file output changes; stale rows are then reanalysed on the next read. See [docs/code-intelligence.md](docs/code-intelligence.md).
+
 ## Context retrieval
 
 The graph is a presentation of the same authorized repository snapshot. Its layout, rendering limits and browser measurements are documented in [GRAPH-PERFORMANCE.md](GRAPH-PERFORMANCE.md).

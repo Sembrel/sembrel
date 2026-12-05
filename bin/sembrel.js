@@ -7,7 +7,7 @@ import { Store, withStore, databasePath } from "../core/store.ts";
 import { installationKey } from "../core/auth.ts";
 import { configProblems, mode } from "../core/config.ts";
 import { contextForPath, impact, importContent, importRepo, locate, openLiveProject, overview, search, seedDemo, syncRepo } from "../core/service.ts";
-import { briefingBudgetInput, projectBriefing } from "../core/briefing.ts";
+import { briefingBudgetInput } from "../core/briefing.ts";
 import { sessionContext, sessionReadInput } from "../core/session-input.ts";
 import { deleteSession } from "../core/sessions.ts";
 import { expandContext, taskContext } from "../core/task-context.ts";
@@ -20,6 +20,7 @@ import { agentTargets } from "../core/agent-instructions.ts";
 import { backup, exportTeam, importBundle } from "../core/portable.ts";
 import { agentInventory, applyAgent, installAgentInstructions, localClients, previewAgent, projectAt, registeredAgent } from "../core/local-agents.ts";
 import { enqueueIndex, enqueueRefresh, indexJob, projectIndexSettings } from "../core/index-jobs.ts";
+import { briefingWithIntelligence, inspectIntelligence } from "../core/intelligence-synthesis.ts";
 
 const script = fileURLToPath(import.meta.url);
 
@@ -37,6 +38,9 @@ Repositories
   workspaces                   List repositories with their workspace and IDs
   sync                         Index changes (GitHub: queue a sync)
   status                       Snapshot, entity counts, and review state
+  intelligence [OP] [ARG]      Code analysis from source alone: overview, status, features, subsystems,
+                               patterns, invariants, entry-points, uncertainty, search QUERY, symbols NAME,
+                               symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY
 
 Knowledge
   task "development task"      Budgeted context for a change [--budget TOKENS] [--explain]
@@ -81,7 +85,7 @@ try {
   if (command && command !== "help" && !values.help) {
     process.env.SEMBREL_DB = values.db ? resolve(values.db) : databasePath(resolve(dirname(script), ".."));
   }
-  if (extra.length && !["expand", "agents", "init", "index", "preview", "semantic"].includes(command)) throw new Error("Pass one argument per command; quote arguments containing spaces.");
+  if (extra.length && !["expand", "agents", "init", "index", "preview", "semantic", "intelligence"].includes(command)) throw new Error("Pass one argument per command; quote arguments containing spaces.");
   const requireArgument = () => {
     if (!argument?.trim()) throw new Error(`An argument is required for ${command}.`);
     return argument;
@@ -252,9 +256,15 @@ try {
         }
         case "search": return search(store, selected(store), requireArgument());
         case "feature": return locate(store, selected(store), requireArgument(), "feature");
+        case "intelligence": {
+          const operation = argument ?? "overview", subject = extra.join(" ");
+          const key = { symbol: "id", references: "id", path: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
+          if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
+          return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}) });
+        }
         case "briefing": {
           const budget = values.budget !== undefined && /^\d+$/.test(values.budget) ? Number(values.budget) : values.budget;
-          return projectBriefing(store, selected(store), { budget: briefingBudgetInput.optional().parse(budget) });
+          return briefingWithIntelligence(store, selected(store), { budget: briefingBudgetInput.optional().parse(budget) });
         }
         case "sessions":
         case "handoff": {
@@ -285,7 +295,7 @@ try {
         default: throw new Error(`Unknown command: ${command}. Run sembrel --help.`);
       }
     });
-    if (values.json || command === "expand" || command === "impact") {
+    if (values.json || command === "expand" || command === "impact" || command === "intelligence") {
       console.log(JSON.stringify(result, null, values.json ? 2 : 1));
     } else if (Array.isArray(result)) {
       console.log(result.length ? result.map(item => item.entity

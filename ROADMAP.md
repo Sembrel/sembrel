@@ -125,5 +125,21 @@ client. No paid model calls or live validation against private repositories were
 
 - [x] Explicit local full-access grants, expiry, revocation, protected concepts, human draft reservations and atomic batches.
 - [x] Bounded indexed source and architectural inspection, delegated review, enrichment receipts and guarded individual undo.
-- [ ] Evaluate local embedding-assisted duplicate ranking, cross-file semantic references, and richer historical file manifests.
+- [ ] Evaluate local embedding-assisted duplicate ranking and richer historical file manifests.
 - [ ] Develop safe compensating undo for merges and proposal decisions; keep human intervention for conflicts.
+
+### Intrinsic code intelligence
+
+- [x] Per-file symbol and behaviour analysis for TypeScript and JavaScript, cached by blob.
+- [x] Cross-file call, inheritance and registration resolution with explicit resolution levels.
+- [x] Entry points, source-ordered behavioural paths, subsystems, feature candidates, patterns and candidate invariants with evidence.
+- [x] Incremental refresh, persistence across restarts, CLI, web view, read-scope MCP tool and briefing section.
+- [x] Cold-start benchmark on an unpublished fixture (conditions A–D, counterfactual, incremental).
+- [x] Delegated batches accept one starting revision per concept; evidence-only updates keep human approval.
+- [ ] Type-checker-backed resolution for untyped receivers, project references and generics.
+- [ ] Symbol-level embedding representations and a benchmark of code-aware embedding models. Not started; no model was evaluated.
+- [ ] Optional local generative synthesis over bounded evidence packages, with claim validation. Not started.
+- [ ] Background and pausable analysis stages for very large repositories; 10,000- and 100,000-file measurements of the new stages.
+- [ ] Requirement verification tied to specific test cases and assertions.
+- [ ] Independent cold-start fixtures and repositories by other authors; the current fixture was used during development.
+- [ ] Languages beyond TypeScript and JavaScript.

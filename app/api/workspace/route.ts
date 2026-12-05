@@ -4,7 +4,8 @@ import { enrichmentRuns } from "../../../core/enrichment.ts";
 import { pendingReviewCounts } from "../../../core/review-records.ts";
 import { acceptEvidenceUpdates, curateInput, curateProposal, leaseProposalEdit, readProposalEvidence } from "../../../core/curation.ts";
 import { workspaceInvestigationRequest, workspaceKnowledgeCoverage } from "../../../core/coverage.ts";
-import { briefingBudgetInput, projectBriefing } from "../../../core/briefing.ts";
+import { briefingBudgetInput } from "../../../core/briefing.ts";
+import { briefingWithIntelligence, inspectIntelligence, intelligenceInput } from "../../../core/intelligence-synthesis.ts";
 import { handoffStatus, sessionContext, sessionReadInput } from "../../../core/session-input.ts";
 import { deleteHandoff, deleteSession, updateHandoff } from "../../../core/sessions.ts";
 import { cachedProjectIcons, projectIconDetails } from "../../../core/project-icons.ts";
@@ -75,6 +76,7 @@ const graphQuery = z.discriminatedUnion("kind", [
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("knowledge-coverage"), workspace, focus: idInput.optional() }),
   z.object({ action: z.literal("project-briefing"), workspace, budget: briefingBudgetInput.optional() }),
+  z.object({ action: z.literal("code-intelligence"), workspace, query: intelligenceInput }),
   z.object({ action: z.literal("session-context"), workspace, query: sessionReadInput }),
   z.object({ action: z.literal("handoff-status"), workspace, id: idInput, status: handoffStatus, version: z.number().int().positive() }),
   z.object({ action: z.literal("handoff-delete"), workspace, id: idInput }),
@@ -178,7 +180,7 @@ type Body = z.infer<typeof bodySchema>;
 
 /** Minimum role per repository-scoped action. Viewers read; members curate knowledge; admins manage connections. */
 const repositoryRole: Partial<Record<Body["action"], Role>> = {
-  "knowledge-coverage": "viewer", "project-briefing": "viewer", "session-context": "viewer", "handoff-status": "member", "session-delete": "admin", "handoff-delete": "admin",
+  "knowledge-coverage": "viewer", "project-briefing": "viewer", "code-intelligence": "viewer", "session-context": "viewer", "handoff-status": "member", "session-delete": "admin", "handoff-delete": "admin",
   sync: "member", "enable-live": "admin", "local-status": "viewer", "pause-local": "admin",
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",
   "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer",
@@ -442,7 +444,8 @@ async function handle(body: Body, principal: User, token: string | undefined) {
     switch (body.action) {
       case "knowledge-coverage": return body.focus ? workspaceInvestigationRequest(store, body.workspace, body.focus)
         : workspaceKnowledgeCoverage(store, body.workspace);
-      case "project-briefing": return projectBriefing(store, body.workspace, { budget: body.budget });
+      case "project-briefing": return briefingWithIntelligence(store, body.workspace, { budget: body.budget });
+      case "code-intelligence": return inspectIntelligence(store, body.workspace, body.query);
       case "session-context": return sessionContext(store, body.workspace, body.query);
       case "handoff-status": return updateHandoff(store, { workspaceId: body.workspace, handoffId: body.id, actorId: actor,
         status: body.status, expectedVersion: body.version });

@@ -96,3 +96,10 @@ reasons. The web app, CLI (`sembrel task`, `--retrieval lexical|structural`) and
 `semanticQuery` and `taskContext`, and every result reports `retrieval.mode` (and model and backend when hybrid).
 
 Results are in [EVALUATION.md](EVALUATION.md#retrieval-modes-compared).
+
+## Relation to code intelligence
+
+Symbol, call and behaviour analysis ([docs/code-intelligence.md](docs/code-intelligence.md)) is deterministic and needs no model.
+Enabling a model here does not add control-flow or architectural analysis, and embeddings are not used to resolve calls. Embedding
+inputs are unchanged: concept text plus a cited excerpt. Symbol-level representations and other embedding models have not been
+evaluated.

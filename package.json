@@ -33,6 +33,7 @@
     "doctor": "node --env-file-if-exists=.env.local bin/sembrel.js doctor",
     "eval": "node eval/run.ts",
     "eval:agent": "node eval/agent.ts",
+    "eval:cold": "node eval/cold-start.ts",
     "audit:deps": "npm audit --omit=dev"
   },
   "dependencies": {

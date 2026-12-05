@@ -69,6 +69,7 @@ The launcher starts the loopback web service, file watcher, and indexing worker 
 
 - **Keep the model up to date.** Stream large local, committed, and ZIP imports through resumable indexing jobs. Live folders refresh incrementally, GitHub repositories sync through a scoped integration, and evidence stays traceable to the indexed snapshot or commit.
 - **Keep intent with the code.** Record features, systems, requirements, decisions, and relationships. Open **Coverage** to inspect linked tests and submitted results alongside human-approved intent.
+- **Understand code before anyone explains it.** From TypeScript and JavaScript source alone, Sembrel resolves symbols and calls, reconstructs behaviour paths, and proposes subsystems, feature candidates, patterns and candidate invariants. Every claim cites source and says how it was inferred. See [code intelligence](docs/code-intelligence.md).
 - **Start a task with project context.** Retrieve relevant requirements, decisions, files, and tests through MCP, the CLI, or the web app under an explicit token budget.
 - **Search by meaning on your device.** With an explicitly downloaded model, hybrid retrieval adds local embeddings and can calibrate the inference backend. Structural retrieval remains available without a model or GPU.
 - **Explore the architecture.** Start with areas, expand into concepts, then follow dependency paths and inspect the evidence behind relationships.
@@ -168,7 +169,7 @@ Twelve holdout tasks at the same **1,800-token** budget, on the documented evalu
 
 - [Architecture](ARCHITECTURE.md) and [analysis scope](docs/operator-guide.md#analysis-scope)
 - [Local operations, hosted deployment, and CLI reference](docs/operator-guide.md)
-- [Semantic retrieval](SEMANTIC.md) and [evaluation](EVALUATION.md)
+- [Code intelligence](docs/code-intelligence.md), [semantic retrieval](SEMANTIC.md) and [evaluation](EVALUATION.md)
 - [Troubleshooting](TROUBLESHOOTING.md), [migration from Sema](MIGRATION.md), and [release checklist](RELEASE.md)
 
 ## Contributing
