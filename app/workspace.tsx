@@ -3,7 +3,7 @@
 import type { CurationItem } from "../core/curation.ts";
 import type { pendingReviewCounts } from "../core/review-records.ts";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, Command, CornerDownLeft,
@@ -52,6 +52,11 @@ import type { AnalysisStatus } from "./semantics.tsx";
 import { Members, UsagePanel } from "./team.tsx";
 import type { TeamDetails } from "./team.tsx";
 import { Dialog, Empty, hrefFor, KindIcon, kindUi, Lockup, Logo } from "./ui.tsx";
+
+function NavigationPending() {
+  const { pending } = useLinkStatus();
+  return <span className="navigation-pending" role="status">{pending && <><span className="spinner" /><span className="sr-only">Loading view</span></>}</span>;
+}
 
 const Graph = dynamic(() => import("./graph.tsx"), { loading: () => <div className="route-loading" role="status"><span className="spinner" /> Loading graph…</div> });
 
@@ -134,7 +139,8 @@ const knowledgeTypes = new Set(Object.values(kindUi).map(item => item.singular a
 function Palette({ items: base, data, large, onClose }: { items: PaletteItem[]; data: WorkspaceData | null; large: boolean; onClose: () => void; }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
-  const [results, setResults] = useState<{ query: string; items: ReturnType<Store["conceptsPage"]> } | null>(null);
+  const [results, setResults] = useState<{ query: string; items: ReturnType<Store["conceptsPage"]>; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const router = useRouter();
   const needle = query.trim().toLowerCase();
   const workspace = data?.workspace.id;
@@ -144,10 +150,10 @@ function Palette({ items: base, data, large, onClose }: { items: PaletteItem[]; 
     const timer = setTimeout(() => {
       void request<ReturnType<Store["conceptsPage"]>>({ action: "knowledge-find", workspace, query: needle }, controller.signal).then(items => {
         if (!controller.signal.aborted) setResults({ query: needle, items });
-      }).catch(() => {});
+      }).catch(() => { if (!controller.signal.aborted) setResults({ query: needle, items: [], failed: true }); });
     }, 160);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [large, needle, workspace]);
+  }, [large, needle, workspace, attempt]);
   const found = !needle || !data ? [] : large ? results?.query === needle ? results.items : [] :
     searchKnowledge(data.entities, query).slice(0, 10).map(item => ({ ...item, path: item.sources[0]?.path }));
   const matches: PaletteItem[] = found.map(item => ({
@@ -172,6 +178,9 @@ function Palette({ items: base, data, large, onClose }: { items: PaletteItem[]; 
           items[selected].run();
         }
       }} /></div>
+    {large && workspace && needle && results?.query !== needle && <p className="page-meta" role="status">Searching knowledge...</p>}
+    {large && results?.query === needle && results.failed && <p className="error message" role="alert">Search could not finish.{" "}
+      <button type="button" className="button" onClick={() => { setResults(null); setAttempt(value => value + 1); }}>Retry</button></p>}
     <div className="palette-results" id="palette-results" role="listbox">
       {items.length ? items.map((item, index) => {
         // Knowledge matches share one group; everything else is grouped by what it does.
@@ -567,7 +576,7 @@ export function WorkspaceApp(props: AppProps) {
             const item = group.items[0];
             return <Link key={item.id} href={href(item.id)}
               aria-current={section === group ? "location" : undefined} onClick={() => { setMobileOpen(false); setNotice(""); setError(""); }}>
-              <item.icon size={16} strokeWidth={1.75} /><span>{group.heading === "Connect" ? "Connections" : group.heading === "Workspace" ? "Workspace" : item.label}</span>
+              <item.icon size={16} strokeWidth={1.75} /><span>{group.heading === "Connect" ? "Connections" : group.heading === "Workspace" ? "Workspace" : item.label}</span><NavigationPending />
               {item.id === "changes" && pending > 0 ? <small className="count" aria-label={`${pending} pending`}>{pending}</small>
                 : item.key && <kbd className="nav-key" aria-hidden="true">G<span>{item.key.toUpperCase()}</span></kbd>}
             </Link>;
@@ -608,7 +617,7 @@ export function WorkspaceApp(props: AppProps) {
         {!onboarding && section && section.items.length > 1 && <nav className="lens-nav" aria-label={`${section.heading} views`}>
           {section.items.filter(item => workspace || !item.repo).map(item => <Link key={item.id} href={href(item.id, ["overview", "graph"].includes(item.id) ? entityId : undefined)} aria-current={view === item.id ? "page" : undefined}>
             {isKind(item.id) && <KindIcon kind={item.id} size={13}/>}
-            {item.id === "overview" ? "Reader" : item.id === "changes" ? "Inbox" : item.label}
+            {item.id === "overview" ? "Reader" : item.id === "changes" ? "Inbox" : item.label}<NavigationPending />
              {isKind(item.id) && data && <span className="lens-count">{props.largeAtlas
               ? props.largeAtlas.counts.find(entry => entry.kind === item.id)?.total ?? 0
               : data.graphOverview ? data.graphOverview.groups.reduce((total, group) => total + group.counts[item.id as Kind], 0)
@@ -644,7 +653,7 @@ export function WorkspaceApp(props: AppProps) {
           {props.coverage && <CoverageView data={data} coverage={props.coverage} />}
           <KnowledgeCoverage key={data.workspace.id} workspace={data.workspace.id} />
         </>}
-        {data && active.id === "understanding" && <CodeUnderstanding key={data.workspace.id} workspace={data.workspace.id} />}
+        {data && active.id === "understanding" && <CodeUnderstanding key={data.workspace.id} workspace={data.workspace.id} canAdmin={team?.role === "owner" || team?.role === "admin"} />}
          {workspace && active.id === "integrations" && <Integrations key={workspace.id} workspace={workspace} config={props.config} request={request}
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}
@@ -673,7 +682,7 @@ export function WorkspaceApp(props: AppProps) {
               () => remove ? "Relationship removed." : "Relationship added.")} />)}
       </main>
     </div>
-      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || data?.graphOverview)} onClose={() => show(null)} />}
+      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || data?.graphOverview || (data && !data.entities.length))} onClose={() => show(null)} />}
      {modal === "feedback" && team && <Dialog title="Send feedback" onClose={() => { if (!busy) show(null); }}>
        <form className="dialog-form" onSubmit={event => {
          event.preventDefault();

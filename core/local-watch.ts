@@ -44,11 +44,16 @@ type Schedule = { watcher?: FSWatcher; due: number; first?: number; paths?: Set<
 export function watchLocal(database: string, report = console.warn) {
   if (mode() !== "local") throw new Error("The local filesystem worker cannot run in hosted mode.");
   const schedules = new Map<string, Schedule>();
+  let nextHeartbeat = 0, nextAttempt = 0, busyAttempts = 0;
   function tick() {
+    if (Date.now() < nextAttempt) return;
     try {
       withStore(store => {
-        store.run(`INSERT INTO worker_heartbeats(name,at) VALUES (?,?)
-          ON CONFLICT(name) DO UPDATE SET at=excluded.at`, heartbeatName, Date.now());
+        if (Date.now() >= nextHeartbeat) {
+          store.run(`INSERT INTO worker_heartbeats(name,at) VALUES (?,?)
+            ON CONFLICT(name) DO UPDATE SET at=excluded.at`, heartbeatName, Date.now());
+          nextHeartbeat = Date.now() + 5_000;
+        }
         // Live folders, plus committed repositories indexed by the job engine (which follow their imported ref).
         const projects = store.all(`SELECT id, team_id AS team, source_mode AS mode, repo, commit_id AS 'commit' FROM workspaces
           WHERE staging=0 AND (source_mode='live' OR (source_mode IS NULL AND repo IS NOT NULL AND demo=0
@@ -134,6 +139,7 @@ export function watchLocal(database: string, report = console.warn) {
               entry.due = Date.now() + (entry.watcher ? reconciliationMs : pollMs);
             }
           } catch (error) {
+            if (error instanceof Error && /database is (?:locked|busy)/i.test(error.message)) throw error;
             if (store.get("SELECT 1 FROM workspaces WHERE id=?", id)) {
               const message = error instanceof Error ? error.message : "Local sync failed.";
               checkedLocal(store, id, message);
@@ -143,10 +149,15 @@ export function watchLocal(database: string, report = console.warn) {
           entry.first = undefined;
         }
       }, database);
+      busyAttempts = 0;
     } catch (error) {
-      // A large index publication holds the SQLite write lock for longer than busy_timeout; the next tick retries.
+      // Keep queued filesystem events intact when a concurrent writer holds the lock.
       const message = error instanceof Error ? error.message : "Local indexing worker failed.";
-      report(/database is (?:locked|busy)/i.test(message) ? "Filesystem watcher: database busy while an index publishes; retrying." : message);
+      if (/database is (?:locked|busy)/i.test(message)) {
+        busyAttempts = Math.min(busyAttempts + 1, 4);
+        nextAttempt = Date.now() + Math.min(pollMs, tickMs * 2 ** (busyAttempts - 1));
+        report("Filesystem watcher: database busy; retrying.");
+      } else report(message);
     }
   }
   tick();

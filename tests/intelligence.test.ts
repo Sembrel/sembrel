@@ -7,12 +7,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { analyzeSource, sqlEffects } from "../core/code-analysis.ts";
 import { briefingWithIntelligence, inspectIntelligence } from "../core/intelligence-synthesis.ts";
+import { nextIntelligenceWorkspace, runIntelligenceStep } from "../core/intelligence-jobs.ts";
+import { controlIntelligence, intelligenceState } from "../core/intelligence-state.ts";
 import { refreshIntelligence } from "../core/intelligence.ts";
 import { createMcp } from "../core/mcp.ts";
 import { openLiveProject, syncRepo } from "../core/service.ts";
 import { Store } from "../core/store.ts";
 import { harborline, truth } from "../eval/cold-start-fixture.ts";
-import { coldWorkspace, incremental, score, writeProject } from "../eval/cold-start.ts";
+import { finishIntelligence, coldWorkspace, incremental, score, writeProject } from "../eval/cold-start.ts";
 
 type Json = Record<string, unknown>;
 
@@ -152,14 +154,17 @@ test("budgeted refresh reports pending work instead of pretending to be complete
     assert.ok(first.pending > 0);
     assert.equal(store.all("SELECT 1 FROM intel_edges WHERE workspace_id=?", workspace).length, 0, "nothing is linked from a partial snapshot");
     const status = inspectIntelligence(store, workspace, { operation: "status" }) as Json;
-    assert.equal((status.files as Json).pending, 0, "a read continues the work");
+    assert.equal((status.files as Json).pending, first.pending, "a read does not continue the work");
+    assert.equal((status.files as Json).analysed, 5);
+    assert.equal(status.entryPoints, null, "linking has not calculated entry points");
     // A credential-looking file is excluded by the indexer, so analysis never sees it.
     writeFileSync(join(root, "src/passwords.ts"), "export const adminPassword = 'hunter2';\n");
     writeFileSync(join(root, ".env"), "SECRET=1\n");
     syncRepo(store, workspace);
-    refreshIntelligence(store, workspace);
+    finishIntelligence(store, workspace);
     assert.equal(store.all("SELECT 1 FROM intel_files WHERE workspace_id=? AND (path LIKE '%passwords%' OR path LIKE '%.env%')", workspace).length, 0);
     const other = openLiveProject(store, { paths: [mkdtempSync(join(tmpdir(), "sembrel-intel-other-"))].map(path => { writeFileSync(join(path, "a.ts"), "export const a = 1;\n"); return path; }) }).id;
+    finishIntelligence(store, other);
     assert.throws(() => inspectIntelligence(store, other, { operation: "symbol", id: "src/server.ts#<module>" }), /No analysed symbol/, "another workspace cannot read this one's symbols");
     const briefing = briefingWithIntelligence(store, workspace, { budget: "standard" }) as unknown as Json & { budget: { target: number; estimatedTokens: number } };
     const intrinsic = briefing.intrinsic as Json & { estimatedTokens: number };
@@ -192,9 +197,100 @@ test("read-only MCP agents get intrinsic intelligence and no mutation tools", as
     assert.equal(invalid.isError, true, "budgets are validated");
     const briefing = JSON.parse(((await client.callTool({ name: "get_project_briefing", arguments: {} })).content as { text: string }[])[0].text) as Json;
     assert.equal((briefing.intrinsic as Json).origin, "intrinsic-analysis");
+    const writer = new Store(database);
+    try {
+      writeFileSync(join(project.root, "new.ts"), "export const extra = 42;");
+      syncRepo(writer, project.workspace);
+      const [partial, currentBriefing] = await Promise.all([
+        call({ operation: "overview" }),
+        client.callTool({ name: "get_project_briefing", arguments: {} }),
+      ]);
+      assert.ok(partial.incomplete);
+      assert.equal(partial.features, undefined, "old findings do not mix with the new revision");
+      assert.ok(!currentBriefing.isError, "ordinary MCP retrieval works during intelligence refresh");
+      assert.equal(intelligenceState(writer, project.workspace).status, "queued", "MCP reads did not claim the job");
+    } finally { writer.close(); }
+
   } finally {
     await client.close();
     rmSync(project.root, { recursive: true, force: true });
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("local job checkpoints resume, and publication supersedes in-flight work before it can write", () => {
+  const root = mkdtempSync(join(tmpdir(), "sembrel-intel-job-")), database = join(root, "scratch.sqlite"), source = join(root, "source");
+  try {
+    writeProject(source, harborline("C"));
+    let worker = new Store(database);
+    worker.get("PRAGMA journal_mode=WAL");
+    const workspace = openLiveProject(worker, { paths: [source] }).id;
+    const viewer = new Store(database);
+    const budget = { files: 3, links: 2, ms: 1000 };
+    try {
+      assert.equal(nextIntelligenceWorkspace(worker), workspace);
+      assert.equal(runIntelligenceStep(worker, workspace, budget)?.analyzed.length, 3);
+      controlIntelligence(viewer, workspace, "pause");
+      assert.equal(nextIntelligenceWorkspace(worker), undefined);
+      assert.equal(intelligenceState(viewer, workspace).status, "paused");
+      assert.equal(runIntelligenceStep(worker, workspace, budget), undefined);
+      worker.close();
+      worker = new Store(database);
+      controlIntelligence(viewer, workspace, "resume");
+      worker.run("UPDATE intel_jobs SET owner='expired-worker',lease_until=0 WHERE workspace_id=?", workspace);
+      assert.equal(runIntelligenceStep(worker, workspace, budget)?.analyzed.length, 3);
+      controlIntelligence(viewer, workspace, "cancel");
+      assert.equal(nextIntelligenceWorkspace(worker), undefined);
+      assert.equal(intelligenceState(viewer, workspace).status, "cancelled");
+      controlIntelligence(viewer, workspace, "retry");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        assert.throws(() => runIntelligenceStep(worker, workspace, { ...budget, measure() { throw new Error("synthetic failure"); } }), /synthetic failure/);
+        worker.run("UPDATE intel_jobs SET updated_at=0 WHERE workspace_id=?", workspace);
+      }
+      assert.equal(intelligenceState(viewer, workspace).status, "failed");
+      assert.equal(nextIntelligenceWorkspace(worker), undefined);
+      controlIntelligence(viewer, workspace, "retry");
+
+      let published = false;
+      runIntelligenceStep(worker, workspace, { ...budget, measure(kind) {
+        if (kind !== "parse" || published) return;
+        published = true;
+        writeFileSync(join(source, "extra.ts"), "export function extra() { return 42; }");
+        syncRepo(viewer, workspace);
+        assert.equal(intelligenceState(viewer, workspace).freshness, "stale");
+        const overview = inspectIntelligence(viewer, workspace, { operation: "overview" }) as Json;
+        assert.ok(overview.incomplete);
+        assert.equal(overview.entryPoints, undefined);
+        assert.ok(briefingWithIntelligence(viewer, workspace).budget);
+      } });
+      assert.ok(published);
+      assert.equal(worker.get("SELECT count(*) AS total FROM intel_files WHERE workspace_id=?", workspace)?.total, 6, "the stale worker batch rolled back");
+      for (let slice = 0; slice < 60 && nextIntelligenceWorkspace(worker); slice++) runIntelligenceStep(worker, workspace, budget);
+      assert.equal(intelligenceState(viewer, workspace).status, "ready");
+      const status = inspectIntelligence(viewer, workspace, { operation: "status" }) as Json;
+      assert.equal((status.files as Json).pending, 0);
+      assert.ok(Number(status.symbols) > 0);
+      assert.equal((inspectIntelligence(viewer, workspace, { operation: "symbol", id: "extra.ts#extra" }) as Json).id, "extra.ts#extra");
+    } finally { viewer.close(); worker.close(); }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("input tokens, an in-memory repository, iteration and finally logging are weak evidence", () => {
+  const result = analyzeSource("independent.ts", `
+    const repository = new Map();
+    export function load(tokenValue: string, retries: string[]) {
+      if (tokenValue.length < 4) throw new Error("malformed token");
+      for (const attempt of retries) {
+        try { repository.set(attempt, true); } catch { continue; }
+        finally { console.info(attempt); }
+      }
+      return repository.get(tokenValue);
+    }
+  `);
+  const load = result.symbols.find(symbol => symbol.name === "load")!;
+  assert.ok(load.facts.some(fact => fact.type === "validation"));
+  for (const type of ["authorization", "db-read", "db-write", "retry", "cleanup"]) {
+    assert.ok(load.facts.every(fact => fact.type !== type), type);
   }
 });

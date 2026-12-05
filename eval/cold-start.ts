@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectIntelligence } from "../core/intelligence-synthesis.ts";
+import { intelligenceState } from "../core/intelligence-state.ts";
+import { runIntelligenceStep } from "../core/intelligence-jobs.ts";
 import { refreshIntelligence } from "../core/intelligence.ts";
 import { openLiveProject, syncRepo } from "../core/service.ts";
 import { Store } from "../core/store.ts";
@@ -30,6 +32,17 @@ export function writeProject(root: string, files: Record<string, string>) {
   }
 }
 
+export function finishIntelligence(store: Store, workspace: string) {
+  const budget = { files: 1_000_000, links: 1_000_000, ms: 600_000 };
+  const result = runIntelligenceStep(store, workspace, budget);
+  if (!result || result.pending || result.linking) throw new Error("Fixture did not reach synthesis within the evaluation budget.");
+  for (let slice = 0; slice < 4 && intelligenceState(store, workspace, false).status !== "ready"; slice++) {
+    runIntelligenceStep(store, workspace, budget);
+  }
+  if (intelligenceState(store, workspace, false).status !== "ready") throw new Error("Fixture did not publish its synthesis.");
+  return result;
+}
+
 /** Indexes a file set into a fresh in-memory database and returns a query function over its intrinsic analysis. */
 export function coldWorkspace(files: Record<string, string>, database = ":memory:") {
   const root = mkdtempSync(join(tmpdir(), "sembrel-cold-"));
@@ -37,7 +50,7 @@ export function coldWorkspace(files: Record<string, string>, database = ":memory
   const store = new Store(database);
   const indexed = time(() => openLiveProject(store, { paths: [root], name: "cold-start" }));
   const workspace = indexed.result.id;
-  const analysed = time(() => refreshIntelligence(store, workspace, { files: 1_000_000, ms: 600_000 }));
+  const analysed = time(() => finishIntelligence(store, workspace));
   const ask = (query: Parameters<typeof inspectIntelligence>[2]) => inspectIntelligence(store, workspace, query) as Json;
   return { root, store, workspace, ask, indexMs: indexed.ms, analysisMs: analysed.ms, refresh: analysed.result, dispose: () => { store.close(); rmSync(root, { recursive: true, force: true }); } };
 }
@@ -105,7 +118,7 @@ export function incremental() {
     const file = join(root, "src/berths/handlers.ts");
     writeFileSync(file, harborline("C")["src/berths/handlers.ts"].replace('  requireRole(context, "harbourmaster");\n', ""));
     const sync = time(() => syncRepo(store, workspace));
-    const refresh = refreshIntelligence(store, workspace);
+    const refresh = finishIntelligence(store, workspace);
     const pathAfter = ask({ operation: "path", from: "POST /berths" });
     const after = ask({ operation: "subsystems", limit: 50 }).items as { key: string; computedAtGeneration: number }[];
     const recomputed = after.filter(item => before.find(prior => prior.key === item.key)?.computedAtGeneration !== item.computedAtGeneration).map(item => item.key);
@@ -132,7 +145,7 @@ export function measureRepository(path: string) {
     const memory = process.memoryUsage().rss;
     const indexed = time(() => openLiveProject(store, { paths: [resolve(path)], name: "cold-repository" }));
     const workspace = indexed.result.id;
-    const analysed = time(() => refreshIntelligence(store, workspace, { files: 1_000_000, ms: 3_600_000 }));
+    const analysed = time(() => finishIntelligence(store, workspace));
     const ask = (query: Parameters<typeof inspectIntelligence>[2]) => time(() => inspectIntelligence(store, workspace, query) as Json);
     const overview = ask({ operation: "overview" }), features = ask({ operation: "features" }), again = ask({ operation: "overview" });
     const status = ask({ operation: "status" }).result;

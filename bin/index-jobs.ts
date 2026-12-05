@@ -1,4 +1,5 @@
 import { setTimeout as wait } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
 import { freemem } from "node:os";
 import { mode } from "../core/config.ts";
 import { runSemanticWork } from "../core/embeddings.ts";
@@ -37,5 +38,12 @@ async function work(slot: number) {
     }
   }
 }
+const intelligence = new Worker(new URL("./intelligence-worker.ts", import.meta.url), { workerData: database });
+intelligence.on("error", error => { console.warn("Intelligence worker stopped:", error.message); running = false; });
+const intelligenceStopped = new Promise<void>(resolve => intelligence.once("exit", () => resolve()));
 try { await Promise.all(Array.from({ length: maxSlots }, (_, slot) => work(slot))); }
-finally { clearInterval(timer); }
+finally {
+  clearInterval(timer);
+  intelligence.postMessage("stop");
+  await intelligenceStopped;
+}

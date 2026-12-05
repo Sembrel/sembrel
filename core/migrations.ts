@@ -502,4 +502,24 @@ CREATE TABLE intel_synthesis (
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, kind TEXT NOT NULL, key TEXT NOT NULL,
   basis TEXT NOT NULL, generation INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workspace_id,kind,key)
 ) WITHOUT ROWID, STRICT;
+`, `
+CREATE TABLE intel_jobs (
+  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL, analyzer INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('queued','running','paused','cancelled','failed','ready')),
+  phase TEXT NOT NULL CHECK(phase IN ('analysis','linking','synthesis')),
+  owner TEXT, lease_until INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, synthesis_stage INTEGER NOT NULL DEFAULT 0, parse_after TEXT NOT NULL DEFAULT '', compact TEXT, standard TEXT
+) STRICT;
+CREATE INDEX intel_files_link_queue ON intel_files(workspace_id,linked,path);
+CREATE INDEX intel_entries_target ON intel_entries(workspace_id,target_path);
+CREATE INDEX sync_runs_workspace_latest ON sync_runs(workspace_id,id DESC);
+ALTER TABLE intel_files ADD COLUMN unavailable INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE intel_files ADD COLUMN symbol_count INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE intel_file_cache (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  path TEXT NOT NULL, blob TEXT NOT NULL, analyzer INTEGER NOT NULL, data TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,path,blob,analyzer)
+) WITHOUT ROWID, STRICT;
+CREATE INDEX intel_files_progress ON intel_files(workspace_id,path,blob,analyzer,linked,unavailable,symbol_count);
 `];

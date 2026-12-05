@@ -6,7 +6,7 @@ import { isTestPath } from "./model.ts";
  * and never resolves modules, reads other files or runs repository code, so its result depends only on the file's
  * bytes and `analyzerVersion` and can be cached by blob. Cross-file resolution happens in `intelligence.ts`.
  */
-export const analyzerVersion = 1;
+export const analyzerVersion = 2;
 
 /** direct: read from syntax or an import-bound API. derived: follows from direct facts. heuristic: naming or shape. */
 export type Basis = "direct" | "derived" | "heuristic";
@@ -67,8 +67,7 @@ const httpVerb = /^(?:get|post|put|patch|delete|head|options|all)$/i;
 const fsWrite = /^(?:write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp|truncate|chmod|chown|symlink|link|createWriteStream|outputFile|ensure|emptyDir|move|remove)/;
 const ormRead = /^(?:find\w*|count|aggregate|groupBy|select|get|all|query\w*|exists)$/;
 const ormWrite = /^(?:create\w*|insert\w*|update\w*|upsert\w*|delete\w*|remove\w*|destroy|save|put|set|del|truncate)$/;
-const storeName = /^(?:prisma|db|database|knex|orm|pool|client|conn(?:ection)?|\w*repo(?:sitory)?|\w*store|\w*collection|\w*model)$/i;
-const authWord = /auth|permission|role|access|admin|owner|scope|grant|session|token|login|credential|member|allowed|privilege|forbidden|unauthori/i;
+const authWord = /(?:authenticat|authori[sz]|permission|privilege|credential|forbidden|unauthori|isAdmin|isOwner|requireRole|checkRole|requireSession|canAccess|hasAccess|verifyToken|hasScope|isMember|requireMember|\.role\b)/i;
 const authCall = /^(?:authori[sz]e\w*|authenticate\w*|(?:require|assert|ensure|check|verify|can|has|is)(?=[A-Z_]).*)$/;
 const validationCall = /^(?:validate\w*|safeParse|parse(?=[A-Z])\w*|sanitize\w*|normali[sz]e\w*|(?:assert|ensure)(?=[A-Z])\w*)$/;
 const builtins = new Set(["console", "JSON", "Math", "Object", "Array", "Promise", "String", "Number", "Boolean", "Date", "Error", "Map", "Set",
@@ -259,8 +258,8 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
       else if (networkModule.test(source)) fact("network", node, `${text}() from ${source}`, "direct", conditional);
       else if (processModule.test(source)) fact("process", node, `${text}() from ${source}`, "direct", conditional);
       else if (!local && !source && (text === "fetch" || (ts.isNewExpression(node) && /^(?:WebSocket|EventSource|XMLHttpRequest)$/.test(text)))) fact("network", node, `${text}()`, "direct", conditional);
-      else if (member && chain.length >= 2 && !typed && !sqlEffects(literalText(first) ?? "").length && (databaseModule.test(source) || storeName.test(chain.at(-2)!) || (chain.length >= 3 && storeName.test(root)))) {
-        const basis: Basis = databaseModule.test(source) ? "derived" : "heuristic";
+      else if (member && chain.length >= 2 && !typed && !sqlEffects(literalText(first) ?? "").length && databaseModule.test(source)) {
+        const basis: Basis = "derived";
         const target = chain.length >= 3 ? chain.at(-2)! : undefined;
         if (/^\$?transaction$/.test(member)) fact("transaction", node, `${text}()`, basis, conditional);
         else if (ormWrite.test(member)) fact("db-write", node, `${text}()`, basis, conditional, target ? { target } : {});
@@ -327,11 +326,11 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
         let retries = false;
         const search = (child: ts.Node, budget: { left: number }) => {
           if (retries || budget.left-- <= 0 || ts.isFunctionLike(child)) return;
-          if (ts.isTryStatement(child)) retries = true; else ts.forEachChild(child, next => search(next, budget));
+          if (ts.isTryStatement(child) && child.catchClause) retries = true; else ts.forEachChild(child, next => search(next, budget));
         };
         search(node.statement, { left: 400 });
         const body = node.statement.getText(file).slice(0, 2_000);
-        if (retries && /attempt|retr(?:y|ies)|backoff|tries\b/i.test(header + body)) fact("retry", node, `loop retries around a try block: ${clip(header, 80)}`, "heuristic", conditional);
+        if (retries && !ts.isForOfStatement(node) && !ts.isForInStatement(node) && /\b(?:attempts?|retries|tries)\b/i.test(header) && /\b(?:return|break|backoff|delay|pause|sleep)\b/.test(body)) fact("retry", node, `loop retries around a try block: ${clip(header, 80)}`, "heuristic", conditional);
         ts.forEachChild(node, child => each(child, child === node.statement ? true : conditional));
         return;
       }
@@ -346,9 +345,10 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
           each(block, true);
         }
         if (node.finallyBlock) {
-          const released = node.finallyBlock.statements.flatMap(statement => ts.isExpressionStatement(statement) && ts.isCallExpression(unwrap(statement.expression))
+          const calls = node.finallyBlock.statements.flatMap(statement => ts.isExpressionStatement(statement) && ts.isCallExpression(unwrap(statement.expression))
             ? [chainOf((unwrap(statement.expression) as ts.CallExpression).expression)?.join(".") ?? ""] : []).filter(Boolean);
-          fact("cleanup", node.finallyBlock, `finally block${released.length ? ` calls ${released.slice(0, 4).join(", ")}` : ""}`, "direct", conditional,
+          const released = calls.filter(call => /(?:^|\.)(?:release|close|dispose|cleanup|disconnect|destroy|unlock|terminate|abort|clearTimeout|clearInterval)[A-Z_\w]*$/.test(call));
+          if (released.length) fact("cleanup", node.finallyBlock, `finally block${released.length ? ` calls ${released.slice(0, 4).join(", ")}` : ""}`, "direct", conditional,
             released.length ? { target: released[0] } : {});
           each(node.finallyBlock);
         }

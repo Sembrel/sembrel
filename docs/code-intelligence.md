@@ -24,7 +24,7 @@ relationships or proposals, and has no mutation authority. Semantic similarity i
 
 ## What is analysed
 
-Per file (`analyzeSource`, cached by blob and `analyzerVersion`):
+Per file (`analyzeSource`, cached by path, blob and `analyzerVersion`):
 
 - Functions, methods, constructors, classes, interfaces, type aliases, enums, variables, object-literal methods,
   import bindings and aliases, exports, re-exports, `export *`, CommonJS `require` and `module.exports`.
@@ -81,31 +81,49 @@ response says how many terms matched and lists alternatives.
 
 ## Feature candidates, subsystems, patterns and invariants
 
-- **Subsystems** are directories; a flat directory with more than 14 files is split by shared file-name prefix.
+- **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.
   Descriptions list the most used exported symbols with their behaviour, tables read and written, effects,
   dependencies in both directions, associated tests and uncertainty. Keys are paths, not product names.
 - **Feature candidates** group entry points that share a term in their route, name or handler and describe what
   their handlers reach. They are `implementation-discovered`, state why they were grouped, and are not product intent.
   Entry points that dispatch inside one shared function get no effects attributed. Behaviour with no entry point of
   its own, such as a background worker, is not found as a feature.
-- **Patterns** are listed only when a stated observation holds: single-writer persistence, concentrated persistence,
-  transactional mutation, retry, event-driven workflow, adapter interfaces, middleware chain, cleanup in finally,
+- **Patterns** are listed only when a stated observation holds: observed write locations,
+  transaction calls near writes, retry, event-driven workflow, adapter interfaces, middleware chain, cleanup in finally,
   client and server entry points. Exceptions are listed with them.
 - **Candidate invariants** have a level that never exceeds the analysis: `detected` or
   `observed-on-all-analysed-paths`. Associated tests are listed separately and are not verification. Promotion to a
   requirement goes through the existing review or delegated workflow.
 
-## Incremental behaviour
+## Background analysis
 
-- Per-file analysis is keyed by blob and analyzer version. An unchanged file is never parsed again.
-- After an edit, only the changed file and the files whose last link pass touched it (directly or through re-exports)
-  are relinked. Adding or removing files, or changing `package.json` or a `tsconfig`, relinks everything without
-  reparsing unchanged files. A changed class hierarchy relinks files with type-based calls.
-- Subsystem descriptions are cached by a fingerprint of their files and edges; unaffected ones keep their generation.
-  Feature, pattern and invariant lists are recomputed when the analysis generation changes.
-- Refresh runs on demand before each read, within a budget (2,000 files or 15 seconds by default). When the budget
-  runs out the response says how many files are pending; linking waits until every stale file is analysed.
-- Analysis persists in SQLite and is available after a restart without recomputation.
+The local indexing service and hosted worker automatically pick up each published source revision. A separate worker
+thread performs extraction, linking, and synthesis. Each repository has a persistent job with checkpoints, a lease,
+and a source-revision guard. An expired lease can be reclaimed after restart. Three consecutive slice failures mark
+the job as failed and make it eligible for an explicit retry.
+
+- Structure and authored knowledge remain available as analysis runs. Understanding shows supported, analyzed,
+  unavailable, and pending files and previews a few exported declarations while parsing. A ready generation may
+  still have coverage gaps.
+- Parsing and linking use small write batches, with source loading, parsing, and link computation before the write
+  lock. A revision or job-control change between computation and commit discards the stale batch.
+- Parsed facts are keyed by analyzer, path and blob. Extraction includes path-dependent entry points, so the worker
+  keeps a bounded one-prior-version cache per path for content reverts. Current unchanged files are reused.
+- A source edit invalidates the file and affected importers. Additions, removals, resolver configuration changes and
+  analyzer upgrades can require a full relink. Type-dispatch candidates get a second pass after heritage edges exist.
+- Linking and synthesis findings become visible together for the current source revision. The API returns a progress
+  response for a detail query while that revision is incomplete. A page already open can keep the previous findings
+  visible with a stale label. The current revision and generation travel with published intelligence results.
+- The synthesis worker checkpoints features, patterns, and candidate invariants before publishing the compact and
+  standard overviews. Each synthesis query has its own coverage limits and can take longer than a parse/link slice.
+
+Repository administrators can pause, resume, cancel, or retry analysis in Understanding. The local CLI accepts
+the same operations as subcommands of `sembrel intelligence`. Cancelling prevents continuation for that revision
+until retry or publication of a newer revision. Pause persists across revisions until resumed.
+
+Set `SEMBREL_INTEL_FILES` or `SEMBREL_INTEL_LINKS` to change the per-slice file limits (256 by default, up to
+2,000). `SEMBREL_INTEL_SLICE_MS` sets the parse/link scheduling target (750 ms by default, up to 10,000 ms).
+Individual files are bounded by the extractor limits. The worker checks for structural activity before taking a slice.
 
 ## Limits
 

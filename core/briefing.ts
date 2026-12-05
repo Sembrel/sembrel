@@ -203,8 +203,8 @@ function serializeSize(briefing: ProjectBriefing) {
 }
 
 /** Build a deterministic, bounded orientation from one already-authorized workspace snapshot. */
-export function buildProjectBriefing(data: BriefingSnapshot, options: ProjectBriefingOptions = {}): ProjectBriefing {
-  const target = resolveBudget(options.budget);
+export function buildProjectBriefing(data: BriefingSnapshot, options: ProjectBriefingOptions = {}, reserveTokens = 0): ProjectBriefing {
+  const target = resolveBudget(options.budget) - reserveTokens;
   const workspace = data.workspace;
   const active = data.entities.filter(entity => !entity.archivedAt && !entity.mergedInto);
   const sort = (a: Entity, b: Entity) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
@@ -340,11 +340,11 @@ export function buildProjectBriefing(data: BriefingSnapshot, options: ProjectBri
   return result;
 }
 
-export function projectBriefing(store: Store, workspace: string, options: ProjectBriefingOptions = {}) {
-  return store.transaction(() => readBriefing(store, workspace, options), false);
+export function projectBriefing(store: Store, workspace: string, options: ProjectBriefingOptions = {}, reserveTokens = 0) {
+  return store.transaction(() => readBriefing(store, workspace, options, reserveTokens), false);
 }
 
-function readBriefing(store: Store, workspace: string, options: ProjectBriefingOptions) {
+function readBriefing(store: Store, workspace: string, options: ProjectBriefingOptions, reserveTokens: number) {
   const target = resolveBudget(options.budget);
   const workspaceRow = store.get(`SELECT id, name, commit_id AS "commit", demo, synced_at AS syncedAt,
       source_snapshot AS snapshot, source_mode AS sourceMode, graph_version AS graphVersion
@@ -446,7 +446,7 @@ function readBriefing(store: Store, workspace: string, options: ProjectBriefingO
     })),
     briefing: { pendingProposalCount: pendingCount, omittedRecords, checks, indexedBlobs },
   };
-  const cacheKey = createHash("sha256").update(JSON.stringify({ target, graphVersion: workspaceRow.graphVersion,
+  const cacheKey = createHash("sha256").update(JSON.stringify({ target, reserveTokens, graphVersion: workspaceRow.graphVersion,
     pendingCount, data })).digest("hex");
   const cached = briefingCache.get(cacheKey);
   if (cached) {
@@ -454,7 +454,8 @@ function readBriefing(store: Store, workspace: string, options: ProjectBriefingO
     briefingCache.set(cacheKey, cached);
     return structuredClone(cached);
   }
-  const result = buildProjectBriefing(data, { budget: target });
+  const result = buildProjectBriefing(data, { budget: target }, reserveTokens);
+  result.budget.target = target;
   briefingCache.set(cacheKey, result);
   while (briefingCache.size > briefingCacheLimit) briefingCache.delete(briefingCache.keys().next().value!);
   return structuredClone(result);

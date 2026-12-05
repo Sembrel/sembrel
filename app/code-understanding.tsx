@@ -4,10 +4,14 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { request } from "./request.ts";
 
-type Evidence = { path: string; line: number };
+type Evidence = { path: string; line: number; blob: string };
+type Progress = {
+  files: { indexed: number; supportedLanguage: number; analysed: number; pending: number; linked: number; contentUnavailable: number };
+  generation: number | null; symbols: number; sampleSymbols?: { name: string; source: Evidence }[]; status: string; phase: string; freshness: string;
+};
 type Claim = { claim: string; inference: string; evidence: Evidence[] };
 type Overview = {
-  analysis: { files: { indexed: number; supportedLanguage: number; analysed: number; pending: number }; symbols: number };
+  analysis: Progress; generation: number;
   entryPoints: { type: string; total: number; examples: string[] }[];
   subsystems: { key: string; summary: string }[]; subsystemsTotal: number;
   features: { id: string; name: string; entryPoints: string[]; writes: string[]; authorization: string; groupedBecause: string }[];
@@ -18,18 +22,40 @@ type Overview = {
   purpose: string; notice: string; incomplete?: string;
 };
 type Subsystem = {
-  claims: Claim[]; dependsOn: { subsystem: string; links: number }[]; dependents: { subsystem: string; links: number }[];
+  generation: number; claims: Claim[]; dependsOn: { subsystem: string; links: number }[]; dependents: { subsystem: string; links: number }[];
   tests: { test: string; path: string; line: number }[]; uncertainty: { notes: string[] };
 };
 type Step = { depth: number; kind: string; symbol: string; detail: string; source: Evidence; conditional: boolean; inference?: string; resolution?: string };
 type Trace = {
-  entryPoint: { name: string; type: string; inference: string } | null; systems: string[]; steps: Step[];
+  generation: number; entryPoint: { name: string; type: string; inference: string } | null; systems: string[]; steps: Step[];
   ordering: string; truncated: boolean; alternatives: string[]; startSelection?: string;
 };
 
 const at = (source: Evidence) => `${source.path}:${source.line}`;
 const Tag = ({ children }: { children: string }) => <span className="chip">{children}</span>;
 const reason = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
+function SourceExcerpt({ workspace, source }: { workspace: string; source: Evidence }) {
+  const [excerpt, setExcerpt] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function load() {
+    if (pending || excerpt !== undefined) return;
+    setPending(true); setError("");
+    try {
+      const [range] = await request<{ lines: string[] }[]>({ action: "code-intelligence-source", workspace,
+        query: { operation: "ranges", ranges: [{ path: source.path, start: source.line, lines: 8, blob: source.blob }] } });
+      setExcerpt(range.lines.join("\n"));
+    } catch (failure) { setError(reason(failure, "Source excerpt is unavailable.")); }
+    finally { setPending(false); }
+  }
+  return <details className="understanding-source" onToggle={event => { if (event.currentTarget.open && !error) void load(); }}>
+    <summary className="mono">{at(source)}</summary>
+    {pending && <span role="status">Loading source...</span>}
+    {error && <><p role="alert" className="error">{error}</p><button className="button" type="button" onClick={() => void load()}>Retry</button></>}
+    {excerpt !== undefined && <pre className="wrapping-code"><code>{excerpt}</code></pre>}
+  </details>;
+}
 
 function Section<T>({ title, items, limit = 5, children }: { title: string; items: T[]; limit?: number; children: (item: T) => ReactNode }) {
   const [all, setAll] = useState(false);
@@ -41,54 +67,121 @@ function Section<T>({ title, items, limit = 5, children }: { title: string; item
   </section>;
 }
 
-export function CodeUnderstanding({ workspace }: { workspace: string }) {
+export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; canAdmin: boolean }) {
   const [overview, setOverview] = useState<Overview>();
+  const [progress, setProgress] = useState<Progress>();
+  const [loadError, setLoadError] = useState("");
+  const [poll, setPoll] = useState(0);
+  const [controlPending, setControlPending] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string>();
-  const [details, setDetails] = useState<Subsystem>();
+  const [loadedDetails, setDetails] = useState<{ key: string; value: Subsystem }>();
+  const details = loadedDetails?.key === open && loadedDetails?.value.generation === overview?.generation ? loadedDetails?.value : undefined;
   const [question, setQuestion] = useState("");
-  const [trace, setTrace] = useState<Trace>();
+  const [loadedTrace, setTrace] = useState<Trace>();
+  const trace = loadedTrace?.generation === overview?.generation ? loadedTrace : undefined;
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    let live = true;
-    request<Overview>({ action: "code-intelligence", workspace, query: { operation: "overview", depth: "standard" } })
-      .then(result => { if (live) setOverview(result); }, failure => { if (live) setError(reason(failure, "Code analysis could not be loaded.")); });
-    return () => { live = false; };
-  }, [workspace]);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let generation: number | undefined;
+    async function check() {
+      try {
+        const result = await request<Progress>({ action: "code-intelligence", workspace, query: { operation: "status" } }, controller.signal);
+        if (controller.signal.aborted) return;
+        setProgress(result); setLoadError("");
+        if (result.status === "ready" && generation !== result.generation) {
+          const next = await request<Overview>({ action: "code-intelligence", workspace, query: { operation: "overview", depth: "standard" } }, controller.signal);
+          if (controller.signal.aborted) return;
+          if (!next.incomplete) {
+            generation = next.generation;
+            setOverview(next); setOpen(undefined); setDetails(undefined); setTrace(undefined);
+          }
+        }
+        timer = setTimeout(check, result.status === "ready" || result.status === "unsupported" ? 6000 : 1800);
+      } catch (failure) {
+        if (!controller.signal.aborted) setLoadError(reason(failure, "Code analysis could not be loaded."));
+      }
+    }
+    void check();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [workspace, poll]);
+
+  async function control(operation: string) {
+    setControlPending(true); setLoadError("");
+    try {
+      await request({ action: "code-intelligence-control", workspace, operation });
+      setPoll(value => value + 1);
+    } catch (failure) { setLoadError(reason(failure, "Analysis could not be updated.")); }
+    finally { setControlPending(false); }
+  }
 
   async function run(from: string) {
     if (!from.trim()) return;
     setQuestion(from); setBusy(true); setError("");
-    try { setTrace(await request<Trace>({ action: "code-intelligence", workspace, query: { operation: "path", from } })); }
+    try {
+      const result = await request<Trace & { incomplete?: string }>({ action: "code-intelligence", workspace, query: { operation: "path", from } });
+      if (result.incomplete) throw new Error(result.incomplete);
+      setTrace(result);
+    }
     catch (failure) { setError(reason(failure, "The path could not be traced.")); }
     finally { setBusy(false); }
   }
   async function toggle(key: string) {
     if (open === key) { setOpen(undefined); return; }
     setOpen(key); setDetails(undefined); setError("");
-    try { setDetails(await request<Subsystem>({ action: "code-intelligence", workspace, query: { operation: "subsystem", key } })); }
+    try {
+      const result = await request<Subsystem & { incomplete?: string }>({ action: "code-intelligence", workspace, query: { operation: "subsystem", key } });
+      if (result.incomplete) throw new Error(result.incomplete);
+      setDetails({ key, value: result });
+    }
     catch (failure) { setError(reason(failure, "The subsystem could not be loaded.")); }
   }
 
-  const files = overview?.analysis.files;
+  const files = progress?.files;
+  const ready = progress?.status === "ready";
+  const current = ready && overview?.generation === progress.generation;
+  const unsupported = progress?.status === "unsupported";
   const entries = overview?.entryPoints.reduce((sum, group) => sum + group.total, 0) ?? 0;
+  const stage = progress?.phase === "synthesis" ? "Summarizing findings" : progress?.phase === "linking" ? "Linking symbols" : "Analyzing source";
+  const status = ready ? "Loading current findings" : progress?.status === "failed" ? "Analysis failed" : progress?.status === "paused" ? "Analysis paused"
+    : progress?.status === "cancelled" ? "Analysis cancelled" : progress?.status === "queued" ? "Waiting for background analysis" : stage;
   return <section className="project-context code-understanding" aria-labelledby="code-understanding">
     <div className="context-toolbar"><h2 id="code-understanding">Understanding</h2></div>
-    <p className="context-description">Inferred from source by static analysis. Not approved intent, not verification.</p>
+    <p className="context-description">Static analysis of indexed source. Findings are separate from approved knowledge.</p>
     {error && <p className="error message" role="alert">{error}</p>}
-    {!overview && !error && <p className="context-description">Loading analysis…</p>}
-    {overview && files && <>
-      <p className="page-meta">{files.analysed} of {files.supportedLanguage} supported files analysed · {overview.analysis.symbols} symbols · {entries} entry points</p>
-      {(overview.incomplete || files.pending > 0) && <p className="context-description">{overview.incomplete ?? `${files.pending} files are still pending analysis.`}</p>}
-      {!files.supportedLanguage && <p>No TypeScript or JavaScript files were analysed in this project.</p>}
-      {overview.purpose && <p>{overview.purpose}</p>}
+    {loadError && <div className="error message" role="alert">{loadError} <button className="button" type="button" onClick={() => setPoll(value => value + 1)}>Retry</button></div>}
+    {!progress && !loadError && <p className="context-description" role="status"><span className="spinner" /> Loading analysis...</p>}
+    {unsupported && <p>No published source is available for analysis in this project.</p>}
+    {files && progress && !unsupported && <>
+      <p className="page-meta">{files.analysed.toLocaleString()} of {files.supportedLanguage.toLocaleString()} supported files analyzed
+        {" · "}{progress.symbols.toLocaleString()} symbols{current && overview ? ` · ${entries.toLocaleString()} entry points` : ""}</p>
+      {files.indexed > files.supportedLanguage && <p className="page-meta">{(files.indexed - files.supportedLanguage).toLocaleString()} indexed files are outside the supported source types.</p>}
+      {files.contentUnavailable > 0 && <p className="page-meta">{files.contentUnavailable.toLocaleString()} indexed files could not be analyzed.</p>}
+      {!files.supportedLanguage && <p>No supported TypeScript or JavaScript source files in this index.</p>}
+      {!current && <>
+        <p className="context-description" role="status">{status}{overview ? ". Showing findings from the previous source revision." : "."}</p>
+        {!ready && files.supportedLanguage > 0 && progress.phase !== "synthesis" && <progress className="intelligence-progress" aria-label={stage}
+          max={files.supportedLanguage} value={progress.phase === "linking" ? files.linked : files.supportedLanguage - files.pending} />}
+        {canAdmin && <div className="understanding-alternatives">
+          {["queued", "running"].includes(progress.status) && <button className="button" type="button" disabled={controlPending} onClick={() => void control("pause")}>Pause</button>}
+          {progress.status === "paused" && <button className="button" type="button" disabled={controlPending} onClick={() => void control("resume")}>Resume</button>}
+          {["queued", "running", "paused"].includes(progress.status) && <button className="button" type="button" disabled={controlPending} onClick={() => void control("cancel")}>Cancel analysis</button>}
+          {["failed", "cancelled"].includes(progress.status) && <button className="button" type="button" disabled={controlPending} onClick={() => void control("retry")}>Retry analysis</button>}
+        </div>}
+        {!overview && <Section title="Declarations analyzed so far" items={progress.sampleSymbols ?? []}>{item => <>
+          <strong className="mono">{item.name}</strong><SourceExcerpt workspace={workspace} source={item.source} />
+        </>}</Section>}
+      </>}
+    </>}
+    {overview && <>
 
       <form className="understanding-trace" onSubmit={event => { event.preventDefault(); void run(question); }}>
         <label htmlFor="understanding-from">Trace a behaviour</label>
         <div><input id="understanding-from" className="input" value={question} onChange={event => setQuestion(event.target.value)}
           placeholder="POST /bookings or “how is a booking cancelled”" />
-          <button type="submit" className="button" disabled={busy || !question.trim()}>Trace</button></div>
+          <button type="submit" className="button" disabled={!current || busy || !question.trim()}>Trace</button></div>
       </form>
       {trace && <div className="understanding-result" aria-live="polite">
         {trace.entryPoint
@@ -102,13 +195,13 @@ export function CodeUnderstanding({ workspace }: { workspace: string }) {
             {step.conditional && <> <Tag>conditional</Tag></>}
             {step.inference && <> <Tag>{step.inference}</Tag></>}
             {step.resolution && <> <Tag>{step.resolution}</Tag></>}
-            <span className="mono understanding-source"> {at(step.source)}</span>
+            <SourceExcerpt workspace={workspace} source={step.source} />
           </li>)}</ol>
         <p className="page-meta">{trace.ordering}</p>
         {trace.truncated && <p className="page-meta">This path was cut at its analysis budget; later steps are not shown.</p>}
         <p className="page-meta">Static analysis of the source, not a runtime trace.</p>
         {trace.alternatives.length > 0 && <div className="understanding-alternatives">
-          {trace.alternatives.map(name => <button key={name} type="button" className="button" disabled={busy} onClick={() => void run(name)}>{name}</button>)}</div>}
+          {trace.alternatives.map(name => <button key={name} type="button" className="button" disabled={!current || busy} onClick={() => void run(name)}>{name}</button>)}</div>}
       </div>}
 
       <Section title="Features found in the code" items={overview.features}>{feature => <>
@@ -118,13 +211,13 @@ export function CodeUnderstanding({ workspace }: { workspace: string }) {
         <p>{feature.authorization}</p>
         <p className="page-meta">{feature.groupedBecause}</p></>}</Section>
 
-      <Section title={`Subsystems (${overview.subsystemsTotal})`} items={overview.subsystems}>{system => <>
-        <button type="button" className="understanding-row" aria-expanded={open === system.key} onClick={() => void toggle(system.key)}>
+      <Section title={`Source groups (${overview.subsystemsTotal})`} items={overview.subsystems}>{system => <>
+        <button type="button" className="understanding-row" aria-expanded={open === system.key} disabled={!current} onClick={() => void toggle(system.key)}>
           <span className="mono">{system.key}</span><span>{system.summary}</span></button>
         {open === system.key && !details && !error && <p className="page-meta">Loading…</p>}
         {open === system.key && details && <div className="understanding-detail">
           <ul>{details.claims.map((claim, index) => <li key={index}>{claim.claim} <Tag>{claim.inference}</Tag>
-            <span className="mono understanding-source"> {claim.evidence.map(at).join(", ")}</span></li>)}</ul>
+            {claim.evidence.map((source, item) => <SourceExcerpt key={item} workspace={workspace} source={source} />)}</li>)}</ul>
           {details.dependsOn.length > 0 && <p className="page-meta">Depends on: {details.dependsOn.map(item => `${item.subsystem} (${item.links})`).join(", ")}</p>}
           {details.dependents.length > 0 && <p className="page-meta">Used by: {details.dependents.map(item => `${item.subsystem} (${item.links})`).join(", ")}</p>}
           {details.tests.length > 0 && <p className="page-meta">Tests: {details.tests.map(test => `${test.test} ${test.path}:${test.line}`).join(", ")}</p>}
@@ -134,10 +227,10 @@ export function CodeUnderstanding({ workspace }: { workspace: string }) {
       <Section title="Entry points" items={overview.entryPoints}>{group => <>
         <strong>{group.type}</strong> <span className="page-meta">{group.total}</span>
         <div className="understanding-alternatives">{group.examples.map(name =>
-          <button key={name} type="button" className="button mono" disabled={busy} onClick={() => void run(name)}>{name}</button>)}</div></>}</Section>
+          <button key={name} type="button" className="button mono" disabled={!current || busy} onClick={() => void run(name)}>{name}</button>)}</div></>}</Section>
 
       <Section title="Data written" items={overview.persistence}>{item => <><span className="mono">{item.table}</span>
-        <span className="mono understanding-source"> first written at {at(item.firstWrite)}</span></>}</Section>
+        <SourceExcerpt workspace={workspace} source={item.firstWrite} /></>}</Section>
 
       <Section title="Patterns" items={overview.patterns}>{item => <><strong>{item.pattern}</strong> <Tag>{item.inference}</Tag>
         <p>{item.observation}</p>{item.exceptions > 0 && <p className="page-meta">{item.exceptions} exceptions</p>}</>}</Section>

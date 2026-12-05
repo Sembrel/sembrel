@@ -179,6 +179,38 @@ test("the watcher detects a burst of working-tree changes and honors pause and r
   } finally { stop(); }
 });
 
+test("the watcher recovers after a busy SQLite writer without losing pending source changes", { timeout: 20_000 }, async t => {
+  const database = join(scratch(t), "scratch.sqlite");
+  const app = join(scratch(t), "source");
+  mkdirSync(app);
+  const file = join(app, "module.ts");
+  writeFileSync(file, "export const before = 1;");
+  const workspace = withStore(store => {
+    store.get("PRAGMA journal_mode=WAL");
+    return openLiveProject(store, { paths: [app] });
+  }, database);
+  const messages: string[] = [];
+  const writer = new DatabaseSync(database);
+  writer.exec("BEGIN IMMEDIATE");
+  let stop: (() => void) | undefined;
+  try {
+    writeFileSync(file, "export const after = 2;");
+    stop = watchLocal(database, message => messages.push(String(message)));
+  } finally {
+    writer.exec("ROLLBACK");
+    writer.close();
+  }
+  try {
+    assert.deepEqual(messages, ["Filesystem watcher: database busy; retrying."]);
+    assert.equal(withStore(store => store.data(workspace.id).syncs.length, database), 1, "reads still use the published snapshot");
+    const deadline = Date.now() + 8_000;
+    const published = () => withStore(store => store.data(workspace.id).syncs.length, database);
+    while (published() === 1 && Date.now() < deadline) await delay(100);
+    assert.equal(published(), 2);
+    assert.equal(withStore(store => localStatus(store, workspace.id).error, database), null);
+  } finally { stop?.(); }
+});
+
 test("old SQLite sync runs migrate with commit provenance", t => {
   const file = join(scratch(t), "old.sqlite");
   const legacy = new DatabaseSync(file);

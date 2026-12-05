@@ -5,7 +5,8 @@ import { projectBriefing } from "./briefing.ts";
 import type { ProjectBriefingOptions } from "./briefing.ts";
 import { analyzerVersion } from "./code-analysis.ts";
 import type { Basis, Fact } from "./code-analysis.ts";
-import { Intelligence, parseSymbolId, refreshIntelligence, symbolId, testPath, trace } from "./intelligence.ts";
+import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
+import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
 import { tokens } from "./model.ts";
 import type { Store } from "./store.ts";
@@ -28,15 +29,19 @@ const cached = <T>(intel: Intelligence, kind: string, key: string, basis: string
   const row = intel.store.get("SELECT basis,generation,data FROM intel_synthesis WHERE workspace_id=? AND kind=? AND key=?", intel.workspace, kind, key);
   if (row && row.basis === basis) return { ...(JSON.parse(String(row.data)) as T), computedAtGeneration: Number(row.generation) };
   const data = build(), generation = intel.generation();
-  intel.store.run(`INSERT INTO intel_synthesis VALUES (?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,key) DO UPDATE SET basis=excluded.basis,
-    generation=excluded.generation,data=excluded.data`, intel.workspace, kind, key, basis, generation, JSON.stringify(data));
+  intel.cacheSynthesis?.(() => intel.store.run(`INSERT INTO intel_synthesis VALUES (?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,key) DO UPDATE SET basis=excluded.basis,
+    generation=excluded.generation,data=excluded.data`, intel.workspace, kind, key, basis, generation, JSON.stringify(data)));
   return { ...data, computedAtGeneration: generation };
 };
 
 /** Groups source files into subsystems by directory; a large flat directory is split by shared file-name prefix. */
 export function subsystemKeys(paths: string[]) {
   const dirs = new Map<string, string[]>();
-  for (const path of paths) { const dir = posix.dirname(path); dirs.set(dir, [...(dirs.get(dir) ?? []), path]); }
+  for (const path of paths) {
+    const dir = posix.dirname(path);
+    const files = dirs.get(dir);
+    if (files) files.push(path); else dirs.set(dir, [path]);
+  }
   const keys = new Map<string, string>();
   for (const [dir, files] of dirs) {
     const label = dir === "." ? "(root)" : dir;
@@ -152,7 +157,10 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
 function subsystemIndex(intel: Intelligence) {
   const paths = sourcePaths(intel).filter(path => !testPath(path)), keys = subsystemKeys(paths);
   const groups = new Map<string, string[]>();
-  for (const [path, key] of keys) groups.set(key, [...(groups.get(key) ?? []), path]);
+  for (const [path, key] of keys) {
+    const files = groups.get(key);
+    if (files) files.push(path); else groups.set(key, [path]);
+  }
   return { keys, groups: [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])) };
 }
 
@@ -160,12 +168,16 @@ export function subsystem(intel: Intelligence, key: string, index = subsystemInd
   const members = index.groups.find(([name]) => name === key)?.[1];
   if (!members) throw new Error("No analysed subsystem has that key. List subsystems first.");
   const listed = members.slice(0, 80), marks = placeholders(listed);
+  const edges = ["path", "target_path"].map(column => intel.store.all(`SELECT path,source,target_path,target,kind,resolution,line FROM intel_edges
+    WHERE workspace_id=? AND ${column} IN (${marks}) ${column === "target_path" ? "AND target_path<>''" : ""}
+    ORDER BY path,source,target_path,target,kind,resolution,line`, intel.workspace, ...listed));
+  const entries = ["path", "target_path"].map(column => intel.store.all(`SELECT path,name,type,line,target_path,target,basis FROM intel_entries
+    WHERE workspace_id=? AND ${column} IN (${marks}) ORDER BY path,line,name,type,target_path,target,basis`, intel.workspace, ...listed));
   const fingerprint = [
     intel.store.all(`SELECT blob FROM intel_files WHERE workspace_id=? AND path IN (${marks}) ORDER BY path`, intel.workspace, ...listed).map(row => row.blob),
-    intel.store.get(`SELECT count(*) || ':' || coalesce(sum(line),0) || ':' || coalesce(sum(length(source)+length(target)+length(resolution)),0) AS value FROM intel_edges
-      WHERE workspace_id=? AND (path IN (${marks}) OR target_path IN (${marks}))`, intel.workspace, ...listed, ...listed)?.value,
-    intel.store.get(`SELECT count(*) || ':' || coalesce(sum(line),0) AS value FROM intel_entries WHERE workspace_id=? AND (path IN (${marks}) OR target_path IN (${marks}))`,
-      intel.workspace, ...listed, ...listed)?.value];
+    edges.map(rows => rows.map(row => [row, index.keys.get(String(row.path)), index.keys.get(String(row.target_path)), intel.blob(String(row.path))])),
+    entries,
+  ];
   const basis = createHash("sha256").update(JSON.stringify([analyzerVersion, members, fingerprint])).digest("hex");
   return cached(intel, "subsystem", key, basis, () => buildSubsystem(intel, key, members, index.keys));
 }
@@ -271,17 +283,17 @@ function buildPatterns(intel: Intelligence) {
   const writers = new Map<string, Set<string>>();
   for (const row of writes) if (row.target) writers.set(row.target, (writers.get(row.target) ?? new Set()).add(row.path));
   const single = [...writers].filter(([, paths]) => paths.size === 1), multiple = [...writers].filter(([, paths]) => paths.size > 1);
-  if (single.length >= 2) patterns.push({ pattern: "Single-writer persistence", inference: weakest(writes.map(row => inference(row.basis))),
-    observation: `${single.length} of ${writers.size} written tables or stores are written from exactly one file: ${single.slice(0, 8).map(([table, paths]) => `${table} (${[...paths][0]})`).join(", ")}.`,
+  if (single.length >= 2) patterns.push({ pattern: "Tables with one observed write location", inference: weakest(writes.map(row => inference(row.basis))),
+    observation: `${single.length} of ${writers.size} table or store names have writes in one file within the sampled facts: ${single.slice(0, 8).map(([table, paths]) => `${table} (${[...paths][0]})`).join(", ")}.`,
     evidence: single.slice(0, 6).map(([table]) => { const row = writes.find(item => item.target === table)!; return intel.evidence(row.path, row.line); }),
     exceptions: multiple.slice(0, 6).map(([table, paths]) => `${table} is written from ${paths.size} files: ${[...paths].slice(0, 3).join(", ")}`) });
   const dataFiles = new Set([...writes, ...reads].map(row => row.path)), sourceFiles = sourcePaths(intel).filter(path => !testPath(path));
-  if (dataFiles.size && sourceFiles.length >= 6 && dataFiles.size <= Math.max(2, sourceFiles.length / 4)) patterns.push({ pattern: "Persistence concentrated behind a few modules",
+  if (dataFiles.size && sourceFiles.length >= 6 && dataFiles.size <= Math.max(2, sourceFiles.length / 4)) patterns.push({ pattern: "Observed persistence locations",
     observation: `Database reads and writes appear in ${dataFiles.size} of ${sourceFiles.length} analysed source files (${[...dataFiles].slice(0, 5).join(", ")}).`, inference: "derived",
     evidence: [...dataFiles].slice(0, 5).map(path => { const row = [...writes, ...reads].find(item => item.path === path)!; return intel.evidence(row.path, row.line); }), exceptions: [] });
   const transactions = factRows("transaction");
   const transactional = transactions.filter(row => writes.some(write => write.path === row.path && write.symbol === row.symbol));
-  if (transactions.length) patterns.push({ pattern: "Transactional mutation", inference: weakest(transactions.map(row => inference(row.basis))),
+  if (transactions.length) patterns.push({ pattern: "Transaction calls near writes", inference: weakest(transactions.map(row => inference(row.basis))),
     observation: `${transactions.length} transaction boundar${transactions.length > 1 ? "ies" : "y"} found; ${transactional.length} sit in a function that also writes directly (${[...new Set(transactions.map(row => `${row.path}#${row.symbol}`))].slice(0, 5).join(", ")}).`,
     evidence: transactions.slice(0, 5).map(row => intel.evidence(row.path, row.line)), exceptions: ["Writes made by callees inside the transaction callback are not attributed here."] });
   const retries = factRows("retry");
@@ -300,14 +312,14 @@ function buildPatterns(intel: Intelligence) {
   if (middleware.length >= 2) patterns.push({ pattern: "Middleware chain", inference: weakest(middleware.map(row => inference(row.basis))), observation: `${middleware.length} registrations pass middleware before a handler or install it globally.`,
     evidence: middleware.slice(0, 5).map(row => intel.evidence(row.path, row.line)), exceptions: [] });
   const cleanup = factRows("cleanup");
-  if (cleanup.length) patterns.push({ pattern: "Cleanup in finally", inference: "extracted", observation: `${cleanup.length} finally block${cleanup.length > 1 ? "s" : ""}: ${cleanup.slice(0, 4).map(row => `${row.symbol} (${row.detail})`).join("; ")}.`,
+  if (cleanup.length) patterns.push({ pattern: "Cleanup in finally", inference: "heuristic", observation: `${cleanup.length} finally block${cleanup.length > 1 ? "s" : ""}: ${cleanup.slice(0, 4).map(row => `${row.symbol} (${row.detail})`).join("; ")}.`,
     evidence: cleanup.slice(0, 5).map(row => intel.evidence(row.path, row.line)), exceptions: [] });
   const serverSide = index.groups.filter(([, files]) => files.some(path => /(?:^|\/)(?:api|server|routes?)\//.test(path))).length;
   const client = intel.store.get("SELECT count(*) AS total FROM intel_entries WHERE workspace_id=? AND type IN ('ui-component','next-page')", intel.workspace);
   const server = intel.store.get("SELECT count(*) AS total FROM intel_entries WHERE workspace_id=? AND type IN ('http-route','next-route','server-action','mcp-tool')", intel.workspace);
   if (Number(client?.total) && Number(server?.total)) patterns.push({ pattern: "Client and server entry points", inference: "derived",
     observation: `${client!.total} interactive component or page entry points and ${server!.total} request, action or tool handlers were recognised${serverSide ? "" : "; they are not separated by directory"}.`, evidence: [], exceptions: [] });
-  return { patterns, note: "A pattern is listed only when the stated observation holds in the analysed source. Absence from this list is not evidence of absence.", ...provenance };
+  return { patterns, note: "Patterns use bounded samples of source facts, including up to 2,000 reads and writes each. Dynamic behavior is outside this sample.", ...provenance };
 }
 
 /**
@@ -360,7 +372,7 @@ function buildInvariants(intel: Intelligence) {
         notes: ["The guard is an unconditional statement of this function. Statements before it can still exit earlier.", ...(type === "guard" ? [] : [`Classified as ${type} from the condition's wording.`])] });
     } else if (type === "cleanup" && /calls/.test(String(row.detail))) {
       listed++;
-      invariants.push({ statement: `${symbol} releases resources on every exit: ${String(row.detail)}.`, level: "detected", inference: "extracted", evidence: [intel.evidence(path, Number(row.line))], exceptions: [],
+      invariants.push({ statement: `${symbol} has an apparent cleanup call in a finally block: ${String(row.detail)}.`, level: "detected", inference: "heuristic", evidence: [intel.evidence(path, Number(row.line))], exceptions: [],
         tests: withTests(path, symbol), notes: ["A finally block runs on normal and exceptional exit of its try block; what the called function releases was not analysed."] });
     }
   }
@@ -374,23 +386,48 @@ export const features = (intel: Intelligence) => cached(intel, "features", "all"
 export const patterns = (intel: Intelligence) => cached(intel, "patterns", "all", generationBasis(intel), () => buildPatterns(intel));
 export const invariants = (intel: Intelligence) => cached(intel, "invariants", "all", generationBasis(intel), () => buildInvariants(intel));
 
+type PublishedStatus = ReturnType<typeof computeAnalysisStatus>;
 export function analysisStatus(store: Store, workspace: string) {
-  const count = (sql: string, ...values: (string | number)[]) => Number(store.get(sql, workspace, ...values)?.total ?? 0);
+  const job = intelligenceState(store, workspace);
+  if (!job.compact) return computeAnalysisStatus(store, workspace, false);
+  const { analysis } = JSON.parse(job.compact) as { analysis: PublishedStatus };
+  return { ...analysis, status: "ready", freshness: "current" };
+}
+
+function computeAnalysisStatus(store: Store, workspace: string, synthesizing: boolean) {
   const row = store.get("SELECT generation,updated_at AS updatedAt,stats FROM intel_state WHERE workspace_id=?", workspace);
   const indexed = store.all("SELECT path FROM file_index WHERE workspace_id=?", workspace).map(item => String(item.path));
   const supported = indexed.filter(path => /\.[cm]?[jt]sx?$/i.test(path) && !/\.d\.[cm]?ts$/i.test(path)).length;
-  const analysed = count("SELECT count(*) AS total FROM intel_files i JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob WHERE i.workspace_id=? AND i.analyzer=? AND i.linked=1", analyzerVersion);
+  const job = intelligenceState(store, workspace);
+  const ready = synthesizing || job.status === "ready";
+  const files = store.get(`SELECT count(*) AS processed,
+    coalesce(sum(i.unavailable),0) AS unavailable, coalesce(sum(i.symbol_count),0) AS symbols,
+    coalesce(sum(i.linked=1),0) AS linked FROM intel_files i INDEXED BY intel_files_progress
+    JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
+    WHERE i.workspace_id=? AND i.analyzer=?`, workspace, analyzerVersion);
+  const processed = Number(files?.processed ?? 0), unavailable = Number(files?.unavailable ?? 0);
   const group = (sql: string) => Object.fromEntries(store.all(sql, workspace).map(item => [String(item.name), Number(item.total)]));
-  const stats = row ? JSON.parse(String(row.stats)) as { frameworks: string[]; unavailable: number } : { frameworks: [], unavailable: 0 };
+  const stats = row ? JSON.parse(String(row.stats)) as { frameworks: string[] } : { frameworks: [] };
+  const sampleSymbols = ready || !processed ? [] : store.all(`SELECT s.name,s.path,s.line,i.blob FROM intel_symbols s
+    JOIN intel_files i USING(workspace_id,path)
+    JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
+    WHERE s.workspace_id=? AND i.analyzer=? AND s.exported=1 AND s.kind<>'module'
+    ORDER BY s.path,s.name LIMIT 5`, workspace, analyzerVersion).map(symbol => ({
+      name: String(symbol.name), source: { path: String(symbol.path), line: Number(symbol.line), blob: String(symbol.blob) },
+    }));
   return {
-    analyzer: `sembrel-code-analysis@${analyzerVersion}`, generation: Number(row?.generation ?? 0), updatedAt: row ? new Date(Number(row.updatedAt)).toISOString() : null,
-    files: { indexed: indexed.length, supportedLanguage: supported, analysed, pending: supported - analysed, contentUnavailable: stats.unavailable },
-    symbols: count("SELECT count(*) AS total FROM intel_symbols WHERE workspace_id=?"),
-    relationships: group("SELECT resolution AS name,count(*) AS total FROM intel_edges WHERE workspace_id=? GROUP BY resolution"),
-    entryPoints: group("SELECT type AS name,count(*) AS total FROM intel_entries WHERE workspace_id=? GROUP BY type"),
-    frameworksDeclared: stats.frameworks,
-    stages: { structuralIndex: "complete", symbolAnalysis: supported === analysed ? "complete" : analysed ? "partial" : "pending", crossFileLinking: supported === analysed ? "complete" : "pending",
-      synthesis: "computed on request and cached per subsystem", embeddings: "separate optional stage; see semantic status", localReasoning: "not configured" },
+    analyzer: `sembrel-code-analysis@${analyzerVersion}`, generation: ready ? Number(row?.generation ?? 0) : null,
+    sourceRevision: job.sourceRevision, freshness: job.freshness, status: job.status, phase: job.phase,
+    updatedAt: ready && row ? new Date(Number(row.updatedAt)).toISOString() : null,
+    files: { indexed: indexed.length, supportedLanguage: supported, analysed: processed - unavailable, pending: supported - processed,
+      contentUnavailable: unavailable, linked: job.phase === "analysis" ? 0 : Number(files?.linked ?? 0) },
+    symbols: Number(files?.symbols ?? 0), sampleSymbols,
+    relationships: ready ? group("SELECT resolution AS name,count(*) AS total FROM intel_edges WHERE workspace_id=? GROUP BY resolution") : null,
+    entryPoints: ready ? group("SELECT type AS name,count(*) AS total FROM intel_entries WHERE workspace_id=? GROUP BY type") : null,
+    frameworksDeclared: ready ? stats.frameworks : [],
+    stages: { structuralIndex: "complete", symbolAnalysis: supported === processed ? "complete" : processed ? "partial" : "pending",
+      crossFileLinking: ready || job.phase === "synthesis" ? "complete" : job.phase === "linking" ? "partial" : "pending",
+      synthesis: ready ? "complete" : job.phase === "synthesis" ? "running" : "pending" },
     capabilities: ["TypeScript and JavaScript declarations, imports, exports and re-exports", "import-, export- and type-annotation-based call resolution with an explicit resolution level",
       "per-function guards, early exits, throws, catch and finally, retry loops", "SQL-literal table reads and writes, transaction boundaries, file, network, process and event effects",
       "HTTP routes, middleware, Next.js routes, pages and server actions, MCP tools, CLI commands, tests", "source-ordered cross-file behavioural paths", "subsystem, feature, pattern and candidate-invariant synthesis"],
@@ -504,35 +541,51 @@ export function behaviorPath(intel: Intelligence, from: string, budget: { depth?
 }
 
 export function projectOverview(intel: Intelligence, depth: "compact" | "standard" = "compact") {
-  const status = analysisStatus(intel.store, intel.workspace), index = subsystemIndex(intel), wide = depth === "standard";
+  const status = computeAnalysisStatus(intel.store, intel.workspace, true), index = subsystemIndex(intel), wide = depth === "standard";
   const subsystems = index.groups.slice(0, wide ? 12 : 6).map(([key]) => { const item = subsystem(intel, key, index); return { key, summary: item.summary, ...(wide ? { claims: item.claims.slice(0, 4) } : {}) }; });
   const found = features(intel), shapes = patterns(intel), rules = invariants(intel);
   const entries = entryRows(intel, 2_000);
   const tables = new Map<string, Evidence>();
   for (const item of index.groups.slice(0, 12)) for (const table of subsystem(intel, item[0], index).persistence) if (table.writes[0] && !tables.has(table.table)) tables.set(table.table, table.writes[0]);
   return tool({
-    analysis: { files: status.files, symbols: status.symbols, relationships: status.relationships, frameworksDeclared: status.frameworksDeclared },
-    entryPoints: Object.entries(status.entryPoints).map(([type, total]) => ({ type, total, examples: entries.filter(entry => entry.type === type).slice(0, wide ? 6 : 3).map(entry => entry.name) })),
+    analysis: status,
+    entryPoints: Object.entries(status.entryPoints ?? {}).map(([type, total]) => ({ type, total, examples: entries.filter(entry => entry.type === type).slice(0, wide ? 6 : 3).map(entry => entry.name) })),
     subsystems, subsystemsTotal: index.groups.length,
     features: found.features.slice(0, wide ? 12 : 6).map(feature => ({ id: feature.id, name: feature.name, entryPoints: feature.entryPoints.slice(0, 4).map(entry => entry.name), writes: feature.writes.map(item => item.name),
       authorization: `${feature.authorization.entryPointsReachingACheck} of ${feature.authorization.entryPointsTraced} traced entry points reach a check`, groupedBecause: feature.groupedBecause })),
     persistence: [...tables].slice(0, wide ? 20 : 8).map(([table, evidence]) => ({ table, firstWrite: evidence })),
     patterns: shapes.patterns.slice(0, wide ? 10 : 5).map(item => ({ pattern: item.pattern, observation: item.observation, inference: item.inference, exceptions: item.exceptions.length })),
     candidateInvariants: rules.invariants.slice(0, wide ? 8 : 3).map(item => ({ statement: item.statement, level: item.level, exceptions: item.exceptions.length })),
-    uncertainty: { unresolvedCalls: status.relationships.unresolved ?? 0, ambiguousCalls: status.relationships.ambiguous ?? 0, pendingFiles: status.files.pending, limitations: status.limitations.slice(0, wide ? 6 : 3) },
+    uncertainty: { unresolvedCalls: status.relationships?.unresolved ?? 0, ambiguousCalls: status.relationships?.ambiguous ?? 0, pendingFiles: status.files.pending, limitations: status.limitations.slice(0, wide ? 6 : 3) },
     purpose: "Not stated: source analysis establishes what the code does, not why the project exists.", ...provenance });
 }
 
-/** Single bounded entry for CLI, HTTP and MCP. Refreshes stale analysis within a budget first, so reads are current. */
-export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery) {
+/** Read one consistent published generation across CLI, HTTP and MCP. */
+export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery): object {
   const input = intelligenceInput.parse(raw);
-  const refresh = refreshIntelligence(store, workspace);
-  const intel = new Intelligence(store, workspace);
-  const partial = refresh.pending ? { incomplete: `${refresh.pending} files are still waiting for analysis; repeat the call to continue. Results below cover analysed files only.` } : {};
+  return store.transaction(() => {
+    const job = intelligenceState(store, workspace);
+    if (input.operation === "status") return analysisStatus(store, workspace);
+    if (!job.compact) {
+      const analysis = analysisStatus(store, workspace);
+      return { analysis, incomplete: job.status === "unsupported" ? "This project has no published source revision to analyze."
+        : "Intelligence findings are available after analysis, linking and synthesis finish.", ...provenance };
+    }
+    if (input.operation === "overview") {
+      const overview = JSON.parse(input.depth === "standard" && job.standard ? job.standard : job.compact) as ReturnType<typeof projectOverview>;
+      return { ...overview, analysis: { ...overview.analysis, status: job.status, freshness: job.freshness },
+        sourceRevision: job.sourceRevision, freshness: job.freshness, status: job.status, phase: job.phase,
+        generation: overview.analysis.generation };
+    }
+    return { ...readIntelligence(new Intelligence(store, workspace), input), sourceRevision: job.sourceRevision,
+      freshness: job.freshness, generation: store.get("SELECT generation FROM intel_state WHERE workspace_id=?", workspace)?.generation };
+  }, false);
+}
+
+function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof intelligenceInput.parse>, { operation: "status" | "overview" }>) {
+  const { store, workspace } = intel;
   const result = (): object => {
     switch (input.operation) {
-      case "status": return { ...analysisStatus(store, workspace), lastRefresh: { analysed: refresh.analyzed.length, relinked: refresh.relinked, removed: refresh.removed.length, fullRelink: refresh.fullRelink, ms: refresh.ms } };
-      case "overview": return projectOverview(intel, input.depth);
       case "search": return tool(search(intel, input.query, input.limit));
       case "symbols": {
         const items = store.all(`SELECT path,name,kind,line,end_line AS endLine,exported,summary FROM intel_symbols WHERE workspace_id=? AND instr(lower(name),lower(?))>0 AND (? IS NULL OR kind=?)
@@ -598,35 +651,35 @@ export function inspectIntelligence(store: Store, workspace: string, raw: Intell
       }
     }
   };
-  return { ...result(), ...partial };
+  return result();
 }
 
 /**
- * A project briefing with intrinsic analysis. When the packed briefing leaves no room and the budget allows it, a
- * quarter of the budget (at most 350 tokens) is reserved for the summary, so the total stays within the target.
+ * Reserve room for a published intrinsic summary inside the original briefing budget.
  */
 export function briefingWithIntelligence(store: Store, workspace: string, options: ProjectBriefingOptions = {}) {
-  const full = projectBriefing(store, workspace, options), target = full.budget.target;
-  const reduced = target - Math.min(350, Math.floor(target / 4));
-  if (target - full.budget.estimatedTokens >= 200 || reduced < 500 || !store.get("SELECT 1 FROM intel_files WHERE workspace_id=? LIMIT 1", workspace)) {
-    return withIntrinsicBriefing(store, workspace, full);
-  }
-  const packed = projectBriefing(store, workspace, { budget: reduced });
-  return withIntrinsicBriefing(store, workspace, { ...packed, budget: { ...packed.budget, target } });
+  return store.transaction(() => {
+    const job = intelligenceState(store, workspace);
+    const reserve = job.compact ? options.budget === "compact" || (typeof options.budget === "number" && options.budget <= 500) ? 100 : 260 : 0;
+    return withIntrinsicBriefing(store, workspace, projectBriefing(store, workspace, options, reserve));
+  }, false);
 }
 
 /** Adds a bounded intrinsic summary when it fits the room the briefing left, and only a pointer otherwise. */
 export function withIntrinsicBriefing<T extends { budget: { target: number; estimatedTokens: number } }>(store: Store, workspace: string, briefing: T) {
-  const refresh = refreshIntelligence(store, workspace, { ms: 5_000 });
-  const status = analysisStatus(store, workspace);
-  if (!status.files.analysed && !refresh.pending) return briefing;
-  const base = { origin: provenance.origin, approved: false as const, analysed: `${status.files.analysed} of ${status.files.supportedLanguage} TypeScript/JavaScript files`,
-    ...(refresh.pending ? { pendingFiles: refresh.pending } : {}),
+  const job = intelligenceState(store, workspace);
+  if (!job.compact) return briefing;
+  const overview = JSON.parse(job.compact) as ReturnType<typeof projectOverview>;
+  if (!overview.analysis.files.analysed) return briefing;
+  const base = { origin: provenance.origin, approved: false as const, analysed: `${overview.analysis.files.analysed} of ${overview.analysis.files.supportedLanguage} TypeScript/JavaScript files`,
+    sourceRevision: job.sourceRevision,
     more: { tool: "inspect_intelligence", operations: ["overview", "search", "path", "subsystem", "features", "invariants", "uncertainty"] } };
   const size = (value: unknown) => Math.ceil(JSON.stringify(value).length / 4);
   const room = briefing.budget.target - briefing.budget.estimatedTokens;
-  if (refresh.pending || room < size(base) + 120) return { ...briefing, intrinsic: { ...base, estimatedTokens: size(base) } };
-  const overview = projectOverview(new Intelligence(store, workspace), "compact");
+  if (room < size(base) + 120) {
+    const pointer = size(base) <= room ? base : { origin: base.origin, approved: false as const, tool: "inspect_intelligence" };
+    return size(pointer) + 10 <= room ? { ...briefing, intrinsic: { ...pointer, estimatedTokens: size(pointer) } } : briefing;
+  }
   const detail = { ...base, entryPoints: overview.entryPoints.map(item => `${item.total} ${item.type}`),
     subsystems: overview.subsystems.map(item => `${item.key}: ${item.summary}`.slice(0, 220)),
     featureCandidates: overview.features.map(item => `${item.name} (${item.entryPoints.slice(0, 3).join(", ")})`.slice(0, 160)),

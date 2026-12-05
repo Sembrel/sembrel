@@ -20,6 +20,7 @@ import { agentTargets } from "../core/agent-instructions.ts";
 import { backup, exportTeam, importBundle } from "../core/portable.ts";
 import { agentInventory, applyAgent, installAgentInstructions, localClients, previewAgent, projectAt, registeredAgent } from "../core/local-agents.ts";
 import { enqueueIndex, enqueueRefresh, indexJob, projectIndexSettings } from "../core/index-jobs.ts";
+import { controlIntelligence } from "../core/intelligence-state.ts";
 import { briefingWithIntelligence, inspectIntelligence } from "../core/intelligence-synthesis.ts";
 
 const script = fileURLToPath(import.meta.url);
@@ -40,6 +41,7 @@ Repositories
   status                       Snapshot, entity counts, and review state
   intelligence [OP] [ARG]      Code analysis from source alone: overview, status, features, subsystems,
                                patterns, invariants, entry-points, uncertainty, search QUERY, symbols NAME,
+                              Control local analysis with pause, resume, cancel, or retry.
                                symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY
 
 Knowledge
@@ -258,6 +260,10 @@ try {
         case "feature": return locate(store, selected(store), requireArgument(), "feature");
         case "intelligence": {
           const operation = argument ?? "overview", subject = extra.join(" ");
+          if (["pause", "resume", "cancel", "retry"].includes(operation)) {
+            if (mode() !== "local") throw new Error("Use the authorized workspace controls on hosted installations.");
+            return controlIntelligence(store, selected(store), operation);
+          }
           const key = { symbol: "id", references: "id", path: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
           if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
           return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}) });

@@ -170,7 +170,10 @@ and behavioural paths on request and caches them in `intel_synthesis`.
 These tables are derived data. They are separate from entities, relationships, proposals and verification, they carry no
 approval, and the analysis has no path to mutate knowledge. Reads go through `inspectIntelligence`, which the web action
 `code-intelligence` (viewer role), `sembrel intelligence` and the MCP tool `inspect_intelligence` share. Bump `analyzerVersion`
-when per-file output changes; stale rows are then reanalysed on the next read. See [docs/code-intelligence.md](docs/code-intelligence.md).
+when per-file output changes. The separate intelligence worker checkpoints parsing and linking, then computes synthesis
+against one published revision. CLI, HTTP and MCP read the current published generation, with progress available in
+the meantime. The worker validates its revision and lease owner inside each write transaction. See
+[docs/code-intelligence.md](docs/code-intelligence.md).
 
 ## Context retrieval
 

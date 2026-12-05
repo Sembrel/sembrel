@@ -1,4 +1,5 @@
 import { setTimeout } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
 import { configProblems } from "../core/config.ts";
 import { GitHub, githubConfig } from "../core/github/client.ts";
 import { heartbeat, runNextJob } from "../core/github/jobs.ts";
@@ -22,6 +23,9 @@ try {
   };
   pulse();
   const timer = setInterval(pulse, 15_000);
+  const intelligence = new Worker(new URL("./intelligence-worker.ts", import.meta.url), { workerData: database });
+  intelligence.on("error", error => { log("error", "intelligence.worker_failed", { error }); stopped = true; });
+  const intelligenceStopped = new Promise<void>(resolve => intelligence.once("exit", () => resolve()));
   try {
     while (!stopped) {
       try {
@@ -31,7 +35,11 @@ try {
         await setTimeout(10_000);
       }
     }
-  } finally { clearInterval(timer); }
+  } finally {
+    clearInterval(timer);
+    intelligence.postMessage("stop");
+    await intelligenceStopped;
+  }
   log("info", "worker.stopped", { processed });
 } catch (error) {
   log("error", "worker.start_failed", { error });

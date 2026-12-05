@@ -1,7 +1,7 @@
 /**
  * SQLite contention while a large project indexes. A second connection (as the web app, MCP server or watcher would
  * hold) appends session findings and requests an MCP project briefing every 50 ms.
- * Usage: node eval/contention.ts [files]. Uses a scratch directory and database.
+ * Usage: node eval/contention.ts [files] [--intelligence]. Uses a scratch directory and database.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { setTimeout as delay } from "node:timers/promises";
+import { intelligenceState } from "../core/intelligence-state.ts";
 import { localOperatorId } from "../core/accounts.ts";
 import { runNextIndex } from "../core/index-engine.ts";
 import { defaultIndexSettings, enqueueIndex, enqueueRefresh, indexJob } from "../core/index-jobs.ts";
@@ -79,6 +81,24 @@ if (!isMainThread) {
     writeFileSync(join(large, "package-0", "file-0.ts"), "export const value = -1;\n");
     withStore(store => enqueueRefresh(store, workspace, undefined, ["package-0/file-0.ts"]), database);
     await runNextIndex(database);
+    let intelligenceMs: number | undefined;
+    if (process.argv.includes("--intelligence")) {
+      const intelligence = new Worker(new URL("../bin/intelligence-worker.ts", import.meta.url), { workerData: database });
+      const started = performance.now();
+      try {
+        let failure: Error | undefined;
+        intelligence.once("error", error => { failure = error; });
+        while (performance.now() - started < 600_000) {
+          if (failure) throw failure;
+          const status = withStore(store => intelligenceState(store, workspace, false).status, database);
+          if (status === "ready") break;
+          if (status === "failed") throw new Error("Intelligence failed during contention benchmark.");
+          await delay(500);
+        }
+        if (performance.now() - started >= 600_000) throw new Error("Intelligence did not finish within ten minutes.");
+        intelligenceMs = Math.round(performance.now() - started);
+      } finally { await intelligence.terminate(); }
+    }
     worker.postMessage("stop");
     const results = await samples;
     await worker.terminate();
@@ -88,7 +108,7 @@ if (!isMainThread) {
         p99: Math.round(times[Math.floor(times.length * 0.99)] ?? 0), max: Math.round(times.at(-1) ?? 0),
         errors: [...new Set(list.flatMap(sample => sample.error ? [sample.error] : []))] };
     };
-    console.log(JSON.stringify({ files: count, status: withStore(store => indexJob(store, job).status, database), indexMs: Math.round(indexMs),
+    console.log(JSON.stringify({ files: count, status: withStore(store => indexJob(store, job).status, database), indexMs: Math.round(indexMs), intelligenceMs,
       write: summary("write"), read: summary("read") }));
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 }

@@ -19,12 +19,18 @@ for (const [width, height] of viewports) {
     await session.signIn(origin);
     for (const theme of ["dark", "light"] as const) {
       await session.evaluate(`try { localStorage.setItem('sema-theme', '${theme}'); } catch {} true`);
+      const navigationStarted = performance.now();
       await session.client.send("Page.navigate", { url: `${origin}/?w=${workspace}&v=understanding` });
-      for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding h3'))")); waited++) await delay(250);
-      await session.evaluate(`(() => { const input = document.querySelector('.code-understanding input'); if (!input) return false;
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
-        input.dispatchEvent(new Event('input', { bubbles: true })); input.form ? input.form.requestSubmit() : input.closest('div').querySelector('button').click(); return true; })()`);
-      for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding ol li'))")); waited++) await delay(250);
+      for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding .page-meta') || document.querySelector('.code-understanding')?.textContent.includes('No published source'))")); waited++) await delay(250);
+      const visibleMs = Math.round(performance.now() - navigationStarted);
+      if (query !== "-") {
+        await session.evaluate(`(() => { const input = document.querySelector('.code-understanding input'); if (!input) return false;
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
+          input.dispatchEvent(new Event('input', { bubbles: true })); input.form ? input.form.requestSubmit() : input.closest('div').querySelector('button').click(); return true; })()`);
+        for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding ol li'))")); waited++) await delay(250);
+        await session.evaluate("document.querySelector('.understanding-steps details summary')?.click()");
+        for (let waited = 0; waited < 16 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.understanding-steps pre'))")); waited++) await delay(125);
+      }
       const measured = await session.evaluate<Record<string, unknown>>(`(() => {
         const root = document.querySelector('.code-understanding');
         const lum = color => { const [r, g, b] = color.match(/[\\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -35,11 +41,14 @@ for (const [width, height] of viewports) {
           const a = lum(getComputedStyle(node).color), b = lum(background(node)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
           if (ratio < minimum) { minimum = ratio; worst = node.className + ' ' + node.textContent.trim().slice(0, 40); }
         }
-        return { present: Boolean(root), theme: document.documentElement.dataset.theme, overflowX: document.documentElement.scrollWidth > innerWidth,
+        const navigation = performance.getEntriesByType('navigation')[0];
+        return { present: Boolean(root), readyMs: navigation?.domContentLoadedEventEnd || null,
+          responseStartMs: navigation?.responseStart || null, jsHeapMiB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 2**20) : null,
+          sourceEvidence: Boolean(root?.querySelector('.understanding-steps pre')), theme: document.documentElement.dataset.theme, overflowX: document.documentElement.scrollWidth > innerWidth,
           sections: root ? [...root.querySelectorAll('h2,h3')].map(node => node.textContent.trim()).slice(0, 12) : [], steps: root ? root.querySelectorAll('ol li').length : 0,
           minimumContrast: Math.round(minimum * 100) / 100, lowestContrastText: worst, error: document.querySelector('.code-understanding .error')?.textContent ?? null };
       })()`);
-      report[`${width}x${height}-${theme}`] = measured;
+      report[`${width}x${height}-${theme}`] = { ...measured, visibleMs };
       const shot = await session.client.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(out, `understanding-${width}x${height}-${theme}.png`), Buffer.from(shot.data, "base64"));
     }
