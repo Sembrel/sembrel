@@ -414,4 +414,6 @@ CREATE TABLE agent_handoff_revisions (
   PRIMARY KEY(workspace_id,handoff_id,version),
   FOREIGN KEY(workspace_id,handoff_id) REFERENCES agent_handoffs(workspace_id,id) ON DELETE CASCADE
 ) STRICT;
+`, `
+ALTER TABLE local_agents ADD COLUMN generation TEXT NOT NULL DEFAULT '';
 `];

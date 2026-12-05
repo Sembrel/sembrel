@@ -11,17 +11,17 @@ import type { RemoteCredential } from "../core/mcp-access.ts";
 import type { Workspace } from "../core/model.ts";
 import type { Request } from "./evidence.tsx";
 import { CopyButton, dateLabel, Dialog } from "./ui.tsx";
-import { LocalAgents } from "./local-agents.tsx";
+import { ConnectionResult, LocalAgents } from "./local-agents.tsx";
+import type { McpDiagnostic } from "../core/mcp-diagnostics.ts";
 import { AgentIdentity } from "./agent-identity.tsx";
 
 type Client = "claude" | "codex" | "cursor";
 type Transport = "stdio" | "remote";
-type Result = { tools: string[]; elapsedMs: number };
 const clients: { id: Client; label: string }[] = [{ id: "claude", label: "Claude Code" }, { id: "codex", label: "Codex" }, { id: "cursor", label: "Cursor" }];
 
-const readTools = ["get_task_context", "expand_context", "search_knowledge", "get_coverage", "get_feature", "get_system", "get_requirements",
+const readTools = ["get_server_info", "get_project_briefing", "get_session_context", "get_task_context", "expand_context", "search_knowledge", "get_coverage", "get_feature", "get_system", "get_requirements",
   "get_decisions", "get_dependencies", "get_related_files", "get_change_impact", "get_product_overview", "get_knowledge_gaps", "get_verification"];
-const proposeTools = ["record_work", "propose_entity", "record_decision", "propose_link", "report_discrepancy", "propose_knowledge_update",
+const proposeTools = ["manage_session", "record_work", "propose_entity", "record_decision", "propose_link", "report_discrepancy", "propose_knowledge_update",
   "propose_interpretation", "refresh_evidence", "start_enrichment", "report_test_results"];
 
 
@@ -33,7 +33,7 @@ export function Integrations({ workspace, config, request, remoteUrl, credential
   const [client, setClient] = useState<Client>("claude");
   const [transport, setTransport] = useState<Transport>(mode === "local" ? "stdio" : "remote");
   const [propose, setPropose] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<McpDiagnostic | null>(null);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState("");
   const [focus, setFocus] = useState("");
@@ -51,14 +51,14 @@ export function Integrations({ workspace, config, request, remoteUrl, credential
   const instructions = agentInstructions(target);
   const firstQuery = workspace.demo ? "Use Sembrel’s get_task_context to explain what must stay true when publishing a draft note." :
     "Use Sembrel’s get_task_context for a change to this repository. Start with “How does a user complete the main workflow, and what must stay true if I change it?”";
-  const enrichment = `Use the Sembrel MCP server for this project. Call get_product_overview and get_knowledge_gaps, then start_enrichment with this focus: ${
+  const enrichment = `Use the Sembrel MCP server for this project. Call get_server_info to check enrichment access and follow its guidance if unavailable. If available, call get_product_overview and get_knowledge_gaps, then start_enrichment with this focus: ${
     JSON.stringify(focus.trim() || "The main user-facing workflow")}. Work one area at a time. Inspect only the relevant indexed paths and tests. ` +
     "Propose a small batch of product capabilities, rules, journey steps, or constraints with precise source citations. Label inferences; do not invent intent or historical rationale. Link proposals to existing implementation where evidence supports it. Do not change the project or approve proposals. Summarize gaps and the next area so the developer can resume.";
   return <>
     <div className="title-block"><h1>Agents</h1>
       <p>Connect a coding agent over MCP, then install short instructions so it consults Sembrel before changing behavior and records what it learns.</p></div>
     {mode === "local" && workspace.repo && (role === "admin" || role === "owner") &&
-      <LocalAgents key={workspace.id} workspace={workspace} request={request} readOnly={!propose} />}
+      <LocalAgents key={workspace.id} workspace={workspace} request={request} />}
     <ol className="setup-steps">
       <li className="rail-card settings-card"><div className="step-head"><span>1</span><h2>Add the MCP server</h2></div>
         <div className="toolbar-row">
@@ -81,11 +81,11 @@ export function Integrations({ workspace, config, request, remoteUrl, credential
         {transport === "stdio" && mode === "local" && <div className="diagnostic">
           <button className="button" disabled={testing} onClick={async () => {
             setTesting(true); setResult(null); setError("");
-            try { setResult(await request<Result>({ action: "mcp-diagnostic", workspace: workspace.id, readOnly: !propose })); }
+            try { setResult(await request<McpDiagnostic>({ action: "mcp-diagnostic", workspace: workspace.id, readOnly: !propose })); }
             catch (error) { setError((error as Error).message); } finally { setTesting(false); }
           }}><Check size={13} /> {testing ? "Connecting…" : "Test this configuration"}</button>
           {error && <p role="alert" className="error">{error}</p>}
-          {result && <p className="diagnostic-result" role="status">Handshake completed in {result.elapsedMs} ms · {result.tools.length} tools available</p>}
+          {result && <ConnectionResult result={result} />}
         </div>}
       </li>
       {transport === "remote" && <li><RemoteAccess workspace={workspace} request={request} url={remoteUrl} items={credentials} asOf={asOf} role={role} /></li>}

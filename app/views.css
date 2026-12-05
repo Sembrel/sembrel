@@ -749,6 +749,12 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .local-agent-list > div:hover { background: var(--hover); }
 .local-agent-list .agent-identity { flex: 1 1 190px; }
 .local-agent-list .settings-actions { margin: 0 0 0 auto; }
+.agent-permission-edit, .connection-result { flex-basis: 100%; }
+.agent-permission-edit { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.agent-permission-edit .integration-permission { margin: 0; }
+.integration-permission:has(select) { flex-wrap: wrap; }
+.connection-result { color: var(--muted); }
+.connection-result ul { margin-block: 6px; padding-inline-start: 20px; }
 .agent-identity { display: inline-flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .agent-identity-copy { min-width: 0; overflow-wrap: anywhere; }
 .agent-identity-copy small { display: block; color: var(--muted); font-size: 12px; }

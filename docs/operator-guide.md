@@ -69,12 +69,21 @@ Back up with `sembrel backup FILE` (consistent copy via `VACUUM INTO`). Use a un
 
 ## Connect a coding agent
 
-In a local project, open **Agents**, choose a detected client, and select **Connect**. Review the project-scoped change and select
-**Approve change**. The connector supports the main Claude Code, Codex, and OpenCode configuration formats, plus Cursor and
-VS Code/Copilot. Codex must trust the project before loading `.codex/config.toml`; the global `codex mcp add` command is not
-needed for this path. Sembrel leaves project trust/approval to the client. **Test connection** runs an isolated MCP launcher
-check; the client row records a separate handshake when that client initializes Sembrel. Use **Disconnect**, **Repair** or
-**Roll back** to manage the entry. Keep the generated local paths out of shared configuration; they are for this installation.
+In a local project, open **Agents**. Set **Permissions for new connections** and select **Connect** beside Claude Code,
+Codex, OpenCode, Cursor, or GitHub Copilot in VS Code. The default is **Read-only**. **Read & contribute** also allows
+session and handoff updates, findings, proposals, enrichment, and verification reporting. Durable proposals still require
+human review in Sembrel. Review the project-scoped change and select **Approve change**.
+
+For an existing connection, select **Change permissions**, choose the new level, and select **Review change**. Confirm
+the current and proposed permissions and select **Approve change**. The managed launcher reads the updated registration
+on the next connection. Sembrel invalidates existing managed MCP processes after a change, including after rollback.
+Follow the restart and trust instructions for the client in the preview. Keep generated launcher paths out of version
+control because they refer to this installation.
+
+**Test connection** uses a standalone MCP client to verify the repository, effective permissions, and knowledge retrieval.
+It reports available write workflows without creating sessions, handoffs, or proposals. The agent row separately shows
+when a coding client initializes MCP or retrieves task context. To verify inside the coding agent, ask it to call
+`get_server_info` and `get_task_context` and refresh the Agents page.
 
 From the terminal, `sembrel connect` lists detected clients for the deepest registered folder containing the current working
 directory (when `sembrel` is on `PATH`). From the Sembrel checkout the equivalent commands are:
@@ -87,9 +96,11 @@ npm run sembrel -- agents install claude /path/to/project   # preview a marked s
 npm run sembrel -- agents install claude /path/to/project --approve PREVIEW_FINGERPRINT
 ```
 
-Enable **Allow proposals and work records** before connecting if you plan to use **Understand this project with your coding
-agent**. Copy its focused task into the existing agent, then review the batch in **Change review**. Each batch links claims to
-indexed files. Sembrel does not launch a model, spend model credits, or approve the proposals.
+For **Understand this project with your coding agent**, enable **Read & contribute**. Copy the focused task into the
+connected agent, then review the batch in **Change review**. To resume an interrupted investigation from a local handoff,
+restart or reload the client and ask it to call `get_server_info`. Then supply the saved handoff and ask the agent to continue
+from its last verified findings. Ask it to recheck cited paths against the current index before recording findings or
+submitting proposals. You control which findings to record and which proposals to approve.
 
 Hosted: create a repository-scoped credential in **Agents** and use
 `claude mcp add --transport http sembrel https://HOST/api/mcp --header "Authorization: Bearer $SEMBREL_MCP_TOKEN"` or

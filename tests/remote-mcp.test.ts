@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { credentials, issueCredential, revokeCredential } from "../core/mcp-access.ts";
 import { handleMcpHttp } from "../core/mcp-http.ts";
+import type { McpServerInfo } from "../core/mcp.ts";
 import { createWorkspace, seedDemo } from "../core/service.ts";
 import { withStore } from "../core/store.ts";
 import { handleVerificationUpload } from "../core/verification-http.ts";
@@ -39,6 +40,12 @@ test("Streamable HTTP authenticates each request, scopes reads, and denies write
   try {
     await client.connect(transport);
     assert.equal(client.getServerVersion()?.name, "sembrel");
+    const info = (await client.callTool({ name: "get_server_info" })).structuredContent as McpServerInfo;
+    assert.deepEqual(info?.workspace, { id: demo.id, name: demo.name });
+    assert.equal(info?.scope, "read");
+    assert.equal(info?.transport, "streamable-http");
+    assert.ok(!JSON.stringify(info).includes(issued.token));
+    assert.ok(!JSON.stringify(info).includes(other.id));
     const { tools } = await client.listTools();
     for (const name of ["get_project_briefing", "get_session_context"]) assert.ok(tools.some(tool => tool.name === name));
     assert.ok(!tools.some(tool => tool.name === "manage_session"));

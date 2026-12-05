@@ -54,7 +54,7 @@ Knowledge
 Agents
   mcp --workspace ID           Start the MCP server over stdio [--read-only]
   connect [client]             Find this project’s supported coding clients or preview project configuration
-                                [--project DIR] [--propose] [--operation repair|disconnect|rollback]
+                                [--project DIR] [--propose] [--operation permissions|repair|disconnect|rollback]
                                 [--approve PREVIEW_FINGERPRINT]
   agents install claude|codex|cursor [dir]   Preview guidance; use --approve FINGERPRINT to write it
 
@@ -104,7 +104,7 @@ try {
         throw new Error("A managed connection requires a local --project and a supported --agent-client.");
       }
       const connection = withStore(store => registeredAgent(store, values.project, client));
-      await startMcp(connection.workspace, databasePath(), connection.readOnly, client);
+      await startMcp(connection.workspace, databasePath(), connection.readOnly, connection.connection);
     } else {
       if (!values.workspace) throw new Error("MCP requires an explicit --workspace ID or project-scoped registration.");
       await startMcp(values.workspace, databasePath(), values["read-only"], undefined, values.retrieval);
@@ -112,8 +112,8 @@ try {
   } else if (command === "connect") {
     if (mode() !== "local") throw new Error("Use a repository-scoped remote credential for hosted Sembrel.");
     const operation = values.operation ?? "connect";
-    if (!["connect", "disconnect", "repair", "rollback"].includes(operation) || (argument && !localClients.includes(argument))) {
-      throw new Error(`Usage: sembrel connect [${localClients.join("|")}] [--operation connect|disconnect|repair|rollback]`);
+    if (!["connect", "permissions", "disconnect", "repair", "rollback"].includes(operation) || (argument && !localClients.includes(argument))) {
+      throw new Error(`Usage: sembrel connect [${localClients.join("|")}] [--operation connect|permissions|disconnect|repair|rollback]`);
     }
     const result = withStore(store => {
       const project = values.workspace ? store.workspace(values.workspace) : projectAt(store, values.project ?? ".");

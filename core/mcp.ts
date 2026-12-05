@@ -2,6 +2,7 @@ import { briefingBudgetInput, projectBriefing } from "./briefing.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import packageInfo from "../package.json" with { type: "json" };
 import { serverInstructions } from "./agent-instructions.ts";
 import { discrepancyInput, entityProposalInput, linkProposalInput, proposeEntity, proposeLink, recordWork, reportDiscrepancy,
   workInput } from "./capture.ts";
@@ -20,7 +21,7 @@ import type { RetrievalMode } from "./task-context.ts";
 import { semanticQuery } from "./embeddings.ts";
 import { ensureQuota, record, teamOf } from "./usage.ts";
 import { agentContextAccess, agentHandshake, assertAgentScope } from "./local-agents.ts";
-import type { LocalClient } from "./local-agents.ts";
+import type { LocalConnection } from "./local-agents.ts";
 import { enqueueRefresh, projectIndexSettings } from "./index-jobs.ts";
 
 import { sessionContext, sessionReadInput, sessionWriteInput } from "./session-input.ts";
@@ -35,32 +36,52 @@ export interface McpAccess {
   /** Recorded as the author of every submission. */
   actor: string;
   transport: "stdio" | "remote";
-  localClient?: LocalClient;
+  localConnection?: LocalConnection;
   retrieval?: RetrievalMode;
 }
 
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const proposal = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+function serverInfo(store: Store, workspace: string, access: McpAccess) {
+  const { id, name } = store.workspace(workspace);
+  const contribute = access.scope === "propose";
+  return {
+    version: packageInfo.version, scope: access.scope, workspace: { id, name },
+    transport: access.transport === "remote" ? "streamable-http" as const : "stdio" as const,
+    categories: ["knowledge-retrieval", "briefings-and-task-context", "verification-retrieval", "session-and-handoff-retrieval",
+      ...(contribute ? ["knowledge-proposals", "enrichment", "session-and-handoff-management", "verification-reporting"] : [])],
+    capabilities: { knowledgeRetrieval: true, sessionCreation: contribute, handoffCreation: contribute,
+      knowledgeContributions: contribute, enrichment: contribute, verificationReporting: contribute },
+    humanApprovalRequired: true, approvalAppliesTo: "durable knowledge changes",
+    guidance: contribute ? "Submit durable knowledge for human review in Sembrel. Session records and reported results are attributed evidence."
+      : access.localConnection ? "Ask the developer to open Sembrel → Agents → Change permissions, approve Read & contribute, then reconnect this client."
+      : access.transport === "remote" ? "Ask an authorized workspace member to issue a contribution-enabled credential for this repository, then reconnect."
+      : "Ask the developer to enable contribution access in their Sembrel MCP configuration and reconnect.",
+  };
+}
+
+export type McpServerInfo = ReturnType<typeof serverInfo>;
+
 export function createMcp(workspace: string, dbPath: string, access: McpAccess = { scope: "propose", actor: "Agent via stdio", transport: "stdio" }) {
   withStore(store => store.workspace(workspace), dbPath);
-  const server = new McpServer({ name: "sembrel", title: "Sembrel", version: "0.3.0" }, { instructions: serverInstructions });
+  const server = new McpServer({ name: "sembrel", title: "Sembrel", version: packageInfo.version }, { instructions: serverInstructions });
   const actor = () => {
     const client = server.server.getClientVersion();
     return client?.name ? `${access.actor} · ${client.name.slice(0, 60)}` : access.actor;
   };
   const authorize = (store: Store, meter: boolean) => {
-    if (access.localClient) assertAgentScope(store, workspace, access.localClient, access.scope === "read");
+    if (access.localConnection) assertAgentScope(store, workspace, access.localConnection, access.scope === "read");
     const team = teamOf(store, workspace);
     if (meter && team) { ensureQuota(store, team, "agent.requests"); record(store, team, "agent.requests"); }
   };
   const errorResult = (error: unknown) => ({ isError: true, content: [{ type: "text" as const,
     text: error instanceof Error ? error.message : "Sembrel could not complete the request." }] });
-  const respond = (callback: (store: Store) => unknown, meter = true, bounded = false) => {
+  const respond = (callback: (store: Store) => unknown, meter = true, bounded = false, write = false) => {
     try {
       const result = withStore(store => {
-        authorize(store, meter);
-        return callback(store);
+        const run = () => { authorize(store, meter); return callback(store); };
+        return access.localConnection && write ? store.transaction(run) : run();
       }, dbPath);
       const text = JSON.stringify(result);
       if (bounded && Buffer.byteLength(text) > 128 * 1024) {
@@ -77,6 +98,15 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
   };
   const list = (store: Store, filter: string | undefined, kind: "requirement" | "decision") =>
     search(store, workspace, filter || "").filter(entity => entity.kind === kind).slice(0, 50);
+
+  server.registerTool("get_server_info", {
+    description: "Discover the connected workspace, effective permissions and available workflows before attempting to contribute.",
+    annotations: readOnly,
+  }, () => {
+    const result = respond(store => serverInfo(store, workspace, access), false);
+    if ("isError" in result) return result;
+    return { ...result, structuredContent: JSON.parse(result.content[0].text) as McpServerInfo };
+  });
 
   server.registerTool("get_task_context", {
     description: "Start here. Returns a budgeted context package for a development task: relevant features and systems, approved requirements with coverage, decisions, constraints, known discrepancies, associated tests, downstream dependents, and files. Omitted items are listed by ID for expand_context.",
@@ -95,7 +125,7 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
         const result = taskContext(store, workspace, task, { budget, explain, retrieval, semantic });
         if (result.entities.length || result.requirements.length || result.decisions.length || result.files.length) {
           reach(store, workspace, "agent.first_context");
-          if (access.localClient) agentContextAccess(store, workspace, access.localClient, server.server.getClientVersion()?.name);
+          if (access.localConnection) agentContextAccess(store, workspace, access.localConnection, server.server.getClientVersion()?.name);
         }
         return result;
       }, false);
@@ -182,12 +212,13 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
   }, input => respond(store => sessionContext(store, workspace, input), true, true));
 
   if (access.scope !== "propose") return server;
+  const submit = (callback: (store: Store) => unknown, bounded = false) => respond(callback, true, bounded, true);
 
   server.registerTool("manage_session", {
-    description: "Optionally start a development session, append one finding or actual verification result, save a handoff, or change lifecycle status. Cite indexed relative paths and the snapshot you observed; omit secrets and transcripts.",
+    description: "Start a development session, append a finding or actual verification result, save a handoff, or change lifecycle status. Requires contribution access (see get_server_info). Cite indexed paths and the observed snapshot; omit secrets and transcripts.",
     inputSchema: { change: sessionWriteInput },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ change }) => respond(store => store.transaction(() => {
+  }, ({ change }) => submit(store => store.transaction(() => {
     const scope = { workspaceId: workspace, actorId: actor() };
     const refs = (paths: string[] = []) => [...new Set(paths)].map(path => {
       const file = store.get("SELECT blob FROM file_index WHERE workspace_id=? AND path=?", workspace, path);
@@ -207,17 +238,17 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
         return updateHandoff(store, { ...scope, handoffId: change.handoffId, expectedVersion: change.expectedVersion, status: change.status, data });
       }
     }
-  }), true, true));
+  }), true));
 
   server.registerTool("start_enrichment", {
     description: "Begin a product-understanding pass. Returns the steps to follow, current gaps, and existing knowledge to avoid duplicating. Proposals submitted afterwards are grouped for review.",
     inputSchema: { focus: z.string().trim().max(300).optional().describe("Optional area to concentrate on, e.g. billing or permissions.") },
     annotations: { ...proposal, idempotentHint: false },
-  }, ({ focus }) => respond(store => startEnrichment(store, workspace, actor(), focus)));
+  }, ({ focus }) => submit(store => startEnrichment(store, workspace, actor(), focus)));
   server.registerTool("report_test_results", {
     description: "Report test outcomes with the tested Git commit or live content snapshot. Results attach to associated or explicitly named requirements and carry your attribution.",
     inputSchema: resultsInput.shape, annotations: { ...proposal, idempotentHint: false },
-  }, input => respond(store => {
+  }, input => submit(store => {
     if (!input.commit && !input.snapshot) throw new Error("Supply the tested commit or content snapshot. Read the indexed revision with get_product_overview.");
     return ingestResults(store, workspace, "agent", actor(), input);
   }));
@@ -225,55 +256,57 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     description: "Queue a revised description or expected behavior of an existing entity for human review. Never edits approved intent directly.",
     inputSchema: { entity: reference, summary: z.string().trim().min(1).max(500), expected: z.string().max(8_000).optional(),
       description: z.string().max(8_000).optional() }, annotations: proposal,
-  }, ({ entity, summary, ...patch }) => respond(store => propose(store, workspace, locate(store, workspace, entity).id, `${summary} — ${actor()}`.slice(0, 500), patch)));
+  }, ({ entity, summary, ...patch }) => submit(store => propose(store, workspace, locate(store, workspace, entity).id, `${summary} — ${actor()}`.slice(0, 500), patch)));
   server.registerTool("propose_entity", {
     description: "Propose new product knowledge (feature, system, requirement, or decision) discovered while working. Cite indexed source paths. Reviewed by a person before it exists.",
     inputSchema: entityProposalInput.shape, annotations: proposal,
-  }, input => respond(store => proposeEntity(store, workspace, actor(), input)));
+  }, input => submit(store => proposeEntity(store, workspace, actor(), input)));
   server.registerTool("record_decision", {
     description: "Propose an architectural or product decision: what was decided, the context, and the reasons. Reviewed before it is added.",
     inputSchema: { title: z.string().trim().min(1).max(120), decision: z.string().trim().min(8).max(4_000), context: z.string().trim().max(2_000).default(""),
       rationale: z.string().trim().min(8).max(1_000), sources: entityProposalInput.shape.sources, relatesTo: z.array(reference).max(8).default([]) },
     annotations: proposal,
-  }, ({ title, decision, context, rationale, sources, relatesTo }) => respond(store => proposeEntity(store, workspace, actor(), {
+  }, ({ title, decision, context, rationale, sources, relatesTo }) => submit(store => proposeEntity(store, workspace, actor(), {
     kind: "decision", name: title, expected: decision, description: context, rationale, sources,
     links: relatesTo.map(target => ({ target, label: "decides" })),
   })));
   server.registerTool("propose_link", {
     description: "Propose a relationship, e.g. a requirement \"tested by\" a test entity or a feature \"depends on\" a system. Reviewed before it is added.",
     inputSchema: linkProposalInput.shape, annotations: proposal,
-  }, input => respond(store => proposeLink(store, workspace, actor(), input)));
+  }, input => submit(store => proposeLink(store, workspace, actor(), input)));
   server.registerTool("report_discrepancy", {
     description: "Report that code appears to contradict an entity's intended behavior. Cite the indexed path showing it.",
     inputSchema: discrepancyInput.shape, annotations: proposal,
-  }, input => respond(store => reportDiscrepancy(store, workspace, actor(), input)));
+  }, input => submit(store => reportDiscrepancy(store, workspace, actor(), input)));
   server.registerTool("record_work", {
     description: "Record completed implementation work: what changed, why it was necessary, and the entities and paths involved. Kept as attributed history; does not change knowledge.",
     inputSchema: workInput.shape, annotations: { ...proposal, idempotentHint: false },
-  }, input => respond(store => recordWork(store, workspace, actor(), input)));
+  }, input => submit(store => recordWork(store, workspace, actor(), input)));
   server.registerTool("propose_interpretation", {
     description: "Suggest a source-backed interpretation of an entity (category, claim, confidence) for review. Cite an indexed path.",
     inputSchema: { entity: reference, ...claimInput.shape, path: z.string().min(1).max(4096), blob: z.string().regex(/^[a-f0-9]{40,64}$/).optional(),
       line: z.number().int().min(1).optional() }, annotations: proposal,
-  }, ({ entity, ...claim }) => respond(store => proposeInterpretation(store, workspace, locate(store, workspace, entity).id, claim, actor())));
+  }, ({ entity, ...claim }) => submit(store => proposeInterpretation(store, workspace, locate(store, workspace, entity).id, claim, actor())));
   server.registerTool("refresh_evidence", {
     description: "Re-index the latest committed snapshot so evidence reflects recent commits. Changes to existing knowledge are queued for review.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, () => respond(store => {
-    if (connection(store, workspace)) { manageConnection(store, workspace, "sync"); return { queued: true }; }
+    const authorized = <T>(write: () => T) => store.transaction(() => { authorize(store, false); return write(); });
+    if (connection(store, workspace)) return authorized(() => { manageConnection(store, workspace, "sync"); return { queued: true }; });
     if (access.transport !== "stdio") throw new Error("Local checkouts can only be refreshed by a local process.");
-    return projectIndexSettings(store, workspace) ? enqueueRefresh(store, workspace) : syncRepo(store, workspace);
+    return projectIndexSettings(store, workspace) ? authorized(() => enqueueRefresh(store, workspace))
+      : syncRepo(store, workspace, { authorize: () => authorize(store, false) });
   }));
   return server;
 }
 
-export async function startMcp(workspace: string, dbPath: string, readOnlyAccess = false, localClient?: LocalClient, retrieval?: RetrievalMode) {
+export async function startMcp(workspace: string, dbPath: string, readOnlyAccess = false, localConnection?: LocalConnection, retrieval?: RetrievalMode) {
   const server = createMcp(workspace, dbPath, {
-    scope: readOnlyAccess ? "read" : "propose", actor: "Agent via stdio", transport: "stdio", localClient, retrieval,
+    scope: readOnlyAccess ? "read" : "propose", actor: "Agent via stdio", transport: "stdio", localConnection, retrieval,
   });
-  if (localClient) server.server.oninitialized = () => {
+  if (localConnection) server.server.oninitialized = () => {
     const name = server.server.getClientVersion()?.name;
-    if (name) withStore(store => agentHandshake(store, workspace, localClient, name), dbPath);
+    if (name) withStore(store => agentHandshake(store, workspace, localConnection, name), dbPath);
   };
   await server.connect(new StdioServerTransport());
 }

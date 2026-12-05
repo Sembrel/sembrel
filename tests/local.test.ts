@@ -11,7 +11,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { archiveSource } from "../core/archive-source.ts";
 import { gitExecutable } from "../core/git.ts";
 import { discoverLocal, liveSource, localSelection } from "../core/local-source.ts";
-import { agentInventory, applyAgent, previewAgent, projectAt, registeredAgent } from "../core/local-agents.ts";
+import { agentInventory, agentLaunch, applyAgent, previewAgent, projectAt, registeredAgent } from "../core/local-agents.ts";
 import type { AgentOperation } from "../core/local-agents.ts";
 import { localStatus, pauseLocal, watchLocal } from "../core/local-watch.ts";
 import { migrations } from "../core/migrations.ts";
@@ -240,7 +240,8 @@ test("project agent adapters preview, merge, launch, repair, disconnect and roll
     if (name !== "cursor") assert.match(saved, /other/);
     if (name === "codex" || name === "opencode") assert.match(saved, /preserve this comment/);
     assert.match(saved, /sembrel/);
-    assert.deepEqual(registeredAgent(store, root, name), { workspace: project.id, readOnly: true });
+    assert.equal(registeredAgent(store, root, name).workspace, project.id);
+    assert.equal(registeredAgent(store, root, name).readOnly, true);
     assert.throws(() => registeredAgent(store, join(root, "packages", "nested"), name), /not active/);
     apply("connect");
     assert.equal(readFileSync(plan.path, "utf8"), saved);
@@ -276,6 +277,82 @@ test("project agent adapters preview, merge, launch, repair, disconnect and roll
     apply("rollback");
     assert.equal(status().configured, true);
     assert.throws(() => previewAgent(store, project.id, name, "rollback", true, script, database), /Rollback/);
+
+    const permissions = (readOnly: boolean) => {
+      const plan = previewAgent(store, project.id, name, "permissions", readOnly, script, database);
+      assert.equal(plan.currentScope, readOnly ? "propose" : "read");
+      assert.equal(plan.proposedScope, readOnly ? "read" : "propose");
+      assert.equal(plan.fileChanged, false);
+      applyAgent(store, project.id, name, "permissions", readOnly, script, database, plan.fingerprint);
+      assert.equal(readFileSync(plan.path, "utf8"), saved);
+      assert.equal(status().readOnly, readOnly);
+    };
+    const protocolClient = async (adapter = name) => {
+      const { command, args } = agentLaunch(store, project.id, adapter, script, database);
+      const client = new Client({ name: "scripted-permissions-test", version: "1" });
+      await client.connect(new StdioClientTransport({ command, args, stderr: "ignore" }));
+      return client;
+    };
+    const call = async (client: Client, tool: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      assert.equal(result.isError, undefined, JSON.stringify(result));
+      return JSON.parse((result.content as { text: string }[])[0].text);
+    };
+    const start = { change: { operation: "start", title: "Investigate entry", objective: "Document how the entry flag works" } };
+    const reader = await protocolClient();
+    try {
+      const info = await call(reader, "get_server_info");
+      assert.equal(info.scope, "read");
+      assert.equal(info.workspace.id, project.id);
+      assert.equal(info.capabilities.sessionCreation, false);
+      assert.match(info.guidance, /Change permissions/);
+      assert.equal((await call(reader, "get_product_overview")).workspace.id, project.id);
+      assert.ok(!(await reader.listTools()).tools.some(tool => tool.name === "manage_session"));
+      assert.equal((await reader.callTool({ name: "manage_session", arguments: start })).isError, true);
+      permissions(false);
+      assert.equal((await reader.callTool({ name: "get_server_info" })).isError, true);
+    } finally { await reader.close(); }
+
+    const contributor = await protocolClient();
+    try {
+      const info = await call(contributor, "get_server_info");
+      assert.equal(info.scope, "propose");
+      assert.equal(info.capabilities.handoffCreation, true);
+      assert.equal(info.humanApprovalRequired, true);
+      const { tools } = await contributor.listTools();
+      assert.ok(tools.some(tool => tool.name === "manage_session"));
+      assert.ok(!tools.some(tool => /approve|permission|credential/.test(tool.name)));
+      if (name === "opencode") {
+        const session = await call(contributor, "manage_session", start);
+        const snapshot = store.workspace(project.id).snapshot;
+        const event = await call(contributor, "manage_session", { change: { operation: "record", sessionId: session.id,
+          kind: "discovery", content: "The entry module exports a true flag.", paths: ["entry.ts"], snapshot } });
+        assert.equal(event.sourceRefs[0].path, "entry.ts");
+        const proposal = await call(contributor, "propose_entity", { kind: "requirement", name: "Expose the entry flag",
+          expected: "The entry module exposes a flag.", rationale: "Callers can rely on the entry module exposing its flag.", sources: [{ path: "entry.ts" }] });
+        assert.ok(proposal.id);
+        const handoff = await call(contributor, "manage_session", { change: { operation: "save-handoff", sessionId: session.id,
+          paths: ["entry.ts"], snapshot, data: { progress: "Located the flag.", nextActions: ["Check its callers."] } } });
+        const separateReader = await protocolClient("claude");
+        try {
+          assert.equal((await call(separateReader, "get_server_info")).scope, "read");
+          assert.equal((await call(separateReader, "get_session_context", { handoffId: handoff.id })).handoff.id, handoff.id);
+        } finally { await separateReader.close(); }
+      }
+      permissions(true);
+      assert.equal((await contributor.callTool({ name: "manage_session", arguments: start })).isError, true);
+      assert.equal((await contributor.callTool({ name: "get_server_info" })).isError, true);
+      const downgraded = await protocolClient();
+      try { assert.equal((await call(downgraded, "get_server_info")).scope, "read"); }
+      finally { await downgraded.close(); }
+      apply("rollback");
+      assert.equal(status().readOnly, false);
+      assert.equal((await contributor.callTool({ name: "manage_session", arguments: start })).isError, true);
+      const restored = await protocolClient();
+      try { assert.equal((await call(restored, "get_server_info")).scope, "propose"); }
+      finally { await restored.close(); }
+      permissions(true);
+    } finally { await contributor.close(); }
   }
 });
 
@@ -297,7 +374,8 @@ test("legacy managed Codex configuration still connects and changes name only af
   writeFileSync(path, legacy);
   const status = () => agentInventory(store, project.id, script, database).find(item => item.client === "codex")!;
   assert.throws(() => previewAgent(store, project.id, "codex", "repair", false, script, database), /not managed/);
-  store.run("INSERT INTO local_agents VALUES (?,?,?,?,?,?,?,?)", project.id, "codex", path, JSON.stringify(entry), 1, null, null, null);
+  store.run("INSERT INTO local_agents (workspace_id,client,config_path,entry,read_only) VALUES (?,?,?,?,?)",
+    project.id, "codex", path, JSON.stringify(entry), 1);
   assert.equal(status().legacy, true);
   const client = new Client({ name: "codex-mcp-client", version: "isolated-test" });
   try {

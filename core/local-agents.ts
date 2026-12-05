@@ -11,18 +11,19 @@ import type { AgentTarget } from "./agent-instructions.ts";
 
 export const localClients = ["claude", "codex", "opencode", "cursor", "vscode"] as const;
 export type LocalClient = typeof localClients[number];
-export type AgentOperation = "connect" | "disconnect" | "repair" | "rollback";
+export type AgentOperation = "connect" | "permissions" | "disconnect" | "repair" | "rollback";
+export type LocalConnection = { client: LocalClient; generation: string };
 type ConfigEntry = Record<string, unknown>;
 type Registration = { config_path: string; entry: string | null; read_only: number; connected_at: number | null; connected_name: string | null;
-  context_at?: number | null };
+  context_at?: number | null; generation?: string };
 type AgentBackup = { config_path: string; content: string | null; applied_hash: string; prior: string | null };
 
 const clients: Record<LocalClient, { command: string; name: string; path: string; fields: string[]; jsonc?: boolean; hint: string }> = {
-  claude: { command: "claude", name: "Claude Code", path: ".mcp.json", fields: ["mcpServers"], hint: "Open Claude Code here and approve the project MCP server." },
+  claude: { command: "claude", name: "Claude Code", path: ".mcp.json", fields: ["mcpServers"], hint: "Restart Claude Code in this project and approve the MCP server if prompted." },
   codex: { command: "codex", name: "Codex", path: ".codex/config.toml", fields: ["mcp_servers"], hint: "Trust this project in Codex and start a new session." },
-  opencode: { command: "opencode", name: "OpenCode", path: "opencode.jsonc", fields: ["mcp", "servers"], jsonc: true, hint: "Open this project in OpenCode or use /reload if needed." },
-  cursor: { command: "cursor", name: "Cursor", path: ".cursor/mcp.json", fields: ["mcpServers"], hint: "Open this project in Cursor and enable the MCP server if prompted." },
-  vscode: { command: "code", name: "VS Code / Copilot", path: ".mcp.json", fields: ["mcpServers"], hint: "Open this project in VS Code and start the server from MCP: List Servers." },
+  opencode: { command: "opencode", name: "OpenCode", path: "opencode.jsonc", fields: ["mcp", "servers"], jsonc: true, hint: "Reload OpenCode with /reload or restart it in this project." },
+  cursor: { command: "cursor", name: "Cursor", path: ".cursor/mcp.json", fields: ["mcpServers"], hint: "Reload the Cursor window and enable the MCP server if prompted." },
+  vscode: { command: "code", name: "VS Code / Copilot", path: ".mcp.json", fields: ["mcpServers"], hint: "Restart the server from MCP: List Servers in VS Code and confirm trust if prompted." },
 };
 
 const configKey = (client: LocalClient, legacy = false) => (legacy ? "sema" : "sembrel") + (client === "vscode" ? "-vscode" : "");
@@ -63,16 +64,18 @@ export function registeredAgent(store: Store, root: string, client: LocalClient)
   if (rootOf(store, project.id) !== real(resolve(root))) throw new Error("This integration must name the exact registered project root.");
   const state = registration(store, project.id, client);
   if (!state?.entry) throw new Error("This project's agent configuration is not active.");
-  return { workspace: project.id, readOnly: Boolean(state.read_only) };
+  return { workspace: project.id, readOnly: Boolean(state.read_only), connection: { client, generation: state.generation! } };
 }
 
-export function assertAgentScope(store: Store, workspace: string, client: LocalClient, readOnly: boolean) {
-  const current = registration(store, workspace, client);
-  if (!current?.entry || (!readOnly && current.read_only)) throw new Error("This agent connection was removed or its permissions changed. Reconnect in the coding client.");
+export function assertAgentScope(store: Store, workspace: string, connection: LocalConnection, readOnly: boolean) {
+  const current = registration(store, workspace, connection.client);
+  if (!current?.entry || current.generation !== connection.generation || current.read_only !== Number(readOnly)) {
+    throw new Error("This agent connection was removed or its permissions changed. Reconnect in the coding client.");
+  }
 }
 
 function registration(store: Store, workspace: string, client: LocalClient) {
-  return store.get("SELECT config_path,entry,read_only,connected_at,connected_name,context_at FROM local_agents WHERE workspace_id=? AND client=?",
+  return store.get("SELECT config_path,entry,read_only,connected_at,connected_name,context_at,generation FROM local_agents WHERE workspace_id=? AND client=?",
     workspace, client) as Registration | undefined;
 }
 function backup(store: Store, workspace: string, client: LocalClient) {
@@ -161,7 +164,7 @@ function setEntry(text: string | null, client: LocalClient, entry: ConfigEntry |
   }
   const base = text ?? `{${eol}}${eol}`;
   const key = configKey(client, legacy);
-  const next = applyEdits(base, modify(base, [...clients[client].fields, key], entry, { formattingOptions: { insertSpaces: true, tabSize: 2, eol } }));
+  const next = applyEdits(base, modify(base, [...clients[client].fields, configKey(client, legacy)], entry, { formattingOptions: { insertSpaces: true, tabSize: 2, eol } }));
   jsonTree(next, client, legacy);
   return { next, snippet: entry ? JSON.stringify({ [key]: entry }, null, 2) : "" };
 }
@@ -183,7 +186,7 @@ export function agentInventory(store: Store, workspace: string, script: string, 
       const registration_ = registration(store, workspace, client);
       const path = configPath(root, client);
       const content = configContent(root, path);
-      const existing = getEntry(content, client), legacyEntry = getEntry(content, client, true);
+      const existing = getEntry(content, client, false), legacyEntry = getEntry(content, client, true);
       const recorded = hash(registration_?.entry ? JSON.parse(registration_.entry) : undefined);
       const configuredLegacy = legacyEntry !== undefined && hash(legacyEntry) === recorded &&
         hash(legacyEntry) === hash(reviewedEntry(root, client, join(dirname(script), "sema.js"), database, true));
@@ -202,12 +205,20 @@ export function agentInventory(store: Store, workspace: string, script: string, 
   });
 }
 
+export function agentLaunch(store: Store, workspace: string, client: LocalClient, script: string, database: string) {
+  const status = agentInventory(store, workspace, script, database).find(agent => agent.client === client);
+  if (!status?.configured) throw new Error("Connect or repair this client before testing the Sembrel launch.");
+  const entry = reviewedEntry(rootOf(store, workspace), client, status.legacy ? join(dirname(script), "sema.js") : script, database, status.legacy);
+  const [command, ...args] = Array.isArray(entry.command) ? entry.command : [entry.command, ...entry.args!];
+  return { command, args, hint: status.hint };
+}
+
 function planAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string) {
   const root = rootOf(store, workspace);
+  const prior = registration(store, workspace, client);
   const path = configPath(root, client);
   const before = configContent(root, path);
-  const prior = registration(store, workspace, client);
-  const current = getEntry(before, client);
+  const current = getEntry(before, client, false);
   const legacy = getEntry(before, client, true);
   if (prior && prior.config_path !== path) throw new Error("The agent configuration location changed. Resolve its location before editing.");
   if (operation === "rollback") {
@@ -224,26 +235,30 @@ function planAgent(store: Store, workspace: string, client: LocalClient, operati
       (legacy !== undefined && !ownedLegacy && current === undefined)) {
     throw new Error("An existing MCP entry is not managed by this installation. Review it in the coding client.");
   }
-  if (ownedLegacy) readOnly = Boolean(prior?.read_only);
-  const entry = operation === "disconnect" ? undefined : reviewedEntry(root, client, script, database);
-  const base = ownedLegacy ? setEntry(before, client, undefined, true).next : before;
-  const changed = ownedLegacy || hash(entry) !== hash(current);
-  const change = changed && (!ownedLegacy || entry) ? setEntry(base, client, entry) : { next: base, snippet: "" };
-  const snippet = [ownedLegacy ? `Remove managed server ${configKey(client, true)}.` : "", change.snippet].filter(Boolean).join("\n\n");
+  if (operation === "permissions" && (!prior?.entry || (!current && !ownedLegacy))) {
+    throw new Error("Connect or repair this client before changing its permissions.");
+  }
+  if (prior?.entry && operation !== "permissions" && (operation !== "connect" || ownedLegacy)) readOnly = Boolean(prior.read_only);
+  const entry = operation === "disconnect" ? undefined : operation === "permissions" ? owned : reviewedEntry(root, client, script, database);
+  const migrate = ownedLegacy && operation !== "permissions";
+  const base = migrate ? setEntry(before, client, undefined, true).next : before;
+  const changed = migrate || (!ownedLegacy && hash(entry) !== hash(current));
+  const change = changed && (!migrate || entry) ? setEntry(base, client, entry, false) : { next: base, snippet: "" };
+  const snippet = [migrate ? `Remove managed server ${configKey(client, true)}.` : "", change.snippet].filter(Boolean).join("\n\n");
   const after: Registration = { config_path: path, entry: entry ? JSON.stringify(entry) : null, read_only: readOnly ? 1 : 0,
-    connected_at: !changed && prior?.read_only === Number(readOnly) ? prior.connected_at : null,
-    connected_name: !changed && prior?.read_only === Number(readOnly) ? prior.connected_name : null,
-    context_at: !changed && prior?.read_only === Number(readOnly) ? prior.context_at : null };
+    connected_at: null, connected_name: null };
   return { root, path, before, prior, next: change.next, after, snippet };
 }
 
 function fingerprint(plan: ReturnType<typeof planAgent>, operation: AgentOperation) {
-  return hash([operation, plan.path, plan.before, plan.next, plan.after?.entry, plan.after?.read_only]);
+  return hash([operation, plan.path, plan.before, plan.next, plan.prior?.generation, plan.prior?.read_only, plan.after?.entry, plan.after?.read_only]);
 }
 
 export function previewAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string) {
   const plan = planAgent(store, workspace, client, operation, readOnly, script, database);
-  return { path: plan.path, snippet: plan.snippet, fingerprint: fingerprint(plan, operation), readOnly: Boolean(plan.after?.read_only) };
+  const scope = (state?: Registration | null) => state?.entry ? (state.read_only ? "read" as const : "propose" as const) : null;
+  return { path: plan.path, snippet: plan.snippet, fingerprint: fingerprint(plan, operation), readOnly: scope(plan.after) !== "propose",
+    currentScope: scope(plan.prior), proposedScope: scope(plan.after), fileChanged: plan.before !== plan.next };
 }
 
 function writeConfig(root: string, path: string, before: string | null, next: string | null) {
@@ -283,32 +298,32 @@ export function installAgentInstructions(directory: string, target: AgentTarget,
 
 export function applyAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean,
   script: string, database: string, expected: string) {
-  const plan = planAgent(store, workspace, client, operation, readOnly, script, database);
-  if (fingerprint(plan, operation) !== expected) throw new Error("The configuration changed since preview. Review it again.");
-  const { path, before, next, prior, after } = plan;
-  if (operation !== "rollback" && before === next && prior?.entry === after?.entry && prior?.read_only === after?.read_only) return;
   store.transaction(() => {
+    const plan = planAgent(store, workspace, client, operation, readOnly, script, database);
+    if (fingerprint(plan, operation) !== expected) throw new Error("The configuration changed since preview. Review it again.");
+    const { path, before, next, prior, after } = plan;
+    if (operation !== "rollback" && before === next && prior?.entry === after?.entry && prior?.read_only === after?.read_only) return;
     if (operation === "rollback") store.run("DELETE FROM local_agent_backups WHERE workspace_id=? AND client=?", workspace, client);
     else store.run(`INSERT INTO local_agent_backups VALUES (?,?,?,?,?,?)
       ON CONFLICT(workspace_id,client) DO UPDATE SET config_path=excluded.config_path,content=excluded.content,
       applied_hash=excluded.applied_hash,prior=excluded.prior`, workspace, client, path, before, hash(next), prior ? JSON.stringify(prior) : null);
-    if (after) store.run(`INSERT INTO local_agents (workspace_id,client,config_path,entry,read_only,connected_at,connected_name,context_at) VALUES (?,?,?,?,?,?,?,?)
+    if (after) store.run(`INSERT INTO local_agents (workspace_id,client,config_path,entry,read_only,connected_at,connected_name,context_at,generation) VALUES (?,?,?,?,?,NULL,NULL,NULL,?)
       ON CONFLICT(workspace_id,client) DO UPDATE SET config_path=excluded.config_path,entry=excluded.entry,read_only=excluded.read_only,
-      connected_at=excluded.connected_at,connected_name=excluded.connected_name,context_at=excluded.context_at`,
-    workspace, client, after.config_path, after.entry, after.read_only, after.connected_at, after.connected_name, after.context_at ?? null);
+      connected_at=NULL,connected_name=NULL,context_at=NULL,generation=excluded.generation`,
+    workspace, client, after.config_path, after.entry, after.read_only, randomUUID());
     else store.run("DELETE FROM local_agents WHERE workspace_id=? AND client=?", workspace, client);
     writeConfig(plan.root, path, before, next);
   });
 }
 
-export function agentHandshake(store: Store, workspace: string, client: LocalClient, name: string) {
+export function agentHandshake(store: Store, workspace: string, { client, generation }: LocalConnection, name: string) {
   const names: Record<LocalClient, RegExp> = { claude: /^claude(?:-code)?$/i, codex: /^codex(?:-mcp-client)?$/i,
     opencode: /^opencode$/i, cursor: /^cursor(?:-vscode)?$/i, vscode: /^(?:Visual Studio Code|vscode)$/i };
-  if (names[client].test(name)) store.run("UPDATE local_agents SET connected_at=?, connected_name=? WHERE workspace_id=? AND client=? AND entry IS NOT NULL",
-    Date.now(), name, workspace, client);
+  if (names[client].test(name)) store.run("UPDATE local_agents SET connected_at=?, connected_name=? WHERE workspace_id=? AND client=? AND generation=? AND entry IS NOT NULL",
+    Date.now(), name, workspace, client, generation);
 }
 
-export function agentContextAccess(store: Store, workspace: string, client: LocalClient, name: string | undefined) {
-  if (name) store.run("UPDATE local_agents SET context_at=coalesce(context_at, ?) WHERE workspace_id=? AND client=? AND connected_name=? AND entry IS NOT NULL",
-    Date.now(), workspace, client, name);
+export function agentContextAccess(store: Store, workspace: string, { client, generation }: LocalConnection, name: string | undefined) {
+  if (name) store.run("UPDATE local_agents SET context_at=coalesce(context_at, ?) WHERE workspace_id=? AND client=? AND generation=? AND connected_name=? AND entry IS NOT NULL",
+    Date.now(), workspace, client, generation, name);
 }

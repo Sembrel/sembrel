@@ -38,7 +38,7 @@ import { connectLinear, disconnectLinear, issueContext, issueKnowledge, Linear, 
 import { ingestReport, manualInput, recordVerification, reportInput } from "../../../core/verification.ts";
 import { runLocalIndex } from "../../../core/local-index.ts";
 import { localStatus, pauseLocal } from "../../../core/local-watch.ts";
-import { agentInventory, applyAgent, localClients, previewAgent } from "../../../core/local-agents.ts";
+import { agentInventory, agentLaunch, applyAgent, localClients, previewAgent } from "../../../core/local-agents.ts";
 import { installedEditors, openLocalEditor, revealLocal } from "../../../core/local-editor.ts";
 import { currentLocalFile, localSelection } from "../../../core/local-source.ts";
 import { controlIndex, enqueueIndex, enqueueRefresh, indexJob, projectIndexSettings, settingsInput } from "../../../core/index-jobs.ts";
@@ -50,7 +50,7 @@ const linearId = z.string().uuid();
 const linearCursor = z.string().max(1024).optional();
 const pathInput = z.string().min(1).max(2048);
 const pathsInput = z.array(pathInput).min(1).max(200);
-const localAgentChange = { workspace, client: z.enum(localClients), operation: z.enum(["connect", "disconnect", "repair", "rollback"]), readOnly: z.boolean() };
+const localAgentChange = { workspace, client: z.enum(localClients), operation: z.enum(["connect", "permissions", "disconnect", "repair", "rollback"]), readOnly: z.boolean() };
 const citationInput = { workspace, id: idInput, index: z.number().int().nonnegative(), proposal: idInput.optional(), version: z.number().int().positive().optional() };
 const graphKind = z.enum(["all", ...kinds]);
 const graphOrigin = z.enum(["observed", "manual"]);
@@ -373,9 +373,7 @@ async function handle(body: Body, principal: User, token: string | undefined) {
     const client = body.client;
     const project = client ? withStore(store => {
       authorizeRepository(store, principal, body.workspace, "admin");
-      const status = agentInventory(store, body.workspace, resolve("bin/sembrel.js"), databasePath()).find(entry => entry.client === client);
-      if (!status?.configured) throw new Error("Connect or repair this client before testing the Sembrel launch.");
-      return { root: store.workspace(body.workspace).repo!, client };
+      return agentLaunch(store, body.workspace, client, resolve("bin/sembrel.js"), databasePath());
     }) : undefined;
     const { diagnoseMcp } = await import("../../../core/mcp-diagnostics.ts");
     return ok(await diagnoseMcp(body.workspace, body.readOnly, project));

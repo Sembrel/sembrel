@@ -115,6 +115,9 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
     settings: { files: 5000, mib: 64, workers: 1, include: [], exclude: [] } })).status, 404);
   assert.equal((await call(POST, tokens.alice, { action: "preview-selection", team: acme.id, paths: [process.cwd()], source: "live" })).status, 403);
   assert.equal((await call(POST, tokens.mallory, { action: "agent-preview", workspace: repo.id, client: "codex", operation: "connect", readOnly: true })).status, 404);
+  const permissions = { workspace: repo.id, client: "opencode", operation: "permissions", readOnly: false };
+  assert.equal((await call(POST, tokens.mallory, { action: "agent-preview", ...permissions })).status, 404);
+  assert.equal((await call(POST, tokens.mallory, { action: "agent-apply", ...permissions, fingerprint: "a".repeat(64) })).status, 404);
   assert.equal((await call(POST, tokens.mallory, { action: "reveal-project", workspace: repo.id })).status, 404);
   assert.equal((await call(POST, tokens.mallory, { action: "intelligence-status", workspace: repo.id })).status, 404, "semantic progress follows repository roles");
   assert.equal((await call(POST, tokens.mallory, { action: "intelligence-retry", workspace: repo.id })).status, 404);
