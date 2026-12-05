@@ -61,6 +61,23 @@ Read these numbers with their limits:
 - `npm run eval` is unchanged by this work: structural recall 86% on tuning and holdout at 1,800 tokens; hybrid was not
   evaluated because no local model is installed.
 
+## Background intelligence and analyzer 2
+
+The Harborline cold-start evaluation retained its published scores in all four offline conditions. Route recall was
+6/6, call recall 17/17, dynamic false resolutions 0/2, persistence table recall 11/11, and grounded authorization
+5/5. Feature precision stayed 3/4 and recall 3/3. The counterfactual renewal route still appears as an exception.
+Editing one handler reparsed one file and relinked two. The worker completed synthesis before the evaluation
+queried findings. Independent tests exercise in-memory persistence lookalikes, input-token validation, ordinary
+iteration with exception handling, and logging in finally. Performance measurements are in
+[LOCAL-PERFORMANCE.md](LOCAL-PERFORMANCE.md).
+
+The structural retrieval rerun used the same 800- and 1,800-token budgets as the baseline archived from
+`25af76e`. On the 1,800-token tuning run, essential file recall was 86% and intent recall was 92% in both
+runs. The structural holdout stayed at 86% file recall at 1,800 tokens and 82% at 800 tokens, with 100% intent
+recall at both budgets. Lexical file recall was 67% and 65% on tuning and 58% at both budgets on holdout.
+Hybrid comparisons were unavailable because a local embedding model was absent. The offline agent harness passed
+seven tasks across five conditions.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)
