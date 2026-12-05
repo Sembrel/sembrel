@@ -118,6 +118,14 @@ export class Store {
 
   private depth = 0;
 
+  /** Exercises synchronous database mutations and discards them before returning their result. */
+  preview<T>(callback: () => T): T {
+    if (!this.depth) throw new Error("Preview requires an enclosing transaction.");
+    this.db.exec("SAVEPOINT write_preview");
+    try { return callback(); }
+    finally { this.db.exec("ROLLBACK TO write_preview; RELEASE write_preview"); }
+  }
+
   /** Runs callback atomically. Nested calls join the outer transaction, whose outcome decides both. */
   transaction<T>(callback: () => T, write = true): T {
     if (this.depth) {

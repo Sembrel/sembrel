@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CurationItem } from "../core/curation.ts";
 import { claimCategories, concernLabels, concerns, confidenceLabels, kinds, sourceRevisionLabel } from "../core/model.ts";
@@ -52,7 +52,7 @@ export function ReviewComparison({ item, entities, workspace, record, request }:
     ? concernLabels[value as keyof typeof concernLabels] ?? value : value;
   return <details className="review-details">
     <summary>Compare original and {record.outcome ? "reviewed version" : "saved draft"}</summary>
-    <p className="muted">{record.outcome ? (record.outcome === "accepted" ? "Accepted" : "Dismissed") : "Draft saved"} by {record.reviewer} · {dateLabel(new Date(record.updatedAt).toISOString())}
+    <p className="muted">{record.outcome ? (record.outcome === "accepted" ? "Accepted" : "Dismissed") : "Draft saved"} by {record.reviewer} · {record.delegated ? "Delegated agent review" : "Human review"} · {dateLabel(new Date(record.updatedAt).toISOString())}
       {item.actor && <> · Submitted by {item.actor}</>}{item.runId && <> · Enrichment run <code>{item.runId.slice(0, 8)}</code></>}</p>
     {target && <Link className="text-button" href={hrefFor(workspace, target.kind, target.id)}>Open reviewed concept · {target.name}</Link>}
     {!changed.length && <p className="muted">No fields changed.</p>}
@@ -81,7 +81,7 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
   const evidence = useEvidence(request);
   const fieldId = useId();
   const editButton = useRef<HTMLButtonElement>(null);
-  const [editing, setEditing] = useState<{ version: number; editVersion?: number; values: ReviewValues; dirty: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ version: number; editVersion?: number; lease: string; values: ReviewValues; dirty: boolean } | null>(null);
   const [saved, setSaved] = useState<ReviewRecord | null>(null);
   const [refresh, setRefresh] = useState(false);
   const [resetSources, setResetSources] = useState(false);
@@ -95,6 +95,14 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
     setEditing(previous => previous ? { ...previous, values: { ...previous.values, [key]: value }, dirty: true } : null);
     onDirty(id, true);
   }
+  const lease = editing?.lease;
+  useEffect(() => {
+    if (!lease) return;
+    const body = { action: "lease-review", workspace, id: item.id, kind: item.kind, lease };
+    const timer = setInterval(() => { void request(body).catch(failure => setError((failure as Error).message)); }, 240_000);
+    return () => { clearInterval(timer); void request({ ...body, release: true }).catch(() => {}); };
+  }, [lease, item.id, item.kind, workspace, request]);
+
   function stopEditing() {
     onDirty(id, false); setEditing(null); setRefresh(false); setResetSources(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -165,9 +173,14 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
         <button type="button" className="button primary" disabled={pending || disabled} onClick={() => void decide("accept")}>Accept with edits</button>
       </div>
     </form> : <div className="action-row curation-actions">
-      <button className="button" ref={editButton} disabled={pending} onClick={() => {
-        setError(""); setNotice(""); setEditing({ version: record?.version ?? 0, editVersion, values: { ...values }, dirty: false });
-        requestAnimationFrame(() => document.getElementById(fieldId + firstField)?.focus());
+      <button className="button" ref={editButton} disabled={pending} onClick={async () => {
+        setError(""); setNotice(""); setPending(true);
+        try {
+          const lease = await request<string>({ action: "lease-review", workspace, id: item.id, kind: item.kind });
+          setEditing({ version: record?.version ?? 0, editVersion, lease, values: { ...values }, dirty: false });
+          requestAnimationFrame(() => document.getElementById(fieldId + firstField)?.focus());
+        } catch (failure) { setError((failure as Error).message); }
+        finally { setPending(false); }
       }}>{record ? "Edit draft" : "Edit"}</button>
       <button className="button" disabled={pending} onClick={() => void decide("dismiss")}>Dismiss</button>
       <button className="button primary" disabled={pending || disabled || item.staleEvidence} onClick={() => void decide("accept")}>

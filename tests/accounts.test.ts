@@ -121,6 +121,8 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   const reviewDraft = { action: "curate-proposal", workspace: repo.id,
     fields: { kind: "capture", id: "agent-proposal", version: 0, operation: "save", values: { name: "Human title" } } };
   assert.equal((await call(POST, tokens.mallory, reviewDraft)).status, 404);
+  assert.equal((await call(POST, tokens.mallory, { action: "delegated-history", workspace: repo.id })).status, 404);
+  assert.equal((await call(POST, tokens.mallory, { action: "agent-preview", ...permissions, fullAccess: { durationMinutes: 60 } })).status, 404);
   const contributor = withStore(store => issueCredential(store, repo.id, "Review authorization test", 1, "propose", setup.alice.id), db);
   assert.equal((await call(POST, null, reviewDraft, { authorization: `Bearer ${contributor.token}` })).status, 401);
   assert.equal((await call(POST, null, { ...reviewDraft, fields: { ...reviewDraft.fields, operation: "accept" } },
@@ -136,6 +138,7 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.throws(() => withStore(store => invite(store, setup.bob, acme.id, "member"), db), /not found/);
   withStore(store => acceptInvitation(store, setup.bob, invitation.token), db);
   assert.equal((await call(POST, tokens.bob, reviewDraft)).status, 403);
+  assert.equal((await call(POST, tokens.bob, { action: "protect-concept", workspace: repo.id, id: entity.id, enabled: true })).status, 403);
   assert.throws(() => withStore(store => acceptInvitation(store, setup.mallory, invitation.token), db), /expired, been used/);
 
   const task = await call(POST, tokens.bob, { action: "task", workspace: repo.id, task: "notes drafts" });

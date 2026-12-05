@@ -61,8 +61,11 @@ export function knowledgeGaps(store: Store, workspace: string, limit = 12) {
 }
 
 /** Opens an enrichment run, closing any previous one. Proposals submitted while it is open are grouped under it. */
-export function startEnrichment(store: Store, workspace: string, actor: string, focus?: string) {
+export function startEnrichment(store: Store, workspace: string, actor: string, focus?: string, delegated = false) {
   return store.transaction(() => {
+    if (delegated && store.get("SELECT 1 FROM enrichment_runs WHERE workspace_id=? AND status='open' AND created_by<>?", workspace, actor.slice(0,160))) {
+      throw new Error("Another reviewer or agent owns the open enrichment run.");
+    }
     closeEnrichment(store, workspace);
     const id = randomUUID();
     store.run("INSERT INTO enrichment_runs VALUES (?,?, 'open', ?, ?, ?, NULL)", workspace, id, focus?.trim().slice(0, 300) || null,
@@ -71,13 +74,35 @@ export function startEnrichment(store: Store, workspace: string, actor: string, 
     // Authored knowledge and extracted features, so the agent can avoid proposing what already exists.
     const existing = store.entities(workspace).filter(entity => !entity.extracted || entity.kind === "feature")
       .slice(0, 150).map(entity => `${entity.kind}: ${entity.name}`);
-    return { run: id, focus: focus ?? null, steps: enrichmentSteps, gaps: knowledgeGaps(store, workspace), existing,
-      note: "Everything you submit is a proposal. People review it in Sembrel before it becomes part of the product model." };
+    const gaps = knowledgeGaps(store, workspace);
+    if (delegated) store.run("INSERT INTO enrichment_progress(workspace_id,run_id,before_coverage) VALUES (?,?,?)",
+      workspace, id, JSON.stringify(gaps.totals));
+    return { run: id, focus: focus ?? null, steps: delegated ? [
+      "Inspect existing concepts and the current indexed source.",
+      "Use manage_knowledge with this run ID to preview and apply focused changes. Pause for human judgment when intent conflicts.",
+      "Connect implementation and tests, report actual results, and save a handoff for unfinished work.",
+      "Finish with manage_enrichment and record remaining uncertainties.",
+    ] : enrichmentSteps, gaps, existing,
+      note: delegated ? "Delegated knowledge is recorded in History. Test reports and verification retain their own provenance."
+        : "Everything you submit is a proposal. People review it in Sembrel before it becomes part of the product model." };
   });
 }
 
 export function closeEnrichment(store: Store, workspace: string) {
   store.run("UPDATE enrichment_runs SET status='closed', closed_at=? WHERE workspace_id=? AND status='open'", Date.now(), workspace);
+}
+
+export function finishDelegatedEnrichment(store: Store, workspace: string, actor: string, run: string, summary: string, uncertainties: string[]) {
+  const row = store.get(`SELECT p.before_coverage FROM enrichment_progress p JOIN enrichment_runs r
+    ON p.workspace_id=r.workspace_id AND p.run_id=r.id WHERE r.workspace_id=? AND r.id=? AND r.created_by=? AND r.status='open'`,
+  workspace, run, actor.slice(0,160));
+  if (!row) throw new Error("Open delegated enrichment run not found for this agent.");
+  const after = knowledgeGaps(store, workspace).totals;
+  store.run("UPDATE enrichment_progress SET after_coverage=?, summary=?, uncertainties=? WHERE workspace_id=? AND run_id=?",
+    JSON.stringify(after), summary, JSON.stringify(uncertainties), workspace, run);
+  store.run("UPDATE enrichment_runs SET status='closed', closed_at=? WHERE workspace_id=? AND id=?", Date.now(), workspace, run);
+  return { run, before: JSON.parse(String(row.before_coverage)), after, auditBatches: Number(store.get(
+    "SELECT count(*) AS count FROM knowledge_operations WHERE workspace_id=? AND run_id=?", workspace, run)?.count), summary, uncertainties };
 }
 
 /** A prompt a person pastes into their coding agent to start a full understanding pass. */

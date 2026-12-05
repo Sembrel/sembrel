@@ -1,4 +1,4 @@
-﻿import type { Store } from "./store.ts";
+import type { Store } from "./store.ts";
 import type { Source } from "./model.ts";
 
 export const reviewKinds = ["capture", "update", "interpretation"] as const;
@@ -12,15 +12,16 @@ export interface ReviewRecord {
   originalSources: Source[];
   sources: Source[];
   reviewer: string;
+  delegated: boolean;
   updatedAt: number;
   outcome: "accepted" | "dismissed" | null;
   resultId: string | null;
 }
 
 export function reviewRecord(store: Store, workspace: string, kind: ReviewKind, id: string): ReviewRecord | null {
-  const row = store.get("SELECT version, original, reviewed, sources, original_sources AS originalSources, reviewer, updated_at AS updatedAt, outcome, result_id AS resultId FROM proposal_reviews WHERE workspace_id=? AND kind=? AND proposal_id=?",
+  const row = store.get("SELECT version, original, reviewed, sources, original_sources AS originalSources, reviewer, updated_at AS updatedAt, outcome, delegated_grant IS NOT NULL AS delegated, result_id AS resultId FROM proposal_reviews WHERE workspace_id=? AND kind=? AND proposal_id=?",
     workspace, kind, id);
-  return row ? { ...row, original: JSON.parse(String(row.original)), reviewed: JSON.parse(String(row.reviewed)),
+  return row ? { ...row, delegated: Boolean(row.delegated), original: JSON.parse(String(row.original)), reviewed: JSON.parse(String(row.reviewed)),
     originalSources: JSON.parse(String(row.originalSources)), sources: JSON.parse(String(row.sources)) } as ReviewRecord : null;
 }
 

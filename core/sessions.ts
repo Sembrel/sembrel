@@ -225,23 +225,24 @@ export function getSession(store: Store, workspaceId: string, sessionId: string)
   return requireSession(store, workspaceId, sessionId);
 }
 
-export function listSessions(store: Store, workspaceId: string, options: { status?: SessionStatus; limit?: number; offset?: number } = {}) {
+export function listSessions(store: Store, workspaceId: string, options: { status?: SessionStatus; limit?: number; offset?: number; query?: string } = {}) {
   const limit = Math.max(1, Math.min(50, Math.trunc(options.limit ?? 20)));
   const offset = Math.max(0, Math.trunc(options.offset ?? 0));
   const status = options.status;
   if (status && !["active", "completed", "archived"].includes(status)) throw new Error("Invalid session status.");
   const rows = store.all(`${sessionSelect} WHERE workspace_id=? ${status ? "AND status=?" : ""}
-    ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, ...(status ? [workspaceId, status, limit, offset] : [workspaceId, limit, offset]));
+    AND (? IS NULL OR instr(lower(title || ' ' || objective || ' ' || coalesce(task,'')),lower(?))>0)
+    ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, workspaceId, ...(status ? [status] : []), options.query ?? null, options.query ?? null, limit, offset);
   return rows.map(sessionFrom);
 }
 
-export function listSessionEvents(store: Store, input: { workspaceId: string; sessionId: string; limit?: number; beforeId?: number }) {
+export function listSessionEvents(store: Store, input: { workspaceId: string; sessionId: string; limit?: number; beforeId?: number; query?: string }) {
   requireSession(store, input.workspaceId, input.sessionId);
   const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
   const beforeId = input.beforeId == null ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.trunc(input.beforeId));
   return store.all(`SELECT id,workspace_id AS workspaceId,session_id AS sessionId,actor_id AS actorId,kind,content,
     source_refs AS sourceRefs,snapshot,created_at AS createdAt FROM agent_session_events
-    WHERE workspace_id=? AND session_id=? AND id<? ORDER BY id DESC LIMIT ?`, input.workspaceId, input.sessionId, beforeId, limit)
+    WHERE workspace_id=? AND session_id=? AND id<? AND (? IS NULL OR instr(lower(content),lower(?))>0) ORDER BY id DESC LIMIT ?`, input.workspaceId, input.sessionId, beforeId, input.query ?? null, input.query ?? null, limit)
     .map(row => ({ ...row, id: Number(row.id), kind: String(row.kind) as SessionEventKind,
       content: String(row.content), sourceRefs: refsFromJson(row.sourceRefs), snapshot: row.snapshot == null ? null : String(row.snapshot),
       createdAt: String(row.createdAt) } as SessionEvent));

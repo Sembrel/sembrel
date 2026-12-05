@@ -15,12 +15,13 @@ import type { bulkReview } from "../core/lifecycle.ts";
 import type { CurationItem } from "../core/curation.ts";
 import type { SemanticClaim } from "../core/semantic.ts";
 import type { pendingReviewCounts } from "../core/review-records.ts";
+import { KnowledgeActivity } from "./knowledge-activity.tsx";
 import { ProposalCuration, ReviewComparison } from "./proposal-curation.tsx";
 import type { Mutate } from "./workspace.tsx";
 
-export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule, request, asOf, captures, claimQueue, curation, pendingCounts, canWrite, mutate, maintenance }: {
+export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule, request, asOf, captures, claimQueue, curation, pendingCounts, canWrite, canAdmin, mutate, maintenance }: {
   data: WorkspaceData; remote: Connection | null; jobs: JobSummary[]; busy: boolean; onSync: () => void;
-  captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; canWrite: boolean;
+  captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; canWrite: boolean; canAdmin: boolean;
   pendingCounts: ReturnType<typeof pendingReviewCounts> | null;
   onReview: (proposal: Proposal, status: "accepted" | "dismissed") => void;
   onSchedule: (id: string, defer: boolean) => void;
@@ -219,6 +220,7 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
         : !agentQueue.length && !queuedClaims.length && <Empty title="You’re caught up">New proposals appear here when a source changes or an agent suggests knowledge.</Empty>)}
       {tab === "Deferred" && (deferred.length ? <div className="proposal-list">{deferred.map(renderProposal)}</div>
         : <Empty title="Nothing deferred">Deferred proposals return to the inbox after 24 hours.</Empty>)}
+       {tab === "History" && <KnowledgeActivity workspace={workspace.id} request={request} canUndo={canAdmin} />}
        {tab === "History" && (reviewed.length || reviewedClaims.length || captures.some(item => item.status !== "pending") ? <section><div className="section-heading"><div><h2>Review history</h2><p>Previously reviewed or replaced proposals.</p></div></div>
         <div className="proposal-list">{reviewed.map(proposal => <article className="proposal" key={proposal.id}>
           <div className="proposal-heading"><strong>{lookup.get(proposal.entityId)?.name}</strong><span className="proposal-origin">{proposal.status}</span></div>

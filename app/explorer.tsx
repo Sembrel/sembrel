@@ -45,10 +45,11 @@ export function EntityForm({ entity, defaultKind, entities, busy, onSubmit }: {
 }
 
 export function Explorer({ data, kind, entity, busy, onCreate, onEdit, onVerify, onLink, request, interpretations, analysis, onAnalyze,
-  onInterpretationReview, canWrite, work, coverage, checklist, mutate, error, onArchive }: {
+  onInterpretationReview, canWrite, work, coverage, checklist, mutate, error, onArchive, knowledgeProtected, onProtection, delegatedActor }: {
   data: WorkspaceData; kind: Kind; entity?: Entity; busy: boolean; onCreate: () => void; onEdit: () => void;
   canWrite: boolean; work: WorkRecord[]; coverage: RequirementCoverage | null;
   checklist: Completeness | null; mutate: Mutate; error: string; onArchive: () => void;
+  delegatedActor?: string; knowledgeProtected: boolean; onProtection?: (entity: Entity) => void;
   onVerify: (entity: Entity) => void; onLink: (entity: Entity, target: string, label: string, remove: boolean) => Promise<boolean>;
   request: Request;
   interpretations: SemanticClaim[]; analysis: AnalysisStatus | null;
@@ -130,9 +131,13 @@ export function Explorer({ data, kind, entity, busy, onCreate, onEdit, onVerify,
          <h1>{entity.name}</h1><div className="detail-meta"><Status value={entity.verification}
            label={kind === "requirement" && entity.verification === "verified" ? "Intent approved" : undefined} />
            {entity.category && <span>{concernLabels[entity.category]}</span>}
+           {knowledgeProtected && <span>Protected from agents</span>}
+           {delegatedActor && <span>Delegated revision · {delegatedActor}</span>}
           {staleIds.has(entity.id) && <span className="status unverified">Stale source · update pending</span>}<span>Revision {entity.version}</span>
           {parent && <Link href={hrefFor(workspace.id, parent.kind, parent.id)}><GitFork size={13} />{parent.name}</Link>}</div></div>
-        {canWrite && <div className="action-row"><button className="button" onClick={onEdit}><Pencil size={14} /> Edit</button>
+        {canWrite && <div className="action-row">
+           {onProtection && <button className="button" disabled={busy} onClick={() => onProtection(entity)}>{knowledgeProtected ? "Remove agent protection" : "Protect from agents"}</button>}
+           <button className="button" onClick={onEdit}><Pencil size={14} /> Edit</button>
            {entity.verification !== "verified" && <button className="button primary" disabled={busy} onClick={() => onVerify(entity)}><ShieldCheck size={15} /> {kind === "requirement" ? "Approve intent" : "Verify"}</button>}</div>}
       </div>
     </div>

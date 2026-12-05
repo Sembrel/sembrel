@@ -1,4 +1,8 @@
-import { acceptEvidenceUpdates, curateInput, curateProposal, readProposalEvidence } from "../../../core/curation.ts";
+import { knowledgeHistory, undoKnowledge } from "../../../core/knowledge-operations.ts";
+import { protectKnowledge } from "../../../core/knowledge-protection.ts";
+import { enrichmentRuns } from "../../../core/enrichment.ts";
+import { pendingReviewCounts } from "../../../core/review-records.ts";
+import { acceptEvidenceUpdates, curateInput, curateProposal, leaseProposalEdit, readProposalEvidence } from "../../../core/curation.ts";
 import { workspaceInvestigationRequest, workspaceKnowledgeCoverage } from "../../../core/coverage.ts";
 import { briefingBudgetInput, projectBriefing } from "../../../core/briefing.ts";
 import { handoffStatus, sessionContext, sessionReadInput } from "../../../core/session-input.ts";
@@ -51,7 +55,8 @@ const linearId = z.string().uuid();
 const linearCursor = z.string().max(1024).optional();
 const pathInput = z.string().min(1).max(2048);
 const pathsInput = z.array(pathInput).min(1).max(200);
-const localAgentChange = { workspace, client: z.enum(localClients), operation: z.enum(["connect", "permissions", "disconnect", "repair", "rollback"]), readOnly: z.boolean() };
+const localAgentChange = { workspace, client: z.enum(localClients), operation: z.enum(["connect", "permissions", "disconnect", "repair", "rollback"]), readOnly: z.boolean(),
+  fullAccess: z.object({ durationMinutes: z.union([z.literal(60), z.literal(480), z.literal(1440), z.null()]) }).optional() };
 const citationInput = { workspace, id: idInput, index: z.number().int().nonnegative(), proposal: idInput.optional(), version: z.number().int().positive().optional() };
 const graphKind = z.enum(["all", ...kinds]);
 const graphOrigin = z.enum(["observed", "manual"]);
@@ -99,6 +104,13 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("review"), workspace, id: idInput, status: z.enum(["accepted", "dismissed"]), editVersion: z.number().int().nonnegative() }),
   z.object({ action: z.literal("schedule-proposal"), workspace, id: idInput, defer: z.boolean() }),
   z.object({ action: z.literal("edit-proposal"), workspace, id: idInput, editVersion: z.number().int().nonnegative(), patch: agentPatch }),
+  z.object({ action: z.literal("delegated-history"), workspace, id: idInput.optional(), client: idInput.optional(), session: idInput.optional(),
+    run: idInput.optional(), operation: idInput.optional(), since: z.number().int().nonnegative().optional(), offset: z.number().int().min(0).max(10000).optional() }),
+  z.object({ action: z.literal("delegated-status"), workspace }),
+  z.object({ action: z.literal("protect-concept"), workspace, id: idInput, enabled: z.boolean() }),
+  z.object({ action: z.literal("undo-delegated"), workspace, id: idInput, ordinal: z.number().int().min(0).max(11), reason: z.string().trim().min(8).max(500) }),
+  z.object({ action: z.literal("lease-review"), workspace, id: idInput, kind: curateInput.shape.kind,
+    lease: z.string().uuid().optional(), release: z.boolean().optional() }),
   z.object({ action: z.literal("curate-proposal"), workspace, fields: curateInput }),
   z.object({ action: z.literal("proposal-evidence"), workspace, kind: curateInput.shape.kind, id: idInput,
     index: z.number().int().nonnegative().max(40), reviewed: z.boolean() }),
@@ -171,7 +183,8 @@ const repositoryRole: Partial<Record<Body["action"], Role>> = {
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",
   "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer",
   create: "member", edit: "member", verify: "member", link: "member", review: "member",
-  "schedule-proposal": "member", "edit-proposal": "member", "curate-proposal": "member", "proposal-evidence": "viewer", "accept-evidence-updates": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
+  "schedule-proposal": "member", "edit-proposal": "member", "curate-proposal": "member", "lease-review": "member", "delegated-history": "viewer", "delegated-status": "viewer",
+  "protect-concept": "admin", "undo-delegated": "admin", "proposal-evidence": "viewer", "accept-evidence-updates": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
   "semantic-review": "member", task: "viewer", "mcp-diagnostic": "member", "issue-mcp-credential": "viewer",
   "project-icons": "viewer", "rescan-project-icons": "admin", "project-appearance": "admin", "local-agents": "admin", "agent-preview": "admin", "agent-apply": "admin",
   "local-source": "viewer", "reveal-project": "viewer",
@@ -453,9 +466,11 @@ async function handle(body: Body, principal: User, token: string | undefined) {
         return store.transaction(() => {
           authorizeRepository(store, principal, body.workspace, "admin");
           if (body.action === "local-agents") return agentInventory(store, body.workspace, script, database);
-          if (body.action === "agent-preview") return previewAgent(store, body.workspace, body.client, body.operation, body.readOnly, script, database);
-          applyAgent(store, body.workspace, body.client, body.operation, body.readOnly, script, database, body.fingerprint);
-          audit(store, store.workspace(body.workspace).team, actor, `agent.${body.operation}`, body.workspace, { client: body.client });
+          const grant = body.fullAccess ? { ...body.fullAccess, grantedBy: principal.id } : undefined;
+          if (body.action === "agent-preview") return previewAgent(store, body.workspace, body.client, body.operation, body.readOnly, script, database, grant);
+          applyAgent(store, body.workspace, body.client, body.operation, body.readOnly, script, database, body.fingerprint, grant);
+          audit(store, store.workspace(body.workspace).team, actor, `agent.${body.operation}`, body.workspace,
+            { client: body.client, fullAccess: body.fullAccess ?? null });
           return agentInventory(store, body.workspace, script, database);
         }, body.action === "agent-apply");
       }
@@ -510,6 +525,19 @@ async function handle(body: Body, principal: User, token: string | undefined) {
         return store.run("UPDATE feedback SET status='resolved' WHERE id=? AND team_id=?", body.id, body.team).changes;
       }
       case "proposal-evidence": return readProposalEvidence(store, body.workspace, body.kind, body.id, body.index, body.reviewed);
+      case "delegated-history": return knowledgeHistory(store, body.workspace, { ...body, limit: body.id ? 1 : 12 });
+      case "delegated-status": return { runs: enrichmentRuns(store, body.workspace, 4), pending: pendingReviewCounts(store, body.workspace),
+        recentVerification: Number(store.get("SELECT count(*) AS count FROM verification_records WHERE workspace_id=? AND recorded_at>?",
+          body.workspace, Date.now() - 7 * 86_400_000)?.count ?? 0) };
+      case "lease-review": return leaseProposalEdit(store, body.workspace, principal.id, body.kind, body.id, body.lease, body.release);
+      case "protect-concept":
+      case "undo-delegated": return store.transaction(() => {
+        const { team } = authorizeRepository(store, principal, body.workspace, "admin");
+        const result = body.action === "protect-concept" ? protectKnowledge(store, body.workspace, body.id, actor, body.enabled)
+          : undoKnowledge(store, body.workspace, body.id, body.ordinal, actor, body.reason);
+        audit(store, team, actor, body.action, body.id, body.action === "protect-concept" ? { protected: body.enabled } : { ordinal: body.ordinal });
+        return result;
+      });
       case "curate-proposal": return store.transaction(() => {
         authorizeRepository(store, principal, body.workspace, "member");
         const result = curateProposal(store, body.workspace, actor, body.fields);

@@ -9,13 +9,18 @@ import type { Store } from "./store.ts";
 import { agentInstructions, agentTargets, mergeInstructions } from "./agent-instructions.ts";
 import type { AgentTarget } from "./agent-instructions.ts";
 
+import { mode } from "./config.ts";
+import { authorizeRepository, localOperatorId, user } from "./accounts.ts";
+import type { AgentScope } from "./agent-scopes.ts";
+
 export const localClients = ["claude", "codex", "opencode", "cursor", "vscode"] as const;
 export type LocalClient = typeof localClients[number];
 export type AgentOperation = "connect" | "permissions" | "disconnect" | "repair" | "rollback";
-export type LocalConnection = { client: LocalClient; generation: string };
+export type LocalConnection = { client: LocalClient; generation: string; scope: AgentScope };
+type GrantRequest = { grantedBy: string; durationMinutes: number | null };
 type ConfigEntry = Record<string, unknown>;
 type Registration = { config_path: string; entry: string | null; read_only: number; connected_at: number | null; connected_name: string | null;
-  context_at?: number | null; generation?: string };
+  context_at?: number | null; generation?: string; granted_by?: string | null; grant_expires?: number | null };
 type AgentBackup = { config_path: string; content: string | null; applied_hash: string; prior: string | null };
 
 const clients: Record<LocalClient, { command: string; name: string; path: string; fields: string[]; jsonc?: boolean; hint: string }> = {
@@ -64,18 +69,33 @@ export function registeredAgent(store: Store, root: string, client: LocalClient)
   if (rootOf(store, project.id) !== real(resolve(root))) throw new Error("This integration must name the exact registered project root.");
   const state = registration(store, project.id, client);
   if (!state?.entry) throw new Error("This project's agent configuration is not active.");
-  return { workspace: project.id, readOnly: Boolean(state.read_only), connection: { client, generation: state.generation! } };
+  const scope = effectiveScope(state);
+  const connection = { client, generation: state.generation!, scope };
+  assertAgentScope(store, project.id, connection, scope);
+  return { workspace: project.id, readOnly: scope === "read", connection };
 }
 
-export function assertAgentScope(store: Store, workspace: string, connection: LocalConnection, readOnly: boolean) {
+function effectiveScope(state: Registration): AgentScope {
+  if (state.granted_by) return state.grant_expires != null && state.grant_expires <= Date.now() ? "read" : "full";
+  return state.read_only ? "read" : "propose";
+}
+
+export function assertAgentScope(store: Store, workspace: string, connection: LocalConnection, scope: AgentScope) {
   const current = registration(store, workspace, connection.client);
-  if (!current?.entry || current.generation !== connection.generation || current.read_only !== Number(readOnly)) {
-    throw new Error("This agent connection was removed or its permissions changed. Reconnect in the coding client.");
+  if (!current?.entry || current.generation !== connection.generation || effectiveScope(current) !== scope || connection.scope !== scope) {
+    throw new Error("This agent connection was removed, expired, or its permissions changed. Reconnect in the coding client.");
   }
+  if (current.granted_by) {
+    if (mode() !== "local") throw new Error("Delegated knowledge access is local only.");
+    const grantor = user(store, current.granted_by);
+    if (!grantor || grantor.id !== localOperatorId) throw new Error("The grantor is no longer authorized.");
+    authorizeRepository(store, grantor, workspace, "admin");
+  }
+  return { grantedBy: current.granted_by ?? null, expiresAt: current.grant_expires ?? null };
 }
 
 function registration(store: Store, workspace: string, client: LocalClient) {
-  return store.get("SELECT config_path,entry,read_only,connected_at,connected_name,context_at,generation FROM local_agents WHERE workspace_id=? AND client=?",
+  return store.get("SELECT config_path,entry,read_only,connected_at,connected_name,context_at,generation,granted_by,grant_expires FROM local_agents WHERE workspace_id=? AND client=?",
     workspace, client) as Registration | undefined;
 }
 function backup(store: Store, workspace: string, client: LocalClient) {
@@ -196,10 +216,11 @@ export function agentInventory(store: Store, workspace: string, script: string, 
         problem: !configured && (existing !== undefined || legacyEntry !== undefined || registration_?.entry)
         ? "Sembrel configuration is missing, modified, or points to a different installation." : null,
         connectedAt: configured ? registration_?.connected_at ?? null : null,
-        contextAt: configured ? registration_?.context_at ?? null : null, hint, readOnly: Boolean(registration_?.read_only ?? 1),
+        contextAt: configured ? registration_?.context_at ?? null : null, hint, readOnly: registration_ ? effectiveScope(registration_) === "read" : true,
+        scope: registration_ ? effectiveScope(registration_) : "read" as const, expiresAt: registration_?.grant_expires ?? null,
         canRollback: Boolean(backup(store, workspace, client)), path };
     } catch {
-      return { client, name, installed, configured: false, legacy: false, connectedAt: null, contextAt: null, readOnly: true, canRollback: false,
+      return { client, name, installed, configured: false, legacy: false, connectedAt: null, contextAt: null, readOnly: true, scope: "read" as const, expiresAt: null, canRollback: false,
         hint, problem: "The project configuration could not be read or safely updated.", path: clients[client].path };
     }
   });
@@ -213,11 +234,20 @@ export function agentLaunch(store: Store, workspace: string, client: LocalClient
   return { command, args, hint: status.hint };
 }
 
-function planAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string) {
+function planAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string, grant?: GrantRequest) {
   const root = rootOf(store, workspace);
   const prior = registration(store, workspace, client);
   const path = configPath(root, client);
   const before = configContent(root, path);
+  if (grant) {
+    if (mode() !== "local") throw new Error("Delegated knowledge access is local only.");
+    if (operation !== "connect" && operation !== "permissions") throw new Error("Full access requires a new permission approval.");
+    const grantor = user(store, grant.grantedBy);
+    if (!grantor || grantor.id !== localOperatorId) throw new Error("Only the local operator can grant full access.");
+    authorizeRepository(store, grantor, workspace, "admin");
+    if (grant.durationMinutes !== null && ![60,480,1440].includes(grant.durationMinutes)) throw new Error("Choose a supported grant duration.");
+    readOnly = false;
+  }
   const current = getEntry(before, client, false);
   const legacy = getEntry(before, client, true);
   if (prior && prior.config_path !== path) throw new Error("The agent configuration location changed. Resolve its location before editing.");
@@ -226,8 +256,10 @@ function planAgent(store: Store, workspace: string, client: LocalClient, operati
     if (!saved || saved.config_path !== path || saved.applied_hash !== hash(before)) {
       throw new Error("Rollback would overwrite changes made since Sembrel’s last edit.");
     }
-    return { root, path, before, prior, next: saved.content, after: saved.prior ? JSON.parse(saved.prior) as Registration : null,
-      snippet: "Restore the previous configuration, including the previous Sembrel permission." };
+    const after = saved.prior ? JSON.parse(saved.prior) as Registration : null;
+    if (after?.granted_by) { after.granted_by = null; after.grant_expires = null; after.read_only = 1; }
+    return { workspace, client, root, path, before, prior, next: saved.content, after, grant: undefined,
+      snippet: "Restore the previous configuration. A previous full-access grant requires a new approval." };
   }
   const owned = prior?.entry ? JSON.parse(prior.entry) : undefined;
   const ownedLegacy = legacy !== undefined && hash(legacy) === hash(owned) && hash(current) !== hash(owned);
@@ -247,17 +279,19 @@ function planAgent(store: Store, workspace: string, client: LocalClient, operati
   const snippet = [migrate ? `Remove managed server ${configKey(client, true)}.` : "", change.snippet].filter(Boolean).join("\n\n");
   const after: Registration = { config_path: path, entry: entry ? JSON.stringify(entry) : null, read_only: readOnly ? 1 : 0,
     connected_at: null, connected_name: null };
-  return { root, path, before, prior, next: change.next, after, snippet };
+  if (grant) after.granted_by = grant.grantedBy;
+  if (operation === "repair" && prior?.granted_by) after.read_only = 1;
+  return { workspace, client, root, path, before, prior, next: change.next, after, grant, snippet };
 }
 
 function fingerprint(plan: ReturnType<typeof planAgent>, operation: AgentOperation) {
-  return hash([operation, plan.path, plan.before, plan.next, plan.prior?.generation, plan.prior?.read_only, plan.after?.entry, plan.after?.read_only]);
+  return hash([operation, plan.workspace, plan.client, plan.path, plan.before, plan.next, plan.prior?.generation, plan.prior?.read_only, plan.after?.entry, plan.after?.read_only, plan.grant]);
 }
 
-export function previewAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string) {
-  const plan = planAgent(store, workspace, client, operation, readOnly, script, database);
-  const scope = (state?: Registration | null) => state?.entry ? (state.read_only ? "read" as const : "propose" as const) : null;
-  return { path: plan.path, snippet: plan.snippet, fingerprint: fingerprint(plan, operation), readOnly: scope(plan.after) !== "propose",
+export function previewAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean, script: string, database: string, grant?: GrantRequest) {
+  const plan = planAgent(store, workspace, client, operation, readOnly, script, database, grant);
+  const scope = (state?: Registration | null) => state?.entry ? effectiveScope(state) : null;
+  return { path: plan.path, snippet: plan.snippet, fingerprint: fingerprint(plan, operation), readOnly: scope(plan.after) === "read", durationMinutes: grant?.durationMinutes ?? null,
     currentScope: scope(plan.prior), proposedScope: scope(plan.after), fileChanged: plan.before !== plan.next };
 }
 
@@ -297,20 +331,20 @@ export function installAgentInstructions(directory: string, target: AgentTarget,
 }
 
 export function applyAgent(store: Store, workspace: string, client: LocalClient, operation: AgentOperation, readOnly: boolean,
-  script: string, database: string, expected: string) {
+  script: string, database: string, expected: string, grant?: GrantRequest) {
   store.transaction(() => {
-    const plan = planAgent(store, workspace, client, operation, readOnly, script, database);
+    const plan = planAgent(store, workspace, client, operation, readOnly, script, database, grant);
     if (fingerprint(plan, operation) !== expected) throw new Error("The configuration changed since preview. Review it again.");
     const { path, before, next, prior, after } = plan;
-    if (operation !== "rollback" && before === next && prior?.entry === after?.entry && prior?.read_only === after?.read_only) return;
+    if (operation !== "rollback" && before === next && prior?.entry === after?.entry && prior?.read_only === after?.read_only && !grant && !prior?.granted_by) return;
     if (operation === "rollback") store.run("DELETE FROM local_agent_backups WHERE workspace_id=? AND client=?", workspace, client);
     else store.run(`INSERT INTO local_agent_backups VALUES (?,?,?,?,?,?)
       ON CONFLICT(workspace_id,client) DO UPDATE SET config_path=excluded.config_path,content=excluded.content,
       applied_hash=excluded.applied_hash,prior=excluded.prior`, workspace, client, path, before, hash(next), prior ? JSON.stringify(prior) : null);
-    if (after) store.run(`INSERT INTO local_agents (workspace_id,client,config_path,entry,read_only,connected_at,connected_name,context_at,generation) VALUES (?,?,?,?,?,NULL,NULL,NULL,?)
+    if (after) store.run(`INSERT INTO local_agents (workspace_id,client,config_path,entry,read_only,connected_at,connected_name,context_at,generation,granted_by,grant_expires) VALUES (?,?,?,?,?,NULL,NULL,NULL,?,?,?)
       ON CONFLICT(workspace_id,client) DO UPDATE SET config_path=excluded.config_path,entry=excluded.entry,read_only=excluded.read_only,
-      connected_at=NULL,connected_name=NULL,context_at=NULL,generation=excluded.generation`,
-    workspace, client, after.config_path, after.entry, after.read_only, randomUUID());
+      connected_at=NULL,connected_name=NULL,context_at=NULL,generation=excluded.generation, granted_by=excluded.granted_by, grant_expires=excluded.grant_expires`,
+    workspace, client, after.config_path, after.entry, after.read_only, randomUUID(), after.granted_by ?? null, grant?.durationMinutes ? Date.now() + grant.durationMinutes * 60_000 : null);
     else store.run("DELETE FROM local_agents WHERE workspace_id=? AND client=?", workspace, client);
     writeConfig(plan.root, path, before, next);
   });

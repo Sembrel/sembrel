@@ -146,8 +146,10 @@ export function tokens(value: string) {
 }
 
 export function similarity(a: string, b: string) {
-  const left = tokens(a);
-  const right = tokens(b);
+  return tokenSimilarity(tokens(a), tokens(b));
+}
+
+export function tokenSimilarity(left: Set<string>, right: Set<string>) {
   if (!left.size || !right.size) return 0;
   let shared = 0;
   for (const word of left) if (right.has(word)) shared++;

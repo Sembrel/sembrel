@@ -508,13 +508,16 @@ export function impact(store: Store, workspace: string, startIds: string[]) {
 }
 
 export function overview(store: Store, workspace: string) {
-  const data = store.data(workspace);
-  const pendingCounts = pendingReviewCounts(store, workspace);
-  return { workspace: data.workspace, counts: Object.fromEntries(kinds.map(kind =>
-    [kind, data.entities.filter(entity => entity.kind === kind).length])),
-    pending: pendingCounts.total, pendingCounts,
-    unverified: data.entities.filter(entity => entity.verification !== "verified").length,
-    latestSync: data.syncs[0] ?? null };
+  return store.transaction(() => {
+    const project = store.workspace(workspace);
+    const pendingCounts = pendingReviewCounts(store, workspace);
+    const counts = store.all("SELECT kind,count(*) AS total,SUM(verification<>'verified') AS unverified FROM entities WHERE workspace_id=? AND archived_at IS NULL GROUP BY kind", workspace);
+    const latestSync = store.get(`SELECT CASE WHEN content_snapshot=0 THEN revision_id END AS 'commit',
+      CASE WHEN content_snapshot=1 THEN revision_id END AS snapshot,changed,indexed,created_at AS createdAt
+      FROM sync_runs WHERE workspace_id=? ORDER BY id DESC LIMIT 1`, workspace) ?? null;
+    return { workspace: project, counts: Object.fromEntries(kinds.map(kind => [kind, Number(counts.find(row => row.kind === kind)?.total ?? 0)])),
+      pending: pendingCounts.total, pendingCounts, unverified: counts.reduce((sum,row) => sum + Number(row.unverified),0), latestSync };
+  }, false);
 }
 
 export function search(store: Store, workspace: string, query: string) {

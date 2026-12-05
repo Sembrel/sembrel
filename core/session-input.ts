@@ -41,9 +41,9 @@ export function sessionContext(store: Store, workspace: string, input: z.output<
     if (sessionId) {
       const freshness = getSessionFreshness(store, workspace, sessionId);
       return { basis, handoffs, session: getSession(store, workspace, sessionId),
-        events: listSessionEvents(store, { workspaceId: workspace, sessionId, limit, beforeId: input.beforeId }),
+        events: listSessionEvents(store, { workspaceId: workspace, sessionId, limit, beforeId: input.beforeId, query: input.query }),
         freshness: { ...freshness, staleRefs: freshness.staleRefs.slice(0, 20), truncated: freshness.staleRefCount > 20 } };
     }
-    return { basis, handoffs, sessions: listSessions(store, workspace, { status: input.status, limit, offset }) };
+    return { basis, handoffs, sessions: listSessions(store, workspace, { status: input.status, limit, offset, query: input.query }) };
   }, false);
 }

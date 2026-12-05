@@ -91,7 +91,7 @@ export interface AppProps {
   indexLimits: { files: number; mib: number };
   config: { script: string; database: string }; github: GitHubViewData; interpretations: SemanticClaim[]; work: WorkRecord[];
   analysis: AnalysisStatus | null; asOf: number; remoteMcp: string | null; agentCredentials: RemoteCredential[];
-  captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; pendingCounts: ReturnType<typeof pendingReviewCounts> | null; coverage: ReturnType<typeof requirementCoverage> | null; teamDetails: TeamDetails | null;
+  delegatedConcept: { id: string; actor: string; createdAt: number } | null; knowledgeProtected: boolean; captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; pendingCounts: ReturnType<typeof pendingReviewCounts> | null; coverage: ReturnType<typeof requirementCoverage> | null; teamDetails: TeamDetails | null;
   usage: ReturnType<typeof usageSummary> | null; signInError: string | null;
   checklist: Completeness | null; maintenance: ReviewDetails | null; milestones: ReturnType<typeof milestones>;
   linear: LinearData | null; feedback: { id: string; kind: string; message: string; context: string; status: string }[];
@@ -646,7 +646,7 @@ export function WorkspaceApp(props: AppProps) {
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}
          {data && active.id === "changes" && <Changes key={data.workspace.id} data={data} remote={github.connection} jobs={github.jobs} busy={busy}
-           captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
+           captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
            mutate={mutate} maintenance={props.maintenance && <Maintenance data={data} details={props.maintenance}
              canWrite={canWrite} busy={busy} error={error} mutate={mutate} />}
           onSchedule={(id, defer) => void mutate({ action: "schedule-proposal", workspace: workspace?.id, id, defer },
@@ -654,7 +654,11 @@ export function WorkspaceApp(props: AppProps) {
         {data && kind && (entityId && !entity ? <Empty title="Entity not found"><Link className="text-button" href={href(kind)}>Browse {kindUi[kind].label.toLowerCase()} <ArrowUpRight size={13} /></Link></Empty>
            : <Explorer key={`${data.workspace.id}:${kind}:${entityId ?? ""}`} data={data} kind={kind} entity={entity} busy={busy} request={request}
              canWrite={canWrite} interpretations={props.interpretations} analysis={props.analysis} work={props.work}
-             checklist={props.checklist} mutate={mutate} error={error} onArchive={() => show("archive")}
+             checklist={props.checklist} mutate={mutate} error={error} knowledgeProtected={props.knowledgeProtected} delegatedActor={props.delegatedConcept?.actor}
+             onProtection={team?.role === "owner" || team?.role === "admin" ? item => void mutate({
+               action: "protect-concept", workspace: data.workspace.id, id: item.id, enabled: !props.knowledgeProtected,
+             }, () => props.knowledgeProtected ? "Agent protection removed." : "Concept protected from delegated changes.") : undefined}
+             onArchive={() => show("archive")}
             coverage={entity && props.coverage ? props.coverage.requirements.find(item => item.id === entity.id) ?? null : null}
             onAnalyze={item => void mutate<{ cached: boolean; claims: SemanticClaim[] }>({ action: "semantic", workspace: data.workspace.id, id: item.id },
               result => result.cached ? "This revision already has an analysis result." : result.claims.length ? "Interpretations are ready for review." : "The provider found no supported interpretations.")}

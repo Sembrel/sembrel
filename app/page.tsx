@@ -1,3 +1,4 @@
+import { delegatedRevision } from "../core/knowledge-operations.ts";
 import { curationItems } from "../core/curation.ts";
 import { pendingReviewCounts } from "../core/review-records.ts";
 import { setting } from "../core/env.ts";
@@ -88,6 +89,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       work: workspace && entity ? workRecords(store, workspace.id, entity, 8) : [],
       analysis: workspace && (entity || view === "settings") ? semanticStatus(store, workspace.id) : null,
       agentCredentials: workspace && view === "integrations" ? credentials(store, workspace.id) : [],
+      delegatedConcept: current && workspace ? delegatedRevision(store, workspace.id, current.id, current.version) : null,
+      knowledgeProtected: Boolean(entity && workspace &&
+        store.get("SELECT 1 FROM knowledge_protection WHERE workspace_id=? AND entity_id=?", workspace.id, entity)),
       captures, claimQueue, pendingCounts: workspace ? pendingReviewCounts(store, workspace.id) : null,
       curation: data && view === "changes" ? curationItems(store, data.workspace.id, captures, data.proposals, claimQueue, data.entities) : [],
       coverage,
@@ -133,7 +137,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     interpretations: loaded?.interpretations ?? [], work: loaded?.work ?? [], analysis: loaded?.analysis ?? null,
     asOf: loaded?.asOf ?? 0, remoteMcp: loaded && view === "integrations" ? remoteMcpUrl() : null,
     agentCredentials: loaded?.agentCredentials ?? [], captures: loaded?.captures ?? [], claimQueue: loaded?.claimQueue ?? [],
-    curation: loaded?.curation ?? [], pendingCounts: loaded?.pendingCounts ?? null, coverage: loaded?.coverage ?? null,
+    curation: loaded?.curation ?? [], knowledgeProtected: loaded?.knowledgeProtected ?? false, delegatedConcept: loaded?.delegatedConcept ?? null, pendingCounts: loaded?.pendingCounts ?? null, coverage: loaded?.coverage ?? null,
     teamDetails: loaded?.team_details ?? null, usage: loaded?.usage ?? null, signInError: one(params.signin) ?? null,
     checklist: loaded?.checklist ?? null, maintenance: loaded?.maintenance ?? null, milestones: loaded?.milestones ?? {},
     linear: loaded?.linear ?? null, feedback: loaded?.feedback ?? [],

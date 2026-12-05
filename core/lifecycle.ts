@@ -2,7 +2,7 @@ import { z } from "zod";
 import { reviewCapture } from "./capture.ts";
 import { isTestEntity } from "./coverage.ts";
 import type { RequirementCoverage } from "./coverage.ts";
-import { similarity, tokens } from "./model.ts";
+import { similarity, tokenSimilarity, tokens } from "./model.ts";
 import type { Entity, Relationship } from "./model.ts";
 import { review } from "./service.ts";
 import type { Store } from "./store.ts";
@@ -20,6 +20,8 @@ export interface DuplicatePair { keep: { id: string; name: string; kind: string 
 export function duplicates(entities: Entity[], limit = 30): DuplicatePair[] {
   const pairs: DuplicatePair[] = [];
   const candidates = entities.filter(entity => !isTestEntity(entity));
+  const namesByIndex = candidates.map(entity => tokens(entity.name));
+  const intentByIndex = candidates.map(entity => tokens(entity.expected));
   const authoredIndices = candidates.flatMap((entity, index) => authored(entity) ? [index] : []);
   for (let i = 0; i < candidates.length; i++) {
     const all = authored(candidates[i]);
@@ -28,8 +30,8 @@ export function duplicates(entities: Entity[], limit = 30): DuplicatePair[] {
       if (j <= i) continue;
       const [a, b] = [candidates[i], candidates[j]];
       if (a.kind !== b.kind) continue;
-      const names = similarity(a.name, b.name);
-      const intent = a.expected && b.expected ? similarity(a.expected, b.expected) : 0;
+      const names = tokenSimilarity(namesByIndex[i], namesByIndex[j]);
+      const intent = tokenSimilarity(intentByIndex[i], intentByIndex[j]);
       const sameSources = a.sources.length > 0 && a.sources.every(source => b.sources.some(other => other.path === source.path));
       const score = Math.max(names, intent * 0.95, sameSources && names > 0.3 ? 0.7 : 0);
       if (score < 0.6) continue;
@@ -153,7 +155,8 @@ export function mergeEntities(store: Store, workspace: string, keepId: string, o
     rewriteReferences(store, workspace, other.id, keep.id);
     const filled = {
       description: keep.description || other.description, expected: keep.expected || other.expected,
-      sources: keep.sources.length ? keep.sources : other.sources, category: keep.category ?? other.category ?? null,
+      sources: [...new Map([...keep.sources, ...other.sources].map(source =>
+        [JSON.stringify([source.path, source.line, source.blob, source.commit, source.snapshot]), source])).values()], category: keep.category ?? other.category ?? null,
     };
     const changedMeaning = filled.description !== keep.description || filled.expected !== keep.expected;
     store.writeEntity(workspace, { ...keep, ...filled, verification: changedMeaning ? "unverified" : keep.verification,

@@ -8,7 +8,7 @@ import { discrepancyInput, entityProposalInput, linkProposalInput, proposeEntity
   workInput } from "./capture.ts";
 import { requirementCoverage, workspaceInvestigationRequest, workspaceKnowledgeCoverage } from "./coverage.ts";
 import { changeImpact } from "./change-impact.ts";
-import { knowledgeGaps, startEnrichment } from "./enrichment.ts";
+import { enrichmentRuns, finishDelegatedEnrichment, knowledgeGaps, startEnrichment } from "./enrichment.ts";
 import { reach } from "./milestones.ts";
 import { ingestResults, resultsInput, verificationRecords } from "./verification.ts";
 import { connection, manageConnection } from "./github/repositories.ts";
@@ -30,9 +30,14 @@ import { createHandoff, getHandoff, getSession, recordSessionEvent, startSession
 const reference = z.string().trim().min(1).max(300);
 const query = z.string().trim().max(300).optional();
 
+import type { AgentScope } from "./agent-scopes.ts";
+import { inspectKnowledge, inspectKnowledgeInput, inspectReview, inspectReviewInput, inspectSource, inspectSourceInput,
+  investigateArchitecture, investigateInput } from "./knowledge-inspection.ts";
+import { knowledgeBatchInput, manageKnowledge, safeIndexedPath } from "./knowledge-operations.ts";
+
 export interface McpAccess {
   /** read: query tools only. propose: may also submit reviewable proposals and work records. */
-  scope: "read" | "propose";
+  scope: AgentScope;
   /** Recorded as the author of every submission. */
   actor: string;
   transport: "stdio" | "remote";
@@ -45,16 +50,21 @@ const proposal = { readOnlyHint: false, destructiveHint: false, idempotentHint: 
 
 function serverInfo(store: Store, workspace: string, access: McpAccess) {
   const { id, name } = store.workspace(workspace);
-  const contribute = access.scope === "propose";
+  const contribute = access.scope !== "read";
+  const full = access.scope === "full";
+  const expiresAt = access.localConnection ? assertAgentScope(store, workspace, access.localConnection, access.scope).expiresAt : null;
   return {
     version: packageInfo.version, scope: access.scope, workspace: { id, name },
     transport: access.transport === "remote" ? "streamable-http" as const : "stdio" as const,
+    expiresAt,
     categories: ["knowledge-retrieval", "briefings-and-task-context", "verification-retrieval", "session-and-handoff-retrieval",
-      ...(contribute ? ["knowledge-proposals", "enrichment", "session-and-handoff-management", "verification-reporting"] : [])],
+      ...(contribute ? ["knowledge-proposals", "enrichment", "session-and-handoff-management", "verification-reporting"] : []),
+      ...(full ? ["delegated-knowledge-management", "review-resolution", "atomic-batches"] : [])],
     capabilities: { knowledgeRetrieval: true, sessionCreation: contribute, handoffCreation: contribute,
-      knowledgeContributions: contribute, enrichment: contribute, verificationReporting: contribute },
-    humanApprovalRequired: true, approvalAppliesTo: "durable knowledge changes",
-    guidance: contribute ? "Submit durable knowledge for human review in Sembrel. Session records and reported results are attributed evidence."
+      knowledgeContributions: contribute, enrichment: contribute, verificationReporting: contribute,
+      directKnowledgeManagement: full, delegatedReview: full, atomicKnowledgeBatches: full },
+    humanApprovalRequired: !full, approvalAppliesTo: full ? "protected knowledge, human drafts, and manual verification" : "durable knowledge changes",
+    guidance: full ? "Use manage_knowledge to preview and apply delegated changes. Preserve human drafts, check indexed evidence, and report actual verification separately." : contribute ? "Submit durable knowledge for human review in Sembrel. Session records and reported results are attributed evidence."
       : access.localConnection ? "Ask the developer to open Sembrel → Agents → Change permissions, approve Read & contribute, then reconnect this client."
       : access.transport === "remote" ? "Ask an authorized workspace member to issue a contribution-enabled credential for this repository, then reconnect."
       : "Ask the developer to enable contribution access in their Sembrel MCP configuration and reconnect.",
@@ -64,6 +74,9 @@ function serverInfo(store: Store, workspace: string, access: McpAccess) {
 export type McpServerInfo = ReturnType<typeof serverInfo>;
 
 export function createMcp(workspace: string, dbPath: string, access: McpAccess = { scope: "propose", actor: "Agent via stdio", transport: "stdio" }) {
+  if (access.scope === "full" && (access.transport !== "stdio" || !access.localConnection)) {
+    throw new Error("Full access needs an explicitly authorized local managed agent.");
+  }
   withStore(store => store.workspace(workspace), dbPath);
   const server = new McpServer({ name: "sembrel", title: "Sembrel", version: packageInfo.version }, { instructions: serverInstructions });
   const actor = () => {
@@ -71,7 +84,7 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     return client?.name ? `${access.actor} · ${client.name.slice(0, 60)}` : access.actor;
   };
   const authorize = (store: Store, meter: boolean) => {
-    if (access.localConnection) assertAgentScope(store, workspace, access.localConnection, access.scope === "read");
+    if (access.localConnection) assertAgentScope(store, workspace, access.localConnection, access.scope);
     const team = teamOf(store, workspace);
     if (meter && team) { ensureQuota(store, team, "agent.requests"); record(store, team, "agent.requests"); }
   };
@@ -211,7 +224,24 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     inputSchema: sessionReadInput, annotations: readOnly,
   }, input => respond(store => sessionContext(store, workspace, input), true, true));
 
-  if (access.scope !== "propose") return server;
+  server.registerTool("inspect_knowledge", {
+    description: "List, filter, page, retrieve or compare concept revisions and delegated audit records. Use stable concept IDs.",
+    inputSchema: { query: inspectKnowledgeInput }, annotations: readOnly,
+  }, ({ query }) => respond(store => inspectKnowledge(store, workspace, query), true, true));
+  server.registerTool("inspect_source", {
+    description: "Find published repository paths and extractor symbols, read several pinned source ranges, or inspect one file’s syntax. Identifier matches are not semantic references.",
+    inputSchema: { query: inspectSourceInput }, annotations: readOnly,
+  }, ({ query }) => respond(store => inspectSource(store, workspace, query), true, true));
+  server.registerTool("inspect_review", {
+    description: "Page pending, deferred or decided proposals and inspect their original evidence, freshness and reviewed state. Human drafts stay read-only for agents.",
+    inputSchema: { query: inspectReviewInput }, annotations: readOnly,
+  }, ({ query }) => respond(store => inspectReview(store, workspace, query, access.scope === "full"), true, true));
+  server.registerTool("investigate_architecture", {
+    description: "Inspect change impact, bounded relationship paths, maintenance candidates, indexed snapshot activity, and verification provenance.",
+    inputSchema: { query: investigateInput }, annotations: readOnly,
+  }, ({ query }) => respond(store => investigateArchitecture(store, workspace, query), true, true));
+
+  if (access.scope === "read") return server;
   const submit = (callback: (store: Store) => unknown, bounded = false) => respond(callback, true, bounded, true);
 
   server.registerTool("manage_session", {
@@ -244,13 +274,26 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     description: "Begin a product-understanding pass. Returns the steps to follow, current gaps, and existing knowledge to avoid duplicating. Proposals submitted afterwards are grouped for review.",
     inputSchema: { focus: z.string().trim().max(300).optional().describe("Optional area to concentrate on, e.g. billing or permissions.") },
     annotations: { ...proposal, idempotentHint: false },
-  }, ({ focus }) => submit(store => startEnrichment(store, workspace, actor(), focus)));
+  }, ({ focus }) => submit(store => startEnrichment(store, workspace, actor(), focus, access.scope === "full")));
   server.registerTool("report_test_results", {
     description: "Report test outcomes with the tested Git commit or live content snapshot. Results attach to associated or explicitly named requirements and carry your attribution.",
-    inputSchema: resultsInput.shape, annotations: { ...proposal, idempotentHint: false },
+    inputSchema: { ...resultsInput.shape, sessionId: z.string().min(1).max(100).optional() }, annotations: { ...proposal, idempotentHint: false },
   }, input => submit(store => {
     if (!input.commit && !input.snapshot) throw new Error("Supply the tested commit or content snapshot. Read the indexed revision with get_product_overview.");
-    return ingestResults(store, workspace, "agent", actor(), input);
+    return store.transaction(() => {
+      const result = ingestResults(store, workspace, "agent", actor(), input);
+      if (input.sessionId) {
+        const paths = [...new Set(input.results.flatMap(item => item.path ? [safeIndexedPath(item.path)] : []))].slice(0,20);
+        const sourceRefs = paths.flatMap(path => {
+          const file = store.get("SELECT blob FROM file_index WHERE workspace_id=? AND path=?", workspace, path);
+          return file ? [{ path, blob: String(file.blob) }] : [];
+        });
+        recordSessionEvent(store, { workspaceId: workspace, sessionId: input.sessionId, actorId: actor(), kind: "verification",
+          snapshot: input.snapshot ?? input.commit, sourceRefs,
+          content: `Agent-reported outcomes for ${input.snapshot ?? input.commit}${input.command ? ` using ${input.command}` : ""}. ${JSON.stringify(result).slice(0,2200)}` });
+      }
+      return result;
+    });
   }));
   server.registerTool("propose_knowledge_update", {
     description: "Queue a revised description or expected behavior of an existing entity for human review. Never edits approved intent directly.",
@@ -297,12 +340,28 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     return projectIndexSettings(store, workspace) ? authorized(() => enqueueRefresh(store, workspace))
       : syncRepo(store, workspace, { authorize: () => authorize(store, false) });
   }));
+  const local = access.localConnection;
+  if (access.scope === "full" && local) {
+    server.registerTool("manage_knowledge", {
+      description: "Preview and apply an atomic batch of delegated knowledge changes. Resend the same request with its preview approval. Use @ref for new concepts inside a batch. Human locks and drafts cannot be overridden.",
+      inputSchema: knowledgeBatchInput.shape, annotations: { ...proposal, destructiveHint: true },
+    }, input => submit(store => manageKnowledge(store, workspace, { actor: actor(), local }, input), true));
+    server.registerTool("manage_enrichment", {
+      description: "List recent runs or finish this agent’s open delegated enrichment run with a summary and unresolved uncertainties.",
+      inputSchema: { query: z.discriminatedUnion("operation", [
+        z.object({ operation: z.literal("list") }),
+        z.object({ operation: z.literal("finish"), run: reference, summary: z.string().trim().min(8).max(1000),
+          uncertainties: z.array(z.string().trim().max(300)).max(8).default([]) }),
+      ]) },
+    }, ({ query }) => query.operation === "list" ? respond(store => enrichmentRuns(store, workspace), true, true)
+      : submit(store => finishDelegatedEnrichment(store, workspace, actor(), query.run, query.summary, query.uncertainties), true));
+  }
   return server;
 }
 
 export async function startMcp(workspace: string, dbPath: string, readOnlyAccess = false, localConnection?: LocalConnection, retrieval?: RetrievalMode) {
   const server = createMcp(workspace, dbPath, {
-    scope: readOnlyAccess ? "read" : "propose", actor: "Agent via stdio", transport: "stdio", localConnection, retrieval,
+    scope: localConnection?.scope ?? (readOnlyAccess ? "read" : "propose"), actor: "Agent via stdio", transport: "stdio", localConnection, retrieval,
   });
   if (localConnection) server.server.oninitialized = () => {
     const name = server.server.getClientVersion()?.name;

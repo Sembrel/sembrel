@@ -436,4 +436,37 @@ CREATE TABLE proposal_reviews (
   result_id TEXT,
   PRIMARY KEY(workspace_id,kind,proposal_id)
 ) STRICT;
+`, `
+ALTER TABLE local_agents ADD COLUMN granted_by TEXT;
+ALTER TABLE local_agents ADD COLUMN grant_expires INTEGER;
+ALTER TABLE proposal_reviews ADD COLUMN delegated_grant TEXT;
+CREATE TABLE proposal_edit_leases (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, proposal_id TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, expires_at INTEGER NOT NULL,
+  PRIMARY KEY(workspace_id,kind,proposal_id,id)
+) STRICT;
+CREATE TABLE enrichment_progress (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, run_id TEXT NOT NULL,
+  before_coverage TEXT NOT NULL, after_coverage TEXT, summary TEXT, uncertainties TEXT,
+  PRIMARY KEY(workspace_id,run_id)
+) STRICT;
+CREATE TABLE knowledge_protection (
+  workspace_id TEXT NOT NULL, entity_id TEXT NOT NULL, actor TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY(workspace_id,entity_id),
+  FOREIGN KEY(workspace_id,entity_id) REFERENCES entities(workspace_id,id) ON DELETE CASCADE
+) STRICT;
+CREATE TABLE knowledge_operations (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id TEXT NOT NULL, grant_id TEXT NOT NULL, client TEXT NOT NULL, actor TEXT NOT NULL, granted_by TEXT NOT NULL,
+  request_id TEXT NOT NULL, request_hash TEXT NOT NULL, session_id TEXT, run_id TEXT, reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL, changes TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,id), UNIQUE(workspace_id,grant_id,request_id)
+) STRICT;
+CREATE INDEX knowledge_operations_recent ON knowledge_operations(workspace_id,created_at DESC,id);
+CREATE TABLE knowledge_undos (
+  workspace_id TEXT NOT NULL, operation_id TEXT NOT NULL, ordinal INTEGER NOT NULL, actor TEXT NOT NULL,
+  reason TEXT NOT NULL, created_at INTEGER NOT NULL, resulting_revision INTEGER NOT NULL,
+  PRIMARY KEY(workspace_id,operation_id,ordinal),
+  FOREIGN KEY(workspace_id,operation_id) REFERENCES knowledge_operations(workspace_id,id) ON DELETE CASCADE
+) STRICT;
 `];

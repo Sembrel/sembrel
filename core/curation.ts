@@ -1,3 +1,5 @@
+import { assertUnprotected } from "./knowledge-protection.ts";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { captureProposal, entityProposalInput, likelyDuplicate, linkProposalInput, reviewCapture } from "./capture.ts";
 import type { CaptureProposal, EntityPayload } from "./capture.ts";
@@ -140,6 +142,29 @@ function reviewEntry(store: Store, workspace: string, kind: ReviewKind, id: stri
   return row ? semanticClaims(store, workspace, String(row.entity_id)).find(claim => claim.id === id) : null;
 }
 
+export function leaseProposalEdit(store: Store, workspace: string, owner: string, kind: ReviewKind, id: string, lease?: string, release = false) {
+  return store.transaction(() => {
+    const now = Date.now();
+    store.run("DELETE FROM proposal_edit_leases WHERE workspace_id=? AND expires_at<=?", workspace, now);
+    if (lease && release) {
+      store.run("DELETE FROM proposal_edit_leases WHERE workspace_id=? AND kind=? AND proposal_id=? AND id=? AND owner=?", workspace, kind, id, lease, owner);
+      return lease;
+    }
+    const entry = reviewEntry(store, workspace, kind, id);
+    if (!entry || ("state" in entry ? entry.state : entry.status) !== "pending") throw new Error("This proposal is no longer pending.");
+    const expires = now + 10 * 60_000;
+    if (lease) {
+      const result = store.run("UPDATE proposal_edit_leases SET expires_at=? WHERE workspace_id=? AND kind=? AND proposal_id=? AND id=? AND owner=?",
+        expires, workspace, kind, id, lease, owner);
+      if (!result.changes) throw new Error("The editing reservation expired. Reopen the proposal.");
+      return lease;
+    }
+    const next = randomUUID();
+    store.run("INSERT INTO proposal_edit_leases VALUES (?,?,?,?,?,?)", workspace, kind, id, next, owner, expires);
+    return next;
+  });
+}
+
 export function readProposalEvidence(store: Store, workspace: string, kind: ReviewKind, id: string, index: number, reviewed: boolean) {
   const entry = reviewEntry(store, workspace, kind, id);
   if (!entry) throw new Error("Proposal not found.");
@@ -150,7 +175,7 @@ export function readProposalEvidence(store: Store, workspace: string, kind: Revi
   return readIndexedEvidence(store, store.workspace(workspace), source);
 }
 
-export function curateProposal(store: Store, workspace: string, reviewer: string, input: z.input<typeof curateInput>) {
+export function curateProposal(store: Store, workspace: string, reviewer: string, input: z.input<typeof curateInput>, delegatedGrant?: string) {
   const fields = curateInput.parse(input);
   return store.transaction(() => {
     const entry = reviewEntry(store, workspace, fields.kind, fields.id);
@@ -161,6 +186,10 @@ export function curateProposal(store: Store, workspace: string, reviewer: string
     const current = item(store, workspace, entry, new Map(entity ? [[entity.id, entity]] : []), indexed, false);
     if (!current) throw new Error("Only pending agent updates are editable.");
     const prior = current.record;
+    if (delegatedGrant && prior && !prior.outcome) throw new Error("A human review draft exists. Leave this proposal for its reviewer.");
+    if (delegatedGrant && store.get("SELECT 1 FROM proposal_edit_leases WHERE workspace_id=? AND kind=? AND proposal_id=? AND expires_at>?",
+      workspace, fields.kind, fields.id, Date.now())) throw new Error("A human is editing this proposal. Leave it for its reviewer.");
+    if (delegatedGrant) assertUnprotected(store, workspace, entity?.id);
     if ((prior?.version ?? 0) !== fields.version) throw new Error("Another reviewer changed this draft. Reload it before continuing.");
     const original = current.values;
     const baseline = prior?.reviewed ?? current.initialValues ?? original;
@@ -189,10 +218,12 @@ export function curateProposal(store: Store, workspace: string, reviewer: string
         const payload = { ...parsed, parentId: values.parentId ? active(store, workspace, values.parentId).id : null,
           sources, links: reviewLinks(store, workspace, values.links) };
         const associate = values.associate ? active(store, workspace, values.associate).id : undefined;
+        if (delegatedGrant) assertUnprotected(store, workspace, associate, payload.parentId, ...payload.links.map(link => link.target));
         if (accept) resultId = reviewCapture(store, workspace, reviewer, fields.id, true, { payload, associate }).resultId;
       } else if (current.type === "link") {
         const parsed = linkProposalInput.parse(values);
         const payload = { ...parsed, from: active(store, workspace, parsed.from).id, to: active(store, workspace, parsed.to).id };
+        if (delegatedGrant) assertUnprotected(store, workspace, payload.from, payload.to);
         if (payload.from === payload.to) throw new Error("Link two different concepts.");
         if (accept) resultId = reviewCapture(store, workspace, reviewer, fields.id, true, { payload }).resultId;
       } else if ("claim" in entry) {
@@ -212,6 +243,10 @@ export function curateProposal(store: Store, workspace: string, reviewer: string
         const observed = z.string().trim().max(8_000).parse(values.observed);
         const links = reviewLinks(store, workspace, values.links);
         assertParent(store, workspace, entity.id, edited.parentId);
+        if (delegatedGrant) {
+          if (edited.parentId !== entity.parentId) assertUnprotected(store, workspace, edited.parentId, entity.parentId);
+          assertUnprotected(store, workspace, ...links.map(link => link.target));
+        }
         if (entity.archivedAt || links.some(link => link.target === entity.id)) throw new Error("Choose an active, different concept.");
         if (accept) {
           if (entity.version !== entry.baseVersion) throw new Error("The concept changed since submission. Compare it with the latest revision before accepting a replacement proposal.");
@@ -229,11 +264,11 @@ export function curateProposal(store: Store, workspace: string, reviewer: string
       reviewInterpretation(store, workspace, entry.entityId, entry.id, "dismissed", { ...entry });
     } else review(store, workspace, fields.id, "dismissed", entry.editVersion, true);
     const outcome = fields.operation === "save" ? null : accept ? "accepted" : "dismissed";
-    store.run(`INSERT INTO proposal_reviews (workspace_id,kind,proposal_id,version,original,reviewed,original_sources,sources,reviewer,updated_at,outcome,result_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,proposal_id) DO UPDATE SET
+    store.run(`INSERT INTO proposal_reviews (workspace_id,kind,proposal_id,version,original,reviewed,original_sources,sources,reviewer,updated_at,outcome,result_id,delegated_grant)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,proposal_id) DO UPDATE SET
       version=excluded.version,reviewed=excluded.reviewed,sources=excluded.sources,reviewer=excluded.reviewer,updated_at=excluded.updated_at,
-      outcome=excluded.outcome,result_id=excluded.result_id`, workspace, fields.kind, fields.id, fields.version + 1, JSON.stringify(original),
-      JSON.stringify(values), JSON.stringify(current.sources), JSON.stringify(sources), reviewer, Date.now(), outcome, resultId);
+      outcome=excluded.outcome,result_id=excluded.result_id,delegated_grant=excluded.delegated_grant`, workspace, fields.kind, fields.id, fields.version + 1, JSON.stringify(original),
+      JSON.stringify(values), JSON.stringify(current.sources), JSON.stringify(sources), reviewer, Date.now(), outcome, resultId, delegatedGrant ?? null);
     return reviewRecord(store, workspace, fields.kind, fields.id)!;
   });
 }

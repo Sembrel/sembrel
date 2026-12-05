@@ -9,7 +9,7 @@ import type { Store } from "./store.ts";
  * provider billing are deliberately excluded.
  */
 const tables = ["entities", "relationships", "revisions", "proposals", "file_index", "sync_runs", "semantic_claims",
-  "capture_proposals", "proposal_reviews", "work_records", "verification_records", "enrichment_runs", "issue_links", "issue_changes", "source_blobs"] as const;
+  "capture_proposals", "proposal_reviews", "work_records", "verification_records", "enrichment_runs", "enrichment_progress", "knowledge_protection", "knowledge_operations", "knowledge_undos", "issue_links", "issue_changes", "source_blobs"] as const;
 export const bundleFormat = "sema-export";
 export const bundleVersion = 1;
 
