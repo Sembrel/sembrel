@@ -88,6 +88,11 @@ The launcher starts the loopback web service, file watcher, and indexing worker 
 
 Sembrel previews the project-scoped configuration it will write. Approve the change in Sembrel, then trust or approve the entry in the client as required. **Test connection** checks the isolated launcher. A native client handshake and a successful context request are recorded separately.
 
+Managed connections default to Read-only. Choose **Read & contribute** for proposals and memory, or explicitly grant
+**Full access** for time-limited or persistent delegated knowledge edits. Grants are local, repository-scoped and
+revocable. Review [the MCP tool families and permission matrix](docs/mcp-operations.md) before delegating.
+
+
 | Client | Documented preview evidence |
 | --- | --- |
 | Claude Code | Project entry showed pending approval. A scratch local entry completed a real MCP handshake. |

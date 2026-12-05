@@ -21,6 +21,27 @@ files and 92% of intent. The ranking weights and holdout tasks were unchanged. T
 was 58% for lexical and 86% for structural retrieval. The local model was unavailable, so hybrid retrieval was not measured.
 Duplicate suggestions in Change review use deterministic name and route matching and remain separate from retrieval evaluation.
 
+## Delegated MCP operations (2026-12-05)
+
+The structural runs retained 86% essential-file recall and 92% intent recall at 1,800 tokens and 81% / 92% at
+800 tokens. The corresponding structural holdout recall was 86% / 100% and 82% / 100%. Lexical holdout
+essential-file recall was 58% at both budgets. Average structural tuning context was 1,407 tokens at 1,800 and
+789 at 800. No complete local model was available for the hybrid run. The offline agent harness checked seven
+tasks in five conditions without contacting a coding agent.
+
+In an SDK loopback on a small disposable indexed repository, serialized catalog results were 16,344 bytes for
+21 read-only tools, 29,608 bytes for 32 contribution tools and 35,830 bytes for 34 full-access tools. A compact
+briefing response was 2,193 bytes and a single indexed range response was 362 bytes, including MCP result envelopes.
+These figures are serialized sizes, not provider token or cost measurements.
+
+Local point measurements used SQLite and synthetic repositories. After caching duplicate tokenization and scoping
+maintenance candidates, the 20,000-concept run took 58.52 ms for a 12-item page at offset 8,000, 9.65 ms for an
+overview, and 95.35 ms for bounded maintenance across up to 300 candidates. Process RSS was 146 MiB, including the
+Node runtime. A 12-change batch preview took 16.34 ms and application took 15.21 ms. A small verification
+investigation took 4.02 ms. A staged one-file refresh finished in 101.63 ms, including an unrelated 8.04 ms
+knowledge transaction during staging. The unrelated concept survived publication and reading the invalidated
+verification record took 0.84 ms. These are single-run timings, not throughput or tail-latency estimates.
+
 ## Sema self-evaluation regression (2026-12-03)
 
 Sema's own row fell from 100% (85 files) to 93% (108) and 87% (120) as the repository grew. Investigation found three causes:

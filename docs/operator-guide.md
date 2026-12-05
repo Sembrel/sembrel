@@ -102,6 +102,15 @@ restart or reload the client and ask it to call `get_server_info`. Then supply t
 from its last verified findings. Ask it to recheck cited paths against the current index before recording findings or
 submitting proposals. You control which findings to record and which proposals to approve.
 
+### Delegate local knowledge management
+
+Open **Connections → Agents → Change permissions** for a managed client. Choose **Full access** and a duration, review
+the repository and capability summary, and select **Grant full access**. Reload the client and call get_server_info.
+Use manage_knowledge previews before applying batches. Use **Protect from agents** in concept detail for requirements
+or decisions that require human edits. Inspect receipts and eligible undo actions in **Change review → History**.
+To revoke access, switch the connection to Read-only or Read & contribute, or disconnect it. See the
+[full MCP tool matrix](mcp-operations.md) for scope and analysis limits.
+
 ### Curate pending proposals
 
 In **Change review → Inbox**, open a proposal and select **Edit**. Use **Observed implementation** for a source-backed

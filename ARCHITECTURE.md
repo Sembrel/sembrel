@@ -32,6 +32,13 @@ Remote MCP credentials are per repository, hashed, expiring, `read` or `propose`
 them: a credential stops authenticating if its creator leaves the workspace, and `propose` degrades to `read` if the creator
 becomes a viewer. stdio access is trusted as the local OS user.
 
+Managed local full access is tied to a repository, adapter, grantor, and generation, with optional expiry.
+Each delegated mutation rechecks the grant and admin membership inside the SQLite write transaction. Revocation
+serializes with the writer; expiry is checked before commit. The grant is excluded from portable exports, while
+protected concepts, receipts, and undo history are preserved. Preview executes database-only changes in a savepoint
+and rolls them back. Apply binds the normalized changes, request, versions, evidence and generation to the preview.
+Human draft records and short-lived form leases prevent delegated review conflicts. See [MCP operations](docs/mcp-operations.md).
+
 ## Project appearance
 
 The repository row keeps its source name, path, and ID. A separate appearance record stores an optional display name,
@@ -61,8 +68,9 @@ attributed revision without review. Formatting-only changes refresh evidence sil
 
 Agent submissions (`capture_proposals`: new entities and links; `semantic_claims`: interpretations and discrepancies;
 `proposals`: wording changes; `work_records`: completed work) record the actor (`Agent via <credential or stdio> · <client>`)
-and cite indexed sources resolved to a blob and commit or content snapshot. Nothing an agent submits changes the model until a member accepts it,
-and accepted agent entities start `unverified`.
+and cite indexed sources resolved to a blob and commit or content snapshot. Ordinary contributions require a human review decision.
+An explicitly authorized local full-access delegate may apply eligible changes, with separate audit provenance. Delegated
+entities and edited intent start unverified. Change one repository’s established requirements through its own review flow.
 
 ## Local sources and continuous indexing
 

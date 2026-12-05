@@ -120,3 +120,10 @@ client. No paid model calls or live validation against private repositories were
 - [ ] Cross-repository MCP grants, richer journey/API-contract views, and Linear OAuth plus event-driven refresh where needed.
 - [ ] Hosted scale-out: async `Store` for PostgreSQL, shared rate limiting, job supervision and alerting, data retention policies, OAuth-based remote MCP.
 - [ ] Accessibility review with assistive technology; keyboard focus management across all dialogs and menus.
+
+### Delegated knowledge operations
+
+- [x] Explicit local full-access grants, expiry, revocation, protected concepts, human draft reservations and atomic batches.
+- [x] Bounded indexed source and architectural inspection, delegated review, enrichment receipts and guarded individual undo.
+- [ ] Evaluate local embedding-assisted duplicate ranking, cross-file semantic references, and richer historical file manifests.
+- [ ] Develop safe compensating undo for merges and proposal decisions; keep human intervention for conflicts.
