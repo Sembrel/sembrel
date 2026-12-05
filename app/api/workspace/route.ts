@@ -1,3 +1,4 @@
+import { acceptEvidenceUpdates, curateInput, curateProposal, readProposalEvidence } from "../../../core/curation.ts";
 import { workspaceInvestigationRequest, workspaceKnowledgeCoverage } from "../../../core/coverage.ts";
 import { briefingBudgetInput, projectBriefing } from "../../../core/briefing.ts";
 import { handoffStatus, sessionContext, sessionReadInput } from "../../../core/session-input.ts";
@@ -98,6 +99,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("review"), workspace, id: idInput, status: z.enum(["accepted", "dismissed"]), editVersion: z.number().int().nonnegative() }),
   z.object({ action: z.literal("schedule-proposal"), workspace, id: idInput, defer: z.boolean() }),
   z.object({ action: z.literal("edit-proposal"), workspace, id: idInput, editVersion: z.number().int().nonnegative(), patch: agentPatch }),
+  z.object({ action: z.literal("curate-proposal"), workspace, fields: curateInput }),
+  z.object({ action: z.literal("proposal-evidence"), workspace, kind: curateInput.shape.kind, id: idInput,
+    index: z.number().int().nonnegative().max(40), reviewed: z.boolean() }),
+  z.object({ action: z.literal("accept-evidence-updates"), workspace, items: bulkInput.shape.proposals }),
   z.object({ action: z.literal("review-capture"), workspace, id: idInput, accept: z.boolean() }),
   z.object({ action: z.literal("evidence"), ...citationInput }),
   z.object({ action: z.literal("local-source"), ...citationInput, operation: z.enum(["compare", "reveal", "code", "cursor"]) }),
@@ -166,7 +171,7 @@ const repositoryRole: Partial<Record<Body["action"], Role>> = {
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",
   "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer",
   create: "member", edit: "member", verify: "member", link: "member", review: "member",
-  "schedule-proposal": "member", "edit-proposal": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
+  "schedule-proposal": "member", "edit-proposal": "member", "curate-proposal": "member", "proposal-evidence": "viewer", "accept-evidence-updates": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
   "semantic-review": "member", task: "viewer", "mcp-diagnostic": "member", "issue-mcp-credential": "viewer",
   "project-icons": "viewer", "rescan-project-icons": "admin", "project-appearance": "admin", "local-agents": "admin", "agent-preview": "admin", "agent-apply": "admin",
   "local-source": "viewer", "reveal-project": "viewer",
@@ -504,6 +509,15 @@ async function handle(body: Body, principal: User, token: string | undefined) {
         authorizeTeam(store, principal, body.team, "admin");
         return store.run("UPDATE feedback SET status='resolved' WHERE id=? AND team_id=?", body.id, body.team).changes;
       }
+      case "proposal-evidence": return readProposalEvidence(store, body.workspace, body.kind, body.id, body.index, body.reviewed);
+      case "curate-proposal": return store.transaction(() => {
+        authorizeRepository(store, principal, body.workspace, "member");
+        const result = curateProposal(store, body.workspace, actor, body.fields);
+        if (result.outcome) audit(store, store.workspace(body.workspace).team, actor, `proposal.${result.outcome}`, body.fields.id,
+          { kind: body.fields.kind, result: result.resultId, changed: Object.keys(result.original).filter(key => result.original[key] !== result.reviewed[key]) });
+        return result;
+      });
+      case "accept-evidence-updates": return acceptEvidenceUpdates(store, body.workspace, body.items);
       case "edit-proposal": return editProposal(store, body.workspace, body.id, body.editVersion, body.patch);
       case "review-capture": {
         const result = reviewCapture(store, body.workspace, actor, body.id, body.accept);

@@ -256,7 +256,7 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     description: "Queue a revised description or expected behavior of an existing entity for human review. Never edits approved intent directly.",
     inputSchema: { entity: reference, summary: z.string().trim().min(1).max(500), expected: z.string().max(8_000).optional(),
       description: z.string().max(8_000).optional() }, annotations: proposal,
-  }, ({ entity, summary, ...patch }) => submit(store => propose(store, workspace, locate(store, workspace, entity).id, `${summary} — ${actor()}`.slice(0, 500), patch)));
+  }, ({ entity, summary, ...patch }) => submit(store => propose(store, workspace, locate(store, workspace, entity).id, `${summary} — ${actor()}`.slice(0, 500), patch, actor())));
   server.registerTool("propose_entity", {
     description: "Propose new product knowledge (feature, system, requirement, or decision) discovered while working. Cite indexed source paths. Reviewed by a person before it exists.",
     inputSchema: entityProposalInput.shape, annotations: proposal,

@@ -7,13 +7,14 @@ import { readBlobs, blobSize } from "./git.ts";
 import type { GitFile } from "./git.ts";
 import { currentLocalFile, liveSource, localName, localSelection } from "./local-source.ts";
 import type { LocalSelection } from "./local-source.ts";
-import { concerns, kinds, searchKnowledge } from "./model.ts";
-import type { Entity, Finding, Proposal } from "./model.ts";
+import { concerns, evidenceOnly, kinds, searchKnowledge } from "./model.ts";
+import type { Entity, Finding, Proposal, Source, Workspace } from "./model.ts";
 import { sampleFiles } from "./sample.ts";
 import { committedSource } from "./source.ts";
 import type { SourceIndex } from "./source.ts";
 import type { Store } from "./store.ts";
 import { record } from "./usage.ts";
+import { activeEnrichmentRun, pendingReviewCounts, requireDraftReview } from "./review-records.ts";
 
 export const idInput = z.string().min(1).max(100);
 const nameInput = z.string().trim().min(1).max(120);
@@ -270,7 +271,7 @@ export function syncRepo(store: Store, workspaceId: string, options: { live?: bo
   });
 }
 
-function assertParent(store: Store, workspace: string, id: string, parentId: string | null) {
+export function assertParent(store: Store, workspace: string, id: string, parentId: string | null) {
   const visited = new Set([id]);
   while (parentId) {
     if (visited.has(parentId)) throw new Error("That parent would create a hierarchy cycle.");
@@ -327,11 +328,11 @@ export function setLink(store: Store, workspace: string, from: string, to: strin
     const result = remove
       ? store.run("DELETE FROM relationships WHERE workspace_id=? AND source_id=? AND target_id=? AND label=? AND origin='manual'", workspace, from, to, label)
       : store.run("INSERT OR IGNORE INTO relationships VALUES (?,?,?,?, 'manual')", workspace, from, to, label);
-    if (result.changes) store.writeEntity(workspace, revised(source), `${remove ? "Removed" : "Added"} ${label} relationship → ${target.name}`);
+    if (result.changes) store.writeEntity(workspace, revised(source), `${remove ? "Removed" : "Added"} ${label} relationship â†’ ${target.name}`);
   });
 }
 
-export function propose(store: Store, workspace: string, id: string, summary: string, input: z.input<typeof agentPatch>) {
+export function propose(store: Store, workspace: string, id: string, summary: string, input: z.input<typeof agentPatch>, actor?: string) {
   const patch = agentPatch.parse(input);
   const reason = z.string().trim().min(1).max(500).parse(summary);
   return store.transaction(() => {
@@ -342,15 +343,19 @@ export function propose(store: Store, workspace: string, id: string, summary: st
     const existing = store.proposals(workspace).find(item =>
       item.entityId === id && item.origin === "agent" && item.status === "pending" && item.baseVersion === entity.version &&
       item.summary === reason && JSON.stringify(item.patch) === JSON.stringify(patch));
-    return existing ?? store.queue(workspace, entity, "agent", reason, patch);
+    if (existing) return existing;
+    const result = store.queue(workspace, entity, "agent", reason, patch);
+    if (actor) store.run("UPDATE proposals SET agent_actor=?, agent_run_id=? WHERE workspace_id=? AND id=?", actor, activeEnrichmentRun(store, workspace, actor), workspace, result.id);
+    return result;
   });
 }
 
-export function review(store: Store, workspace: string, id: string, status: "accepted" | "dismissed", editVersion?: number) {
+export function review(store: Store, workspace: string, id: string, status: "accepted" | "dismissed", editVersion?: number, curated = false) {
   return store.transaction(() => {
     const proposal = store.proposal(workspace, id);
     if (proposal.status === status) return proposal;
     if (proposal.status !== "pending") throw new Error("This proposal is no longer pending.");
+    if (!curated) requireDraftReview(store, workspace, "update", id);
     if (editVersion !== undefined && proposal.editVersion !== editVersion) throw new Error("This proposal was edited. Review it again before deciding.");
     if (status === "accepted") {
       const entity = store.entity(workspace, proposal.entityId);
@@ -360,7 +365,7 @@ export function review(store: Store, workspace: string, id: string, status: "acc
       const patch: Proposal["patch"] = proposal.origin === "repository"
         ? { observed: proposal.patch.observed, sources: proposal.patch.sources }
         : agentPatch.parse(proposal.patch);
-      store.writeEntity(workspace, revised(entity, { ...patch, verification: "unverified" }),
+      store.writeEntity(workspace, revised(entity, { ...patch, verification: evidenceOnly(proposal, entity) ? entity.verification : "unverified" }),
         `Accepted ${proposal.origin} proposal: ${proposal.summary}`);
     }
     store.run("UPDATE proposals SET status=?, deferred_until=NULL WHERE workspace_id=? AND id=?", status, workspace, id);
@@ -383,13 +388,14 @@ export function editProposal(store: Store, workspace: string, id: string, editVe
   return store.transaction(() => {
     const proposal = store.proposal(workspace, id);
     if (proposal.status !== "pending" || proposal.origin !== "agent") throw new Error("Only pending agent proposals can be edited.");
+    requireDraftReview(store, workspace, "update", id);
     if (proposal.editVersion !== editVersion) throw new Error("This proposal changed while you were editing.");
     const entity = store.entity(workspace, proposal.entityId);
     if (entity.version !== proposal.baseVersion) throw new Error("This proposal is based on an older entity revision.");
     if (Object.entries(patch).every(([key, value]) => entity[key as "description" | "expected"] === value)) {
       throw new Error("The proposal does not change any knowledge fields.");
     }
-    store.run("UPDATE proposals SET patch=?, edit_version=edit_version+1 WHERE workspace_id=? AND id=?", JSON.stringify(patch), workspace, id);
+    store.run("UPDATE proposals SET original_patch=COALESCE(original_patch,patch), patch=?, edit_version=edit_version+1 WHERE workspace_id=? AND id=?", JSON.stringify(patch), workspace, id);
     return store.proposal(workspace, id);
   });
 }
@@ -448,11 +454,15 @@ export function compareLocalEvidence(store: Store, workspaceId: string, id: stri
 
 export function readEvidence(store: Store, workspaceId: string, id: string, index: number, proposalId?: string, version?: number) {
   const { workspace, source } = evidenceSource(store, workspaceId, id, index, proposalId, version);
-  const content = retainedEvidence(store, workspaceId, source.blob) ?? (source.snapshot ? undefined : workspace.repo
+  return readIndexedEvidence(store, workspace, source);
+}
+
+export function readIndexedEvidence(store: Store, workspace: Workspace, source: Source) {
+  const content = retainedEvidence(store, workspace.id, source.blob) ?? (source.snapshot ? undefined : workspace.repo
     ? readBlobs(workspace.repo, [{ ...source, size: blobSize(workspace.repo, source.blob) }]).get(source.blob)
     : workspace.demo ? sampleFiles[source.path] : undefined);
   return { ...evidenceExcerpt(source, content), stale: !workspace.demo &&
-    store.get("SELECT blob FROM file_index WHERE workspace_id=? AND path=?", workspaceId, source.path)?.blob !== source.blob };
+    store.get("SELECT blob FROM file_index WHERE workspace_id=? AND path=?", workspace.id, source.path)?.blob !== source.blob };
 }
 
 export function evidenceExcerpt(source: Entity["sources"][number], content: string | undefined) {
@@ -499,9 +509,10 @@ export function impact(store: Store, workspace: string, startIds: string[]) {
 
 export function overview(store: Store, workspace: string) {
   const data = store.data(workspace);
+  const pendingCounts = pendingReviewCounts(store, workspace);
   return { workspace: data.workspace, counts: Object.fromEntries(kinds.map(kind =>
     [kind, data.entities.filter(entity => entity.kind === kind).length])),
-    pending: data.proposals.filter(item => item.status === "pending").length,
+    pending: pendingCounts.total, pendingCounts,
     unverified: data.entities.filter(entity => entity.verification !== "verified").length,
     latestSync: data.syncs[0] ?? null };
 }

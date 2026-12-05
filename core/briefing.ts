@@ -1,3 +1,4 @@
+import { pendingReviewCounts } from "./review-records.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isTestPath } from "./model.ts";
@@ -397,15 +398,15 @@ function readBriefing(store: Store, workspace: string, options: ProjectBriefingO
     const count = Number(row.count);
     return count > rowsPerKind ? [{ id: `more:${kind}`, count: count - rowsPerKind }] : [];
   });
-  const pendingCount = Number(store.get(`SELECT
-    (SELECT count(*) FROM proposals WHERE workspace_id=? AND status='pending') +
-    (SELECT count(*) FROM capture_proposals WHERE workspace_id=? AND status='pending') AS count`, workspace, workspace)?.count ?? 0);
+  const pendingCount = pendingReviewCounts(store, workspace).total;
   const proposals = store.all(`SELECT id, origin, status, substr(summary,1,1800) AS summary,
       created_at AS createdAt, edit_version AS editVersion
     FROM proposals WHERE workspace_id=? AND status='pending'
     UNION ALL SELECT id,'agent',status,substr(summary,1,1800),datetime(created_at/1000,'unixepoch'),0
     FROM capture_proposals WHERE workspace_id=? AND status='pending'
-    ORDER BY createdAt,id LIMIT ?`, workspace, workspace, pendingProposalLimit).map(row => ({
+    UNION ALL SELECT id,'agent',state,substr(claim,1,450),created_at,0
+    FROM semantic_claims WHERE workspace_id=? AND state='pending'
+    ORDER BY createdAt,id LIMIT ?`, workspace, workspace, workspace, pendingProposalLimit).map(row => ({
       id: String(row.id),
       entityId: "",
       origin: row.origin as "repository" | "agent",

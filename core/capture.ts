@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { entityCreate, locate, setLink } from "./service.ts";
-import { concerns, kinds, similarity } from "./model.ts";
+import { concerns, kinds, similarity, tokens } from "./model.ts";
 import type { Entity, Source } from "./model.ts";
 import { citedSource, recordClaim } from "./semantic.ts";
 import type { Store } from "./store.ts";
+import { activeEnrichmentRun, requireDraftReview } from "./review-records.ts";
 
 const text = (max: number) => z.string().trim().max(max);
 const citation = z.object({ path: z.string().min(1).max(4_096), line: z.number().int().min(1).max(1_000_000).optional() });
@@ -25,10 +26,11 @@ export const discrepancyInput = z.object({
   confidence: z.enum(["low", "medium", "high"]).default("medium"),
 });
 
-type EntityPayload = Omit<z.output<typeof entityProposalInput>, "sources" | "parent" | "links"> & {
+export type EntityPayload = Omit<z.output<typeof entityProposalInput>, "sources" | "parent" | "links" | "category"> & {
   sources: Source[]; parentId: string | null; links: { target: string; label: string }[];
+  observed?: string; category?: Entity["category"];
 };
-type LinkPayload = { from: string; to: string; label: string; rationale: string };
+export type LinkPayload = z.output<typeof linkProposalInput>;
 
 export interface CaptureProposal {
   id: string; type: "entity" | "link"; summary: string; actor: string; status: "pending" | "accepted" | "dismissed";
@@ -56,8 +58,7 @@ function insert(store: Store, workspace: string, type: CaptureProposal["type"], 
   const id = fingerprint([type, payload]);
   const existing = store.get("SELECT status FROM capture_proposals WHERE workspace_id=? AND id=?", workspace, id);
   if (!existing) {
-    const run = store.get("SELECT id FROM enrichment_runs WHERE workspace_id=? AND status='open' AND created_by=? ORDER BY created_at DESC LIMIT 1",
-      workspace, actor.slice(0, 160))?.id ?? null;
+    const run = activeEnrichmentRun(store, workspace, actor);
     store.run(`INSERT INTO capture_proposals (workspace_id, id, type, payload, summary, actor, status, result_id, created_at, reviewed_by,
       reviewed_at, run_id, duplicate_of) VALUES (?,?,?,?,?,?, 'pending', NULL, ?, NULL, NULL, ?, ?)`,
     workspace, id, type, JSON.stringify(payload), summary.slice(0, 500), actor.slice(0, 160), Date.now(), run,
@@ -82,18 +83,28 @@ export function captureProposals(store: Store, workspace: string, limit = 100) {
     ORDER BY status='pending' DESC, created_at DESC LIMIT ?`, workspace, limit).map(toCapture);
 }
 
-/** The closest existing entity or pending proposal of the same kind, when it is similar enough to review side by side. */
-export function likelyDuplicate(store: Store, workspace: string, kind: string, name: string, expected: string): CaptureProposal["duplicateOf"] {
+/** Suggests a candidate based on exact route, contained name or same-kind wording. */
+export function likelyDuplicate(store: Store, workspace: string, kind: string, name: string, expected: string, exclude?: string,
+  entities: Iterable<Entity> = store.entities(workspace)): CaptureProposal["duplicateOf"] {
   let best: { score: number; value: NonNullable<CaptureProposal["duplicateOf"]> } | null = null;
   const consider = (score: number, value: NonNullable<CaptureProposal["duplicateOf"]>) => {
     if (score >= 0.6 && (!best || score > best.score)) best = { score, value };
   };
-  for (const entity of store.entities(workspace)) {
-    if (entity.kind !== kind) continue;
-    consider(Math.max(similarity(entity.name, name), expected && entity.expected ? similarity(entity.expected, expected) * 0.95 : 0),
+  const routePattern = /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/[\w./{}\[\]-]+/gi;
+  const routes = new Set((name.match(routePattern) ?? []).map(value => value.toLowerCase()));
+  const query = new Set(tokens(name));
+  for (const entity of entities) {
+    if (entity.archivedAt) continue;
+    const sameRoute = (entity.name.match(routePattern) ?? []).some(value => routes.has(value.toLowerCase()));
+    const candidate = new Set(tokens(entity.name));
+    const containsName = candidate.size >= 3 && [...candidate].every(token => query.has(token));
+    if (entity.kind !== kind && !sameRoute && !containsName) continue;
+    consider(Math.max(sameRoute ? 1 : containsName ? 0.72 : 0, similarity(entity.name, name),
+      expected && entity.expected ? similarity(entity.expected, expected) * 0.95 : 0),
       { id: entity.id, name: entity.name, type: "entity" });
   }
   for (const row of store.all("SELECT id, payload FROM capture_proposals WHERE workspace_id=? AND status='pending' AND type='entity'", workspace)) {
+    if (row.id === exclude) continue;
     const payload = JSON.parse(String(row.payload)) as EntityPayload;
     if (payload.kind !== kind) continue;
     consider(Math.max(similarity(payload.name, name), expected && payload.expected ? similarity(payload.expected, expected) * 0.95 : 0),
@@ -170,31 +181,41 @@ export function workRecords(store: Store, workspace: string, entity?: string, li
     .map(row => ({ ...row, entities: JSON.parse(String(row.entities)), paths: JSON.parse(String(row.paths)) }) as WorkRecord);
 }
 
-export function reviewCapture(store: Store, workspace: string, reviewer: string, id: string, accept: boolean) {
+export function reviewCapture(store: Store, workspace: string, reviewer: string, id: string, accept: boolean,
+  curated?: { payload: EntityPayload | LinkPayload; associate?: string }) {
   return store.transaction(() => {
     const proposal = captureProposal(store, workspace, id);
     if (proposal.status !== "pending") throw new Error("This proposal is no longer pending.");
+    if (!curated) requireDraftReview(store, workspace, "capture", id);
     let result: string | null = null;
     if (accept && proposal.type === "entity") {
-      const payload = proposal.payload as EntityPayload;
+      const payload = (curated?.payload ?? proposal.payload) as EntityPayload;
       entityCreate.parse({ ...payload, parentId: payload.parentId });
       if (payload.parentId) store.entity(workspace, payload.parentId);
       for (const link of payload.links) store.entity(workspace, link.target);
-      if (store.entities(workspace).some(entity => entity.kind === payload.kind && entity.name.toLowerCase() === payload.name.toLowerCase())) {
+      if (!curated?.associate && store.entities(workspace).some(entity => entity.kind === payload.kind && entity.name.toLowerCase() === payload.name.toLowerCase())) {
         throw new Error("An entity with this name already exists. Review the existing knowledge before accepting another proposal.");
       }
       const entity: Entity = { id: randomUUID(), kind: payload.kind, name: payload.name, description: payload.description,
-        expected: payload.expected, observed: "", sources: payload.sources, parentId: payload.parentId, verification: "unverified",
+        expected: payload.expected, observed: payload.observed ?? "", sources: payload.sources, parentId: payload.parentId, verification: "unverified",
         version: 1, updatedAt: new Date().toISOString(), category: payload.category ?? null };
-      store.writeEntity(workspace, entity, `Accepted proposal from ${proposal.actor} (reviewed by ${reviewer}): ${payload.rationale}`.slice(0, 600));
-      for (const link of payload.links) store.run("INSERT OR IGNORE INTO relationships VALUES (?,?,?,?, 'manual')", workspace, entity.id, link.target, link.label);
-      if ("linearIssue" in payload && typeof payload.linearIssue === "string" &&
-        store.get("SELECT 1 FROM linear_issues WHERE team_id=? AND id=? AND removed=0", store.workspace(workspace).team, payload.linearIssue)) {
-        store.run("INSERT OR IGNORE INTO issue_links VALUES (?,?,?,?,?)", workspace, payload.linearIssue, entity.id, reviewer, Date.now());
+      const existing = curated?.associate ? store.entity(workspace, curated.associate) : null;
+      if (existing?.archivedAt) throw new Error("Choose an active concept.");
+      const reason = `Accepted proposal from ${proposal.actor} (reviewed by ${reviewer}): ${payload.rationale}`.slice(0, 600);
+      if (existing) {
+        const sources = [...existing.sources];
+        for (const source of entity.sources) if (!sources.some(item => item.path === source.path && item.blob === source.blob && item.line === source.line)) sources.push(source);
+        store.writeEntity(workspace, { ...existing, sources, updatedAt: entity.updatedAt, version: existing.version + 1 }, reason);
+      } else store.writeEntity(workspace, entity, reason);
+      const target = existing?.id ?? entity.id;
+      for (const link of payload.links) if (target !== link.target) store.run("INSERT OR IGNORE INTO relationships VALUES (?,?,?,?, 'manual')", workspace, target, link.target, link.label);
+      if ("linearIssue" in proposal.payload && typeof proposal.payload.linearIssue === "string" &&
+        store.get("SELECT 1 FROM linear_issues WHERE team_id=? AND id=? AND removed=0", store.workspace(workspace).team, proposal.payload.linearIssue)) {
+        store.run("INSERT OR IGNORE INTO issue_links VALUES (?,?,?,?,?)", workspace, proposal.payload.linearIssue, target, reviewer, Date.now());
       }
-      result = entity.id;
+      result = target;
     } else if (accept) {
-      const payload = proposal.payload as LinkPayload;
+      const payload = (curated?.payload ?? proposal.payload) as LinkPayload;
       setLink(store, workspace, payload.from, payload.to, payload.label, false);
       result = payload.from;
     }

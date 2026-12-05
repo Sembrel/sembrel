@@ -6,6 +6,7 @@ import { setting } from "./env.ts";
 import { GraphMap } from "./graph-delivery.ts";
 import type { SQLInputValue } from "node:sqlite";
 import { migrations, rebuild } from "./migrations.ts";
+import { pendingReviewCounts } from "./review-records.ts";
 import type { Entity, Proposal, Relationship, Revision, SyncRun, Workspace, WorkspaceData } from "./model.ts";
 
 type Row = Record<string, string | number | null>;
@@ -194,7 +195,7 @@ export class Store {
         counts: counts.map(row => ({ kind: String(row.kind) as Entity["kind"], total: Number(row.total) })),
         approved: Number(this.get(`SELECT count(*) AS total FROM entities WHERE workspace_id=? AND kind='requirement'
           AND verification='verified' AND archived_at IS NULL`, workspace)?.total),
-        pending: Number(this.get("SELECT count(*) AS total FROM proposals WHERE workspace_id=? AND status='pending'", workspace)?.total),
+        pending: pendingReviewCounts(this, workspace).total,
         files: Number(this.get("SELECT indexed FROM sync_runs WHERE workspace_id=? ORDER BY id DESC LIMIT 1", workspace)?.indexed ?? 0),
       };
     }, false);

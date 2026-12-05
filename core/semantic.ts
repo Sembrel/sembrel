@@ -1,15 +1,14 @@
 import { setting } from "./env.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { claimCategories, confidenceLabels } from "./model.ts";
 import type { Source } from "./model.ts";
 import type { Store } from "./store.ts";
 import { connection } from "./github/repositories.ts";
 import { GitHub, githubConfig, limitedBody } from "./github/client.ts";
 import { ensureQuota, record as recordUsage, teamOf } from "./usage.ts";
+import { activeEnrichmentRun, requireDraftReview } from "./review-records.ts";
 
-export const claimCategories = ["capability", "business rule", "journey", "boundary", "data model", "access control",
-  "API contract", "dependency", "invariant", "decision", "discrepancy"] as const;
-export const confidenceLabels = ["low", "medium", "high"] as const;
 export const claimInput = z.object({
   category: z.enum(claimCategories), claim: z.string().trim().min(8).max(450), confidence: z.enum(confidenceLabels),
 });
@@ -30,18 +29,20 @@ export interface SemanticClaim extends Claim {
 const fingerprint = (...values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
 const sameSource = (left: Source, right: Source) => left.blob === right.blob && left.path === right.path;
 
-export function semanticClaims(store: Store, workspace: string, entityId: string) {
-  const entity = store.entity(workspace, entityId);
+export function semanticClaims(store: Store, workspace: string, entityId?: string) {
+  const entities = entityId ? [store.entity(workspace, entityId)] : store.entities(workspace, true);
+  const entitiesById = new Map(entities.map(entity => [entity.id, entity]));
   const indexed = store.all("SELECT path,blob FROM file_index WHERE workspace_id=?", workspace);
   const byPath = new Map(indexed.map(row => [String(row.path), String(row.blob)]));
   const canonical = store.workspace(workspace);
   return store.all(`SELECT id, entity_id AS entityId, origin, model, actor, category, claim, confidence, source, evidence,
-    state, created_at AS createdAt FROM semantic_claims WHERE workspace_id=? AND entity_id=? ORDER BY created_at DESC, id`, workspace, entityId)
+    state, created_at AS createdAt FROM semantic_claims WHERE workspace_id=? ${entityId ? "AND entity_id=?" : ""}
+    ORDER BY state='pending' DESC, created_at DESC, id`, workspace, ...(entityId ? [entityId] : []))
     .map(row => {
       const source = JSON.parse(String(row.source)) as Source;
       // With a file index, a claim is current while its cited blob is still the indexed version of that path.
       const stale = canonical.snapshot || (canonical.commit && byPath.size) ? byPath.get(source.path) !== source.blob
-        : !entity.sources.some(item => sameSource(item, source));
+        : !entitiesById.get(String(row.entityId))?.sources.some(item => sameSource(item, source));
       return { ...row, source, stale } as SemanticClaim;
     });
 }
@@ -51,9 +52,9 @@ export function recordClaim(store: Store, workspace: string, entityId: string, s
   actor: string | null = null) {
   const id = fingerprint(entityId, source.path, source.blob, claim.category, claim.claim.trim().toLowerCase(), origin, model).slice(0, 32);
   store.run(`INSERT OR IGNORE INTO semantic_claims(workspace_id,id,entity_id,origin,model,cache_key,category,claim,
-    confidence,source,evidence,state,created_at,actor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?)`,
+    confidence,source,evidence,state,created_at,actor,run_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)`,
   workspace, id, entityId, origin, model, cacheKey, claim.category, claim.claim, claim.confidence, JSON.stringify(source), evidence,
-  new Date().toISOString(), actor);
+  new Date().toISOString(), actor, activeEnrichmentRun(store, workspace, actor));
   return id;
 }
 
@@ -80,15 +81,19 @@ export function proposeInterpretation(store: Store, workspace: string, entityId:
   });
 }
 
-export function reviewInterpretation(store: Store, workspace: string, entityId: string, claimId: string, state: "accepted" | "dismissed") {
+export function reviewInterpretation(store: Store, workspace: string, entityId: string, claimId: string, state: "accepted" | "dismissed",
+  curated?: Claim & { source: Source; evidence: string | null }) {
   return store.transaction(() => {
     const claim = semanticClaims(store, workspace, entityId).find(item => item.id === claimId);
     if (!claim) throw new Error("Interpretation not found.");
     if (claim.state === state) return claim;
-    if (claim.state !== "pending" || (state === "accepted" && claim.stale)) throw new Error("Only current, pending interpretations can be accepted.");
+    if (!curated) requireDraftReview(store, workspace, "interpretation", claimId);
+    if (claim.state !== "pending" || (state === "accepted" && claim.stale && !curated)) throw new Error("Only current, pending interpretations can be accepted.");
+    if (state === "accepted" && curated) store.run(`UPDATE semantic_claims SET category=?, claim=?, confidence=?, source=?, evidence=?
+      WHERE workspace_id=? AND id=?`, curated.category, curated.claim, curated.confidence, JSON.stringify(curated.source), curated.evidence, workspace, claimId);
     store.run("UPDATE semantic_claims SET state=?,reviewed_at=? WHERE workspace_id=? AND id=?",
       state, new Date().toISOString(), workspace, claimId);
-    return { ...claim, state };
+    return { ...claim, ...(state === "accepted" && curated ? { ...curated, stale: false } : {}), state };
   });
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { GitCommitHorizontal } from "lucide-react";
 import { sourceRevisionLabel } from "../core/model.ts";
 import type { Source } from "../core/model.ts";
+import type { ReviewKind } from "../core/review-records.ts";
 import { CopyButton, Dialog } from "./ui.tsx";
 
 export type Request = <T = unknown>(body: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
@@ -15,18 +16,25 @@ type EvidenceState = { path: string; detail?: Evidence; error?: string; request:
 
 export function useEvidence(request: Request) {
   const [evidence, setEvidence] = useState<EvidenceState | null>(null);
-  async function open(path: string, workspace: string, id: string, index: number, proposal?: string, version?: number) {
-    const lookup = { workspace, id, index, proposal, version };
+  async function load(path: string, lookup: EvidenceState["lookup"], body: Record<string, unknown>) {
     const loading = { path, request, lookup };
     setEvidence(loading);
     try {
-      const detail = await request<Evidence>({ action: "evidence", workspace, id, index, proposal, version });
+      const detail = await request<Evidence>(body);
       setEvidence(current => current === loading ? { ...loading, detail } : current);
     } catch (error) {
       setEvidence(current => current === loading ? { ...loading, error: (error as Error).message } : current);
     }
   }
-  return { open, evidence, close: () => setEvidence(null) };
+  function open(path: string, workspace: string, id: string, index: number, proposal?: string, version?: number) {
+    const lookup = { workspace, id, index, proposal, version };
+    return load(path, lookup, { action: "evidence", ...lookup });
+  }
+  function openProposal(path: string, workspace: string, id: string, kind: ReviewKind, index: number, reviewed: boolean) {
+    const lookup = { workspace, id, index };
+    return load(path, lookup, { action: "proposal-evidence", ...lookup, kind, reviewed });
+  }
+  return { open, openProposal, evidence, close: () => setEvidence(null) };
 }
 
 export function EvidenceDialog({ evidence, onClose }: { evidence: EvidenceState; onClose: () => void }) {

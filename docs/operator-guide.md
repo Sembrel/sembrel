@@ -102,6 +102,22 @@ restart or reload the client and ask it to call `get_server_info`. Then supply t
 from its last verified findings. Ask it to recheck cited paths against the current index before recording findings or
 submitting proposals. You control which findings to record and which proposals to approve.
 
+### Curate pending proposals
+
+In **Change review → Inbox**, open a proposal and select **Edit**. Use **Observed implementation** for a source-backed
+fact and the intended-behavior field for a requirement or architectural decision. Expand **Original source evidence**
+to inspect the pinned excerpt while editing. If the source has changed, compare it with the current index and explicitly
+refresh or replace its citation before approving.
+
+Select **Save draft** to continue later or have another reviewer inspect the draft. The comparison shows the original
+submission and human edits. **Reset to original proposal** restores the original values in the form. Save the reset to
+persist it. **Accept with edits** applies the reviewed values and retains the comparison in **History**. New concepts
+and edited intent require separate verification.
+
+To consolidate a proposed discovery, choose **Associate with existing concept** in the editor. Sembrel attaches reviewed
+citations and relationships and keeps the reviewed wording in History. For repository updates, **Accept evidence-only
+updates** rechecks the selected batch against the current index and leaves changed observations for individual review.
+
 Hosted: create a repository-scoped credential in **Agents** and use
 `claude mcp add --transport http sembrel https://HOST/api/mcp --header "Authorization: Bearer $SEMBREL_MCP_TOKEN"` or
 `codex mcp add sembrel --url https://HOST/api/mcp --bearer-token-env-var SEMBREL_MCP_TOKEN`.

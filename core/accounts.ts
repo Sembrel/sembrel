@@ -276,7 +276,7 @@ export function deleteAccount(store: Store, principal: User, confirmation: strin
     const pseudonym = "deleted user";
     for (const [table, column] of [["audit_events", "actor"], ["capture_proposals", "actor"], ["capture_proposals", "reviewed_by"],
       ["work_records", "actor"], ["semantic_claims", "actor"], ["github_repositories", "connected_by"], ["verification_records", "actor"],
-      ["issue_links", "actor"], ["linear_connections", "connected_by"]]) {
+      ["issue_links", "actor"], ["linear_connections", "connected_by"], ["proposal_reviews", "reviewer"], ["proposals", "agent_actor"]]) {
       store.run(`UPDATE ${table} SET ${column}=? WHERE ${column}=?`, pseudonym, principal.login);
     }
     store.run("DELETE FROM feedback WHERE user_id=?", principal.id);

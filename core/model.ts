@@ -19,6 +19,9 @@ export const sourceModeLabel: Record<SourceMode, string> = {
 export const sourceRevisionLabel = ({ commit, snapshot }: { commit?: string | null; snapshot?: string | null }, length = 10) =>
   snapshot ? `Snapshot ${snapshot.replace(/^sha256:/, "").slice(0, length)}` : commit?.slice(0, length);
 
+export const claimCategories = ["capability", "business rule", "journey", "boundary", "data model", "access control",
+  "API contract", "dependency", "invariant", "decision", "discrepancy"] as const;
+export const confidenceLabels = ["low", "medium", "high"] as const;
 export interface Finding {
   key: string;
   kind: Kind;
@@ -85,6 +88,12 @@ export interface Proposal {
   createdAt: string;
   deferredUntil: number | null;
   editVersion: number;
+}
+
+export function evidenceOnly(proposal: Proposal, entity: Entity) {
+  return proposal.origin === "repository" && Boolean(proposal.patch.sources?.length) &&
+    proposal.patch.description === undefined && proposal.patch.expected === undefined &&
+    (proposal.patch.observed === undefined || proposal.patch.observed === entity.observed);
 }
 
 export interface Revision {

@@ -416,4 +416,24 @@ CREATE TABLE agent_handoff_revisions (
 ) STRICT;
 `, `
 ALTER TABLE local_agents ADD COLUMN generation TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE proposals ADD COLUMN original_patch TEXT;
+ALTER TABLE proposals ADD COLUMN agent_actor TEXT;
+ALTER TABLE proposals ADD COLUMN agent_run_id TEXT;
+ALTER TABLE semantic_claims ADD COLUMN run_id TEXT;
+CREATE TABLE proposal_reviews (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN ('capture','update','interpretation')),
+  proposal_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  original TEXT NOT NULL,
+  reviewed TEXT NOT NULL,
+  original_sources TEXT NOT NULL,
+  sources TEXT NOT NULL,
+  reviewer TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  outcome TEXT CHECK(outcome IN ('accepted','dismissed')),
+  result_id TEXT,
+  PRIMARY KEY(workspace_id,kind,proposal_id)
+) STRICT;
 `];

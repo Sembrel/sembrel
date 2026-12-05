@@ -1,5 +1,8 @@
 "use client";
 
+import type { CurationItem } from "../core/curation.ts";
+import type { pendingReviewCounts } from "../core/review-records.ts";
+
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -88,7 +91,7 @@ export interface AppProps {
   indexLimits: { files: number; mib: number };
   config: { script: string; database: string }; github: GitHubViewData; interpretations: SemanticClaim[]; work: WorkRecord[];
   analysis: AnalysisStatus | null; asOf: number; remoteMcp: string | null; agentCredentials: RemoteCredential[];
-  captures: CaptureProposal[]; coverage: ReturnType<typeof requirementCoverage> | null; teamDetails: TeamDetails | null;
+  captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; pendingCounts: ReturnType<typeof pendingReviewCounts> | null; coverage: ReturnType<typeof requirementCoverage> | null; teamDetails: TeamDetails | null;
   usage: ReturnType<typeof usageSummary> | null; signInError: string | null;
   checklist: Completeness | null; maintenance: ReviewDetails | null; milestones: ReturnType<typeof milestones>;
   linear: LinearData | null; feedback: { id: string; kind: string; message: string; context: string; status: string }[];
@@ -409,8 +412,7 @@ export function WorkspaceApp(props: AppProps) {
   const active = navItems.find(item => item.id === view) ?? navItems[0];
   const section = sections.find(group => group.items.some(item => item.id === active.id));
   const entity = data?.entities.find(item => item.id === entityId && item.kind === kind);
-  const pending = (props.largeAtlas?.pending ?? data?.proposals.filter(item => item.status === "pending" && (!item.deferredUntil || item.deferredUntil <= asOf)).length ?? 0) +
-    props.captures.filter(item => item.status === "pending").length;
+  const pending = props.pendingCounts?.total ?? 0;
   const [modal, setModal] = useState<Modal>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -644,14 +646,11 @@ export function WorkspaceApp(props: AppProps) {
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}
          {data && active.id === "changes" && <Changes key={data.workspace.id} data={data} remote={github.connection} jobs={github.jobs} busy={busy}
-           captures={props.captures} canWrite={canWrite} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
+           captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
            mutate={mutate} maintenance={props.maintenance && <Maintenance data={data} details={props.maintenance}
              canWrite={canWrite} busy={busy} error={error} mutate={mutate} />}
-          onCapture={(id, accept) => void mutate({ action: "review-capture", workspace: workspace?.id, id, accept }, () => accept ? "Proposal accepted." : "Proposal dismissed.")}
           onSchedule={(id, defer) => void mutate({ action: "schedule-proposal", workspace: workspace?.id, id, defer },
-            () => defer ? "Deferred for 24 hours." : "Returned to inbox.")}
-          onEdit={(proposal, patch) => mutate({ action: "edit-proposal", workspace: workspace?.id, id: proposal.id,
-            editVersion: proposal.editVersion, patch }, () => "Proposal edited.")} />}
+            () => defer ? "Deferred for 24 hours." : "Returned to inbox.")} />}
         {data && kind && (entityId && !entity ? <Empty title="Entity not found"><Link className="text-button" href={href(kind)}>Browse {kindUi[kind].label.toLowerCase()} <ArrowUpRight size={13} /></Link></Empty>
            : <Explorer key={`${data.workspace.id}:${kind}:${entityId ?? ""}`} data={data} kind={kind} entity={entity} busy={busy} request={request}
              canWrite={canWrite} interpretations={props.interpretations} analysis={props.analysis} work={props.work}

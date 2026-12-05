@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowUpRight, CircleAlert, CircleCheck, CircleDot, Clock3, GitCommitHorizontal, Link2, ScanLine } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowUpRight, CircleAlert, CircleCheck, Clock3, GitCommitHorizontal, Link2, ScanLine } from "lucide-react";
 import type { CaptureProposal } from "../core/capture.ts";
-import { concernLabels, possibleDiscrepancy, sourceRevisionLabel } from "../core/model.ts";
+import { concernLabels, evidenceOnly, possibleDiscrepancy, sourceRevisionLabel } from "../core/model.ts";
 import type { Proposal, WorkspaceData } from "../core/model.ts";
 import type { Connection, JobSummary } from "../core/github/repositories.ts";
 import { EvidenceDialog, useEvidence } from "./evidence.tsx";
@@ -12,26 +12,60 @@ import type { Request } from "./evidence.tsx";
 import { dateLabel, Empty, hrefFor, KindIcon } from "./ui.tsx";
 import type { ReactNode } from "react";
 import type { bulkReview } from "../core/lifecycle.ts";
+import type { CurationItem } from "../core/curation.ts";
+import type { SemanticClaim } from "../core/semantic.ts";
+import type { pendingReviewCounts } from "../core/review-records.ts";
+import { ProposalCuration, ReviewComparison } from "./proposal-curation.tsx";
 import type { Mutate } from "./workspace.tsx";
 
-export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule, onEdit, request, asOf, captures, canWrite, onCapture, mutate, maintenance }: {
+export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule, request, asOf, captures, claimQueue, curation, pendingCounts, canWrite, mutate, maintenance }: {
   data: WorkspaceData; remote: Connection | null; jobs: JobSummary[]; busy: boolean; onSync: () => void;
-  captures: CaptureProposal[]; canWrite: boolean; onCapture: (id: string, accept: boolean) => void;
+  captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; canWrite: boolean;
+  pendingCounts: ReturnType<typeof pendingReviewCounts> | null;
   onReview: (proposal: Proposal, status: "accepted" | "dismissed") => void;
   onSchedule: (id: string, defer: boolean) => void;
-  onEdit: (proposal: Proposal, patch: Pick<Proposal["patch"], "description" | "expected">) => Promise<boolean>;
   request: Request; asOf: number;
   mutate: Mutate; maintenance?: ReactNode;
 }) {
   const { workspace, entities, proposals, syncs, relationships } = data;
   const [tab, setTab] = useState<"Inbox" | "Deferred" | "History">("Inbox");
-  const [editing, setEditing] = useState<string | null>(null);
+  const [dirty, setDirty] = useState<string[]>([]);
+  const markDirty = useCallback((id: string, active: boolean) => {
+    setDirty(previous => active ? (previous.includes(id) ? previous : [...previous, id]) : previous.filter(value => value !== id));
+  }, []);
+  useEffect(() => {
+    if (!dirty.length) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const guardLink = (event: MouseEvent) => {
+      const link = (event.target as Element).closest?.("a[href]");
+      if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && link.getAttribute("target") !== "_blank" &&
+        !window.confirm("Leave Change review and discard unsaved edits?")) {
+        event.preventDefault(); event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", guardLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", guardLink, true);
+    };
+  }, [dirty.length]);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkErrors, setBulkErrors] = useState<string[]>([]);
   const evidence = useEvidence(request);
   const pending = proposals.filter(proposal => proposal.status === "pending" && (!proposal.deferredUntil || proposal.deferredUntil <= asOf));
   const deferred = proposals.filter(proposal => proposal.status === "pending" && (proposal.deferredUntil ?? 0) > asOf);
   const reviewed = proposals.filter(proposal => proposal.status !== "pending");
+  const reviewItems = new Map(curation.map(item => [item.kind + ":" + item.id, item]));
+  const editor = (kind: CurationItem["kind"], id: string, editVersion?: number, disabled?: boolean) => {
+    const item = reviewItems.get(kind + ":" + id);
+    return item && <ProposalCuration item={item} entities={entities} workspace={workspace.id} canWrite={canWrite}
+      request={request} onDirty={markDirty} editVersion={editVersion} disabled={disabled} />;
+  };
+  const history = (kind: CurationItem["kind"], id: string) => {
+    const item = reviewItems.get(kind + ":" + id);
+    return item?.record && <ReviewComparison item={item} record={item.record} entities={entities} workspace={workspace.id} request={request} />;
+  };
   const lookup = new Map(entities.map(entity => [entity.id, entity]));
   const captureEntity = (item: CaptureProposal) => item.type === "entity" && "kind" in item.payload ? item.payload : null;
   const select = (id: string, title: string) => canWrite && tab === "Inbox" &&
@@ -61,7 +95,7 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
     const pull = commit ? jobs.find(job => job.commit === commit && job.pull)?.pull : undefined;
     return <article className="proposal" key={proposal.id}>
       <div className="proposal-heading"><Link href={hrefFor(workspace.id, entity.kind, entity.id)}><KindIcon kind={entity.kind} />{entity.name}</Link>
-        <span className="proposal-origin">{proposal.origin}</span></div>
+        <span className="proposal-origin">{evidenceOnly(proposal, entity) ? "Evidence only" : proposal.origin}</span></div>
       <p>{proposal.summary}</p>
       {discrepancy && <div className="discrepancy"><CircleAlert size={14} />{discrepancy}</div>}
       {conflicts.map(({ requirement, warning }) => <div className="discrepancy linked-discrepancy" key={requirement.id}>
@@ -88,31 +122,22 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
             onClick={() => void evidence.open(source.path, workspace.id, entity.id, sourceIndex, index ? proposal.id : undefined)}>
             <code>{source.path}:{source.line} · {source.blob.slice(0, 8)}</code><ArrowUpRight size={12} /></button>) : "None"}</div>)}
       </div></div>}
-      {editing === proposal.id && <form className="proposal-edit" onSubmit={async event => {
-        event.preventDefault();
-        const values = new FormData(event.currentTarget);
-        const patch = { description: values.has("description") ? String(values.get("description")) : undefined,
-          expected: values.has("expected") ? String(values.get("expected")) : undefined };
-        if (await onEdit(proposal, patch)) setEditing(null);
-      }}>
-        {proposal.patch.description !== undefined && <label>Description<textarea name="description" defaultValue={proposal.patch.description} rows={3} maxLength={8000} /></label>}
-        {proposal.patch.expected !== undefined && <label>Expected behavior<textarea name="expected" defaultValue={proposal.patch.expected} rows={3} maxLength={8000} /></label>}
-        <div className="action-row"><button className="button" type="button" onClick={() => setEditing(null)}>Cancel</button>
-          <button className="button primary" disabled={busy}>Save proposal</button></div>
-      </form>}
+      {proposal.origin === "agent" && editor("update", proposal.id, proposal.editVersion, stale)}
       <footer><span>{stale ? "Based on an older revision" : tab === "Deferred" && proposal.deferredUntil
         ? `Until ${dateLabel(new Date(proposal.deferredUntil).toISOString())}` : dateLabel(proposal.createdAt)}</span>
          {canWrite && <div className="action-row">
-           {select(proposal.id, entity.name)}
-          <button className="button" disabled={busy} onClick={() => onSchedule(proposal.id, tab !== "Deferred")}><Clock3 size={14} />{tab === "Deferred" ? "Return" : "Defer"}</button>
-          {proposal.origin === "agent" && !stale && editing !== proposal.id && <button className="button" disabled={busy} onClick={() => setEditing(proposal.id)}>Edit proposal</button>}
-          <button className="button" disabled={busy} onClick={() => onReview(proposal, "dismissed")}>Dismiss</button>
-          <button className="button primary" disabled={busy || stale || editing === proposal.id} onClick={() => onReview(proposal, "accepted")}><CircleCheck size={15} /> Accept update</button></div>}</footer>
+          {proposal.origin === "repository" && select(proposal.id, entity.name)}
+          <button className="button" disabled={busy || dirty.includes("update:" + proposal.id)} onClick={() => onSchedule(proposal.id, tab !== "Deferred")}><Clock3 size={14} />{tab === "Deferred" ? "Return" : "Defer"}</button>
+          {proposal.origin === "repository" && <>
+            <button className="button" disabled={busy} onClick={() => onReview(proposal, "dismissed")}>Dismiss</button>
+            <button className="button primary" disabled={busy} onClick={() => onReview(proposal, "accepted")}><CircleCheck size={15} /> Accept update</button>
+          </>}</div>}</footer>
     </article>;
   }
   function renderCapture(item: CaptureProposal) {
     const payload = item.payload as Record<string, unknown>;
-     const entityPayload = captureEntity(item);
+    const entityPayload = captureEntity(item);
+    const duplicate = reviewItems.get("capture:" + item.id)?.duplicate;
     const link = item.type === "link" ? payload as { from: string; to: string; label: string; rationale: string } : null;
     return <article className="proposal capture" key={item.id}>
       <div className="proposal-heading"><span className="capture-title">{entityPayload ? <KindIcon kind={entityPayload.kind} /> : <Link2 size={14} />}
@@ -120,19 +145,17 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
         <span className="proposal-origin" title="Submitted through MCP">{item.actor}</span></div>
        <p>{entityPayload?.rationale ?? link?.rationale}</p>
        {entityPayload?.category && <p className="section-meta">{concernLabels[entityPayload.category]}</p>}
-       {item.duplicateOf && <div className="discrepancy"><CircleAlert size={14} /><span>Possible duplicate: {item.duplicateOf.type === "entity" && lookup.has(item.duplicateOf.id)
-         ? <Link href={hrefFor(workspace.id, lookup.get(item.duplicateOf.id)?.kind, item.duplicateOf.id)}>{item.duplicateOf.name}</Link> : item.duplicateOf.name}</span></div>}
+       {duplicate && <div className="discrepancy"><CircleAlert size={14} /><span>Possible duplicate: {duplicate.type === "entity" && lookup.has(duplicate.id)
+         ? <Link href={hrefFor(workspace.id, lookup.get(duplicate.id)?.kind, duplicate.id)}>{duplicate.name}</Link> : duplicate.name}</span></div>}
       {entityPayload && <>
         {entityPayload.description && <div className="proposal-field"><strong>Description</strong><div className="capture-text">{entityPayload.description}</div></div>}
         {entityPayload.expected && <div className="proposal-field"><strong>{entityPayload.kind === "decision" ? "Decision" : "Expected behavior"}</strong><div className="capture-text">{entityPayload.expected}</div></div>}
-        {(entityPayload.sources.length > 0 || entityPayload.links.length > 0 || entityPayload.parentId) && <div className="proposal-impact">
-          {entityPayload.sources.map(source => <code key={source.path}>{source.path}:{source.line}</code>)}
+        {(entityPayload.links.length > 0 || entityPayload.parentId) && <div className="proposal-impact">
           {entityPayload.parentId && <span>under {lookup.get(entityPayload.parentId)?.name}</span>}
           {entityPayload.links.map(edge => <span key={edge.target}>{edge.label} {lookup.get(edge.target)?.name}</span>)}</div>}
       </>}
-      <footer><span>{dateLabel(new Date(item.createdAt).toISOString())} · becomes unverified knowledge when accepted</span>
-         {canWrite && <div className="action-row">{select(item.id, item.summary)}<button className="button" disabled={busy} onClick={() => onCapture(item.id, false)}>Dismiss</button>
-          <button className="button primary" disabled={busy} onClick={() => onCapture(item.id, true)}><CircleCheck size={15} /> Accept</button></div>}</footer>
+      {editor("capture", item.id)}
+      <footer><span>{dateLabel(new Date(item.createdAt).toISOString())} ? New concepts start unverified</span></footer>
     </article>;
   }
    const agentQueue = captures.filter(item => item.status === "pending");
@@ -142,12 +165,25 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
      if (group) group.push(item); else agentGroups.set(item.runId, [item]);
    }
    const selectedProposals = pending.filter(item => selected.includes(item.id));
-   const selectedCaptures = agentQueue.filter(item => selected.includes(item.id));
-   const count = selectedProposals.length + selectedCaptures.length;
+   const queuedClaims = claimQueue.filter(claim => claim.state === "pending");
+   const reviewedClaims = claimQueue.filter(claim => claim.state !== "pending");
+   const evidenceUpdates = pending.filter(proposal => {
+     const entity = lookup.get(proposal.entityId);
+     return entity && evidenceOnly(proposal, entity);
+   });
+   const count = selectedProposals.length;
+   const evidenceBulk = () => {
+     if (!window.confirm(`Accept ${Math.min(200, evidenceUpdates.length)} evidence-only updates? Each will be checked again before it is applied.`)) return;
+     void mutate<ReturnType<typeof bulkReview>>({ action: "accept-evidence-updates", workspace: workspace.id,
+       items: evidenceUpdates.slice(0, 200).map(({ id, editVersion }) => ({ id, editVersion })) }, result => {
+         setBulkErrors(result.failed.map(item => item.error));
+         return `${result.applied} evidence updates accepted.`;
+       });
+   };
    function decide(accept: boolean) {
-     if (!count || (accept && selectedCaptures.some(item => item.duplicateOf))) return;
+     if (!count) return;
      void mutate<ReturnType<typeof bulkReview>>({ action: "bulk-review", workspace: workspace.id, fields: {
-       proposals: selectedProposals.map(({ id, editVersion }) => ({ id, editVersion })), captures: selectedCaptures.map(({ id }) => id), accept,
+       proposals: selectedProposals.map(({ id, editVersion }) => ({ id, editVersion })), accept,
      } }, result => {
        setSelected(result.failed.map(item => item.id));
        setBulkErrors(result.failed.map(item => item.error));
@@ -159,28 +195,40 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
       <h1>Changes</h1><p>Review implementation changes and proposed edits before they become knowledge.</p></div>
       {remote ? <Link className="button" href={hrefFor(workspace.id, "github")}><ScanLine size={15} /> Sync activity</Link>
         : workspace.repo && canWrite && <button className="button primary" disabled={busy} onClick={onSync}><ScanLine size={15} />{busy ? "Checking…" : "Check for changes"}</button>}</div>
-    <div className="changes-grid"><section><div className="section-heading"><div><h2>Review inbox</h2><p>Repository evidence and suggestions from agents.</p></div><span className="section-meta">{pending.length + agentQueue.length} pending</span></div>
+    <div className="changes-grid"><section><div className="section-heading"><div><h2>Review inbox</h2><p>{pendingCounts?.repository ?? 0} repository · {pendingCounts?.agent ?? 0} agent{pendingCounts?.provider ? ` · ${pendingCounts.provider} provider` : ""}</p></div><span className="section-meta">{pendingCounts?.total ?? 0} pending</span></div>
       <div className="filters review-tabs" aria-label="Review queue">{(["Inbox", "Deferred", "History"] as const).map(label =>
-        <button key={label} aria-label={label} aria-pressed={label === tab} onClick={() => { setEditing(null); setTab(label); }}>
-          {label} <span aria-hidden="true">{label === "Inbox" ? pending.length + agentQueue.length : label === "Deferred" ? deferred.length
-            : reviewed.length + captures.filter(item => item.status !== "pending").length}</span></button>)}</div>
+        <button key={label} aria-label={label} aria-pressed={label === tab} onClick={() => { if (label === tab || (dirty.length && !window.confirm("Discard unsaved edits and change tabs?"))) return; setDirty([]); setTab(label); }}>
+          {label} <span aria-hidden="true">{label === "Inbox" ? (pendingCounts?.total ?? 0) - (pendingCounts?.deferred ?? 0) : label === "Deferred" ? pendingCounts?.deferred ?? 0
+            : reviewed.length + reviewedClaims.length + captures.filter(item => item.status !== "pending").length}</span></button>)}</div>
+       {tab === "Inbox" && canWrite && evidenceUpdates.length > 0 && <div className="list-toolbar"><span>Source references changed. Observed behavior is unchanged.</span>
+         <button className="button" disabled={busy} onClick={evidenceBulk}>Accept {Math.min(200, evidenceUpdates.length)} evidence-only updates</button></div>}
        {tab === "Inbox" && count > 0 && <div className="list-toolbar"><span>{count} selected</span><div className="action-row">
          <button className="button" disabled={busy} onClick={() => decide(false)}>Dismiss selected</button>
-         <button className="button primary" disabled={busy || selectedCaptures.some(item => item.duplicateOf)} onClick={() => decide(true)}>Accept selected</button>
-       </div>{selectedCaptures.some(item => item.duplicateOf) && <small>Review possible duplicates individually before accepting.</small>}</div>}
+         <button className="button primary" disabled={busy} onClick={() => decide(true)}>Accept selected</button>
+       </div></div>}
        {tab === "Inbox" && bulkErrors.length > 0 && <ul className="error message" role="alert">{bulkErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
        {tab === "Inbox" && [...agentGroups].map(([run, items]) => <div key={run ?? "ungrouped"} className="proposal-list capture-list">
          <h3 className="queue-heading">{run ? `Enrichment run ${run.slice(0, 8)}` : "New knowledge"} · {items.length}</h3>{items.map(renderCapture)}</div>)}
+      {tab === "Inbox" && queuedClaims.length > 0 && <div className="proposal-list capture-list"><h3 className="queue-heading">Interpretations · {queuedClaims.length}</h3>
+        {queuedClaims.map(claim => <article className="proposal" key={claim.id}>
+          <div className="proposal-heading"><strong>{lookup.get(claim.entityId)?.name ?? "Interpretation"}</strong><span className="proposal-origin">{claim.category}</span></div>
+          <p>{claim.claim}</p>{claim.actor && <p className="section-meta">{claim.actor}</p>}
+          {editor("interpretation", claim.id)}</article>)}</div>}
       {tab === "Inbox" && (pending.length ? <div className="proposal-list">{agentQueue.length > 0 && <h3 className="queue-heading">Updates to existing knowledge · {pending.length}</h3>}
         {pending.map(renderProposal)}</div>
-        : !agentQueue.length && <Empty title="You’re caught up">New proposals appear here when a source changes or an agent suggests knowledge.</Empty>)}
+        : !agentQueue.length && !queuedClaims.length && <Empty title="You’re caught up">New proposals appear here when a source changes or an agent suggests knowledge.</Empty>)}
       {tab === "Deferred" && (deferred.length ? <div className="proposal-list">{deferred.map(renderProposal)}</div>
         : <Empty title="Nothing deferred">Deferred proposals return to the inbox after 24 hours.</Empty>)}
-       {tab === "History" && (reviewed.length || captures.some(item => item.status !== "pending") ? <section><div className="section-heading"><div><h2>Review history</h2><p>Previously reviewed or replaced proposals.</p></div></div>
-        <div className="outlined review-history">{reviewed.map(proposal => <div key={proposal.id}><CircleDot size={15} />
-           <span><strong>{lookup.get(proposal.entityId)?.name}</strong><small>{proposal.summary}</small></span><span className="proposal-origin">{proposal.status}</span></div>)}
-           {captures.filter(item => item.status !== "pending").map(item => <div key={item.id}><CircleDot size={15} />
-             <span><strong>{item.summary}</strong><small>{item.actor}</small></span><span className="proposal-origin">{item.status}</span></div>)}</div>
+       {tab === "History" && (reviewed.length || reviewedClaims.length || captures.some(item => item.status !== "pending") ? <section><div className="section-heading"><div><h2>Review history</h2><p>Previously reviewed or replaced proposals.</p></div></div>
+        <div className="proposal-list">{reviewed.map(proposal => <article className="proposal" key={proposal.id}>
+          <div className="proposal-heading"><strong>{lookup.get(proposal.entityId)?.name}</strong><span className="proposal-origin">{proposal.status}</span></div>
+          <p>{proposal.summary}</p>{history("update", proposal.id)}</article>)}
+          {captures.filter(item => item.status !== "pending").map(item => <article className="proposal" key={item.id}>
+            <div className="proposal-heading"><strong>{item.summary}</strong><span className="proposal-origin">{item.status}</span></div>
+            <p>{item.actor}</p>{history("capture", item.id)}</article>)}
+          {reviewedClaims.map(claim => <article className="proposal" key={claim.id}>
+            <div className="proposal-heading"><strong>{lookup.get(claim.entityId)?.name ?? "Interpretation"}</strong><span className="proposal-origin">{claim.state}</span></div>
+            <p>{claim.claim}</p>{history("interpretation", claim.id)}</article>)}</div>
       </section> : <Empty title="No review history">Reviewed proposals will appear here.</Empty>)}
      </section><aside className="changes-rail">{maintenance}<div className="rail-card sync-history"><div className="rail-label"><GitCommitHorizontal size={16} /><h2>Indexed snapshots</h2></div>
       {!syncs.length && <p>{workspace.demo ? "The sample workspace has no connected Git repository." : "No snapshot has been indexed."}</p>}
