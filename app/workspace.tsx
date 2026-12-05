@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, Command, CornerDownLeft,
   Database, Download, Link2, MessageSquare, FileCheck2, Focus, FolderGit2, GitBranch, Github, GitPullRequest, LayoutGrid, LockKeyhole, LogOut,
-  Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, X } from "lucide-react";
+  Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, Waypoints, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Team, User } from "../core/accounts.ts";
@@ -28,6 +28,7 @@ import { Account } from "./account.tsx";
 import { Changes } from "./changes.tsx";
 import { KnowledgeCoverage } from "./knowledge-coverage.tsx";
 import { CoverageView } from "./coverage.tsx";
+import { CodeUnderstanding } from "./code-understanding.tsx";
 import { EntityForm, Explorer } from "./explorer.tsx";
 import { GitHubView } from "./github.tsx";
 import type { GitHubViewData } from "./github.tsx";
@@ -63,6 +64,7 @@ const sections: { heading: string | null; items: NavItem[] }[] = [
     { id: "project-context", label: "Project context", icon: BookOpen, repo: true }] },
   { heading: "Review", items: [{ id: "changes", label: "Change review", icon: GitPullRequest, repo: true, key: "c" },
     { id: "coverage", label: "Coverage", icon: FileCheck2, repo: true, key: "v" },
+    { id: "understanding", label: "Understanding", icon: Waypoints, repo: true, key: "u" },
   ] },
   { heading: "Connect", items: [
     { id: "github", label: "GitHub", icon: Github, repo: false },
@@ -642,6 +644,7 @@ export function WorkspaceApp(props: AppProps) {
           {props.coverage && <CoverageView data={data} coverage={props.coverage} />}
           <KnowledgeCoverage key={data.workspace.id} workspace={data.workspace.id} />
         </>}
+        {data && active.id === "understanding" && <CodeUnderstanding key={data.workspace.id} workspace={data.workspace.id} />}
          {workspace && active.id === "integrations" && <Integrations key={workspace.id} workspace={workspace} config={props.config} request={request}
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}

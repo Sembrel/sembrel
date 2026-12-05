@@ -80,9 +80,13 @@ function checkSources(store: Store, workspace: string, refs: Source[]) {
   }
 }
 
-function requireVersion(store: Store, workspace: string, id: string, expected: number, archived = false) {
+// `starts` maps entities already touched in this batch to the stored revision seen at first touch, so later changes
+// may cite that external starting revision (or the current one) without chasing revisions the batch itself produced.
+function requireVersion(store: Store, workspace: string, id: string, expected: number, starts: Map<string, number>, archived = false) {
   const entity = store.entity(workspace, id, archived);
-  if (entity.version !== expected) throw new Error("Concept revision changed. Inspect it and preview again.");
+  const start = starts.get(id);
+  if (entity.version !== expected && !(start !== undefined && expected === start)) throw new Error("Concept revision changed. Inspect it and preview again.");
+  if (start === undefined) starts.set(id, entity.version);
   assertUnprotected(store, workspace, id);
   return entity;
 }
@@ -93,7 +97,10 @@ function requireUniqueName(store: Store, workspace: string, entity: Pick<Entity,
 }
 
 function update(store: Store, workspace: string, before: Entity, fields: Partial<Entity>, reason: string) {
-  const entity = { ...before, ...fields, version: before.version + 1, updatedAt: new Date().toISOString(), verification: "unverified" as const };
+  const entity = { ...before, ...fields, version: before.version + 1, updatedAt: new Date().toISOString() };
+  // Human approval covers meaning; evidence, observation, parent and category refreshes keep it. History retains every revision.
+  const meaningChanged = entity.name !== before.name || entity.description !== before.description || entity.expected !== before.expected;
+  if (meaningChanged) entity.verification = "unverified";
   requireUniqueName(store, workspace, entity);
   if (before.parentId !== entity.parentId) assertUnprotected(store, workspace, before.parentId, entity.parentId);
   assertParent(store, workspace, entity.id, entity.parentId);
@@ -119,7 +126,7 @@ function resolveReview(store: Store, workspace: string, change: Extract<Change, 
   };
 }
 
-function applyChange(store: Store, workspace: string, fields: Change, refs: Map<string, string>, connection: Connection, batch: Batch): Delta {
+function applyChange(store: Store, workspace: string, fields: Change, refs: Map<string, string>, starts: Map<string, number>, connection: Connection, batch: Batch): Delta {
   const ref = (value: string) => {
     if (!value.startsWith("@")) return value;
     const resolved = refs.get(value.slice(1));
@@ -144,17 +151,18 @@ function applyChange(store: Store, workspace: string, fields: Change, refs: Map<
       requireUniqueName(store, workspace, entity);
       store.writeEntity(workspace, entity, reason);
       refs.set(fields.ref, id);
+      starts.set(id, 1);
       return receipt(null, store.entity(workspace, id), { ref: fields.ref });
     }
     case "update": {
-      const before = requireVersion(store, workspace, ref(fields.id), fields.version);
+      const before = requireVersion(store, workspace, ref(fields.id), fields.version, starts);
       const sources = fields.sources ? pinnedSources(store, workspace, fields.sources) : before.sources;
       checkSources(store, workspace, sources);
       const parentId = fields.fields.parentId === undefined ? before.parentId : fields.fields.parentId ? ref(fields.fields.parentId) : null;
       return receipt(before, update(store, workspace, before, { ...fields.fields, parentId, observed: fields.observed ?? before.observed, sources }, reason));
     }
     case "link": {
-      const before = requireVersion(store, workspace, ref(fields.from), fields.version);
+      const before = requireVersion(store, workspace, ref(fields.from), fields.version, starts);
       const to = store.entity(workspace, ref(fields.to));
       assertUnprotected(store, workspace, to.id);
       const existed = Boolean(store.get("SELECT 1 FROM relationships WHERE workspace_id=? AND source_id=? AND target_id=? AND label=? AND origin='manual'", workspace, before.id, to.id, fields.label));
@@ -163,7 +171,7 @@ function applyChange(store: Store, workspace: string, fields: Change, refs: Map<
       return receipt(before, store.entity(workspace, before.id), { to: to.id, label: fields.label, removed: fields.remove, targetVersion: to.version });
     }
     case "archive": {
-      const before = requireVersion(store, workspace, ref(fields.id), fields.version, true);
+      const before = requireVersion(store, workspace, ref(fields.id), fields.version, starts, true);
       if (Boolean(before.archivedAt) !== fields.restore) throw new Error("This concept already has the requested archive state.");
       assertUnprotected(store, workspace, before.parentId);
       if (store.get("SELECT 1 FROM proposals WHERE workspace_id=? AND entity_id=? AND status='pending'", workspace, before.id)) {
@@ -172,7 +180,7 @@ function applyChange(store: Store, workspace: string, fields: Change, refs: Map<
       return receipt(before, archiveEntity(store, workspace, before.id, connection.actor, fields.restore));
     }
     case "restore-revision": {
-      const before = requireVersion(store, workspace, ref(fields.id), fields.version);
+      const before = requireVersion(store, workspace, ref(fields.id), fields.version, starts);
       const row = store.get("SELECT snapshot FROM revisions WHERE workspace_id=? AND entity_id=? AND version=?", workspace, before.id, fields.revision);
       if (!row) throw new Error("Revision not found.");
       const previous = JSON.parse(String(row.snapshot)) as Entity;
@@ -181,8 +189,8 @@ function applyChange(store: Store, workspace: string, fields: Change, refs: Map<
       return receipt(before, update(store, workspace, before, { name, description, expected, observed, sources, parentId, category }, reason));
     }
     case "merge": {
-      const keep = requireVersion(store, workspace, ref(fields.keep), fields.version);
-      const other = requireVersion(store, workspace, ref(fields.other), fields.otherVersion);
+      const keep = requireVersion(store, workspace, ref(fields.keep), fields.version, starts);
+      const other = requireVersion(store, workspace, ref(fields.other), fields.otherVersion, starts);
       if (keep.expected && other.expected && keep.expected !== other.expected) throw new Error("The concepts state different intent. Ask a human reviewer to resolve it.");
       if (store.get("SELECT 1 FROM entities WHERE workspace_id=? AND parent_id=?", workspace, other.id)
         || store.get("SELECT 1 FROM proposals WHERE workspace_id=? AND entity_id=? AND status='pending'", workspace, other.id)
@@ -237,8 +245,9 @@ export function manageKnowledge(store: Store, workspace: string, context: Connec
     if (batch.run && !store.get("SELECT 1 FROM enrichment_runs WHERE workspace_id=? AND id=? AND status='open' AND created_by=?",
       workspace, batch.run, context.actor.slice(0, 160))) throw new Error("Open enrichment run not found for this agent.");
     const refs = new Map<string, string>();
+    const starts = new Map<string, number>();
     const apply = () => batch.changes.map((item, index) => {
-      try { return applyChange(store, workspace, item, refs, context, batch); }
+      try { return applyChange(store, workspace, item, refs, starts, context, batch); }
       catch (error) { throw new Error(`Change ${index + 1}: ${(error as Error).message}`); }
     });
     const changes = approval ? apply() : store.preview(apply);

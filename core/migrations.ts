@@ -469,4 +469,37 @@ CREATE TABLE knowledge_undos (
   PRIMARY KEY(workspace_id,operation_id,ordinal),
   FOREIGN KEY(workspace_id,operation_id) REFERENCES knowledge_operations(workspace_id,id) ON DELETE CASCADE
 ) STRICT;
+`, `
+CREATE TABLE intel_files (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, path TEXT NOT NULL, blob TEXT NOT NULL,
+  analyzer INTEGER NOT NULL, linked INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL, targets TEXT NOT NULL DEFAULT '[]',
+  data TEXT NOT NULL, PRIMARY KEY(workspace_id,path)
+) WITHOUT ROWID, STRICT;
+CREATE TABLE intel_symbols (
+  workspace_id TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, line INTEGER NOT NULL,
+  end_line INTEGER NOT NULL, exported INTEGER NOT NULL, summary TEXT NOT NULL, PRIMARY KEY(workspace_id,path,name),
+  FOREIGN KEY(workspace_id,path) REFERENCES intel_files(workspace_id,path) ON DELETE CASCADE
+) WITHOUT ROWID, STRICT;
+CREATE INDEX intel_symbols_name ON intel_symbols(workspace_id,name COLLATE NOCASE);
+CREATE TABLE intel_edges (
+  workspace_id TEXT NOT NULL, path TEXT NOT NULL, source TEXT NOT NULL, target_path TEXT NOT NULL, target TEXT NOT NULL,
+  kind TEXT NOT NULL, resolution TEXT NOT NULL, line INTEGER NOT NULL, detail TEXT NOT NULL,
+  FOREIGN KEY(workspace_id,path) REFERENCES intel_files(workspace_id,path) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX intel_edges_from ON intel_edges(workspace_id,path,source);
+CREATE INDEX intel_edges_to ON intel_edges(workspace_id,target_path,target) WHERE target_path<>'';
+CREATE TABLE intel_entries (
+  workspace_id TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, line INTEGER NOT NULL,
+  target_path TEXT NOT NULL, target TEXT NOT NULL, basis TEXT NOT NULL, evidence TEXT NOT NULL, data TEXT NOT NULL,
+  FOREIGN KEY(workspace_id,path) REFERENCES intel_files(workspace_id,path) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX intel_entries_path ON intel_entries(workspace_id,path);
+CREATE TABLE intel_state (
+  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE, generation INTEGER NOT NULL,
+  config TEXT NOT NULL, updated_at INTEGER NOT NULL, stats TEXT NOT NULL
+) STRICT;
+CREATE TABLE intel_synthesis (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, kind TEXT NOT NULL, key TEXT NOT NULL,
+  basis TEXT NOT NULL, generation INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workspace_id,kind,key)
+) WITHOUT ROWID, STRICT;
 `];

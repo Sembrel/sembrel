@@ -68,6 +68,7 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.equal((await call(POST, tokens.alice, { action: "task", workspace: repo.id, task: "notes" }, { origin: "https://evil.example" })).status, 403);
   assert.equal((await call(POST, tokens.alice, { action: "login", key: "anything-at-all-long-enough" })).status, 400, "no key login when hosted");
   assert.equal((await call(POST, tokens.mallory, { action: "task", workspace: repo.id, task: "notes drafts" })).status, 404, "outsiders see not found");
+  assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "status" } })).status, 404, "outsiders cannot read code analysis");
   assert.equal((await call(POST, tokens.mallory, { action: "evidence", workspace: repo.id, id: entity.id, index: 0 })).status, 404);
   const appearance = { action: "project-appearance", workspace: repo.id, iconMode: "image", displayName: "Draft notes",
     image: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="red"/></svg>').toString("base64") };

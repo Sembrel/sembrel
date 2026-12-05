@@ -981,3 +981,25 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .delegated-entries li { padding: 6px 0; border-bottom: 1px solid var(--soft-border); }
 .delegated-entries button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
 .delegated-entries small { display: block; color: var(--muted); }
+
+/* Understanding view: static-analysis findings */
+.code-understanding .understanding-section h3 { margin-top: 20px; font-size: 14px; }
+.understanding-list, .understanding-steps { margin: 8px 0; padding: 0; list-style: none; }
+.understanding-list > li, .understanding-steps > li { padding-block: 8px; border-top: 1px solid var(--soft-border); overflow-wrap: anywhere; }
+.understanding-list > li:first-child, .understanding-steps > li:first-child { border-top: 0; }
+.understanding-list p { margin-block: 3px; }
+.understanding-row { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.understanding-row .mono { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.understanding-detail { margin-top: 8px; padding-inline-start: 12px; border-inline-start: 1px solid var(--soft-border); }
+.understanding-detail ul { margin: 0; padding: 0; list-style: none; }
+.understanding-detail li { padding-block: 4px; }
+.understanding-trace { display: grid; gap: 6px; margin-block: 16px; }
+.understanding-trace > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.understanding-trace .input { flex: 1 1 220px; min-width: 0; }
+.understanding-result { margin-block: 12px; padding: 12px; border: 1px solid var(--soft-border); border-radius: var(--r-panel); background: var(--panel); }
+.understanding-kind { color: var(--muted); font-size: 12px; }
+.understanding-steps li[data-unresolved] .understanding-kind { color: var(--text); text-decoration: underline dotted; }
+.understanding-source, .code-understanding .mono { font: 12px var(--mono); overflow-wrap: anywhere; }
+.understanding-source { color: var(--faint); }
+.understanding-alternatives { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.understanding-alternatives .button { max-width: 100%; overflow-wrap: anywhere; height: auto; min-height: var(--control); white-space: normal; text-align: start; }
