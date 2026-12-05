@@ -13,7 +13,7 @@ import { curateProposal, leaseProposalEdit } from "../core/curation.ts";
 import { knowledgeBatchInput, knowledgeHistory, manageKnowledge, undoKnowledge } from "../core/knowledge-operations.ts";
 import { protectKnowledge } from "../core/knowledge-protection.ts";
 import { agentLaunch, applyAgent, previewAgent, registeredAgent } from "../core/local-agents.ts";
-import { openLiveProject, syncRepo } from "../core/service.ts";
+import { editEntity, openLiveProject, syncRepo, verifyEntity } from "../core/service.ts";
 import { Store } from "../core/store.ts";
 
 function fixture(t: TestContext) {
@@ -73,18 +73,18 @@ test("scripted stdio client exercises scoped grants, enrichment, source, review 
   try {
     set("connect",true);
     const reader = await connect();
-    assert.equal((await reader.listTools()).tools.length, 21);
+    assert.equal((await reader.listTools()).tools.length, 22);
     await denied(reader,"manage_knowledge");
     await denied(reader,"propose_entity");
     set("permissions",false);
     const contributor = await connect();
-    assert.equal((await contributor.listTools()).tools.length, 32);
+    assert.equal((await contributor.listTools()).tools.length, 33);
     const proposal = await call(contributor,"propose_entity",{kind:"decision",name:"Original proposal",
       expected:"Original decision",rationale:"A source-backed decision proposal.",sources:[{path:"entry.js"}]});
     await denied(contributor,"manage_knowledge");
     assert.equal(set("permissions",false,grant).proposedScope,"full");
     const agent = await connect();
-    assert.equal((await agent.listTools()).tools.length,34);
+    assert.equal((await agent.listTools()).tools.length,35);
     const info = await call(agent,"get_server_info");
     assert.equal(info.scope,"full");
     assert.equal(info.capabilities.atomicKnowledgeBatches,true);
@@ -219,4 +219,98 @@ test("delegated writes are atomic, idempotent and checked against expiry and pre
   store.run("UPDATE local_agents SET grant_expires=? WHERE workspace_id=? AND client='opencode'", Date.now()-1, workspace);
   assert.throws(() => manageKnowledge(store,workspace,context,stale),/expired/);
   assert.equal(registeredAgent(store,root,"opencode").connection.scope,"read");
+});
+
+function delegate(t: TestContext) {
+  const env = fixture(t);
+  env.set("connect",false,env.grant);
+  const context = { actor: "Fixture agent", local: registeredAgent(env.store,env.root,"opencode").connection };
+  const run = (request: Parameters<typeof manageKnowledge>[3]) => {
+    const preview = manageKnowledge(env.store,env.workspace,context,request);
+    return manageKnowledge(env.store,env.workspace,context,{...request,approval:preview.approval});
+  };
+  const create = (requestId: string, name: string, kind: "system" | "requirement" = "system", expected = "") => {
+    const ref = "item";
+    run({requestId,reason:"Create a fixture concept",changes:[{...creation(name,ref),fields:{...creation(name,ref).fields,kind,expected}}]});
+    return env.store.entities(env.workspace).find(entity => entity.name === name)!;
+  };
+  return { ...env, context, run, create };
+}
+
+test("one batch may cite an entity's starting revision for every change that targets it", t => {
+  const { store, workspace, context, run, create } = delegate(t);
+  const a = create("make-a-0001","Alpha"), b = create("make-b-0001","Beta");
+  const request = { requestId:"same-start-1", reason:"Several changes against one starting revision", changes:[
+    {operation:"update" as const,id:a.id,version:a.version,fields:{description:"First"}},
+    {operation:"link" as const,from:a.id,to:b.id,version:a.version,label:"uses"},
+    {operation:"link" as const,from:a.id,to:b.id,version:a.version,label:"reads"},
+    {operation:"update" as const,id:a.id,version:a.version,fields:{description:"Final"}},
+  ]};
+  const preview = manageKnowledge(store,workspace,context,request);
+  assert.equal(preview.applied,false);
+  assert.equal(store.entity(workspace,a.id).version,a.version);
+  const applied = manageKnowledge(store,workspace,context,{...request,approval:preview.approval});
+  assert.deepEqual(manageKnowledge(store,workspace,context,{...request,approval:preview.approval}),applied);
+  const after = store.entity(workspace,a.id);
+  assert.equal(after.version,a.version + 4);
+  assert.equal(after.description,"Final");
+  assert.equal(store.relationships(workspace).filter(edge => edge.from === a.id && edge.origin === "manual").length,2);
+
+  const legacy = run({requestId:"manual-increment-1",reason:"Callers that count revisions still work",changes:[
+    {operation:"update",id:a.id,version:after.version,fields:{description:"Legacy one"}},
+    {operation:"update",id:a.id,version:after.version + 1,fields:{description:"Legacy two"}},
+  ]});
+  assert.equal(legacy.applied,true);
+  assert.equal(store.entity(workspace,a.id).version,after.version + 2);
+});
+
+test("a batch is rejected whole after an external edit or with a wrong starting revision", t => {
+  const { store, workspace, context, create } = delegate(t);
+  const a = create("make-a-0002","Alpha"), b = create("make-b-0002","Beta");
+  const changes = (version: number) => [
+    {operation:"update" as const,id:a.id,version,fields:{description:"Agent text"}},
+    {operation:"link" as const,from:a.id,to:b.id,version,label:"uses"},
+  ];
+  const request = { requestId:"race-batch-1", reason:"Detect an external edit before apply", changes:changes(a.version) };
+  const preview = manageKnowledge(store,workspace,context,request);
+  editEntity(store,workspace,a.id,{...a,description:"Human edit",version:a.version});
+  assert.throws(() => manageKnowledge(store,workspace,context,{...request,approval:preview.approval}),/revision changed/);
+  const current = store.entity(workspace,a.id);
+  assert.equal(current.description,"Human edit");
+  assert.equal(current.version,a.version + 1);
+  assert.equal(store.relationships(workspace).some(edge => edge.from === a.id && edge.origin === "manual"),false);
+
+  assert.throws(() => manageKnowledge(store,workspace,context,{requestId:"wrong-start-1",reason:"Cite a revision that never existed",changes:changes(current.version + 5)}),/revision changed/);
+  const mixed = {requestId:"wrong-start-2",reason:"A later change cites a revision from neither start nor current",changes:[
+    {operation:"update" as const,id:a.id,version:current.version,fields:{description:"One"}},
+    {operation:"update" as const,id:a.id,version:current.version + 5,fields:{description:"Two"}},
+  ]};
+  assert.throws(() => manageKnowledge(store,workspace,context,{...mixed,approval:"1".repeat(64)}),/Change 2.*revision changed/);
+  assert.equal(store.entity(workspace,a.id).description,"Human edit");
+  assert.equal(store.entity(workspace,a.id).version,current.version);
+});
+
+test("evidence-only delegated updates keep human approval while meaning changes clear it and keep history", t => {
+  const { store, workspace, run, create } = delegate(t);
+  const requirement = create("make-req-0001","Entry stays enabled","requirement","Entry is enabled.");
+  const approved = verifyEntity(store,workspace,requirement.id,requirement.version);
+  assert.equal(approved.verification,"verified");
+
+  run({requestId:"refresh-evidence-1",reason:"Refresh cited evidence only",changes:[
+    {operation:"update",id:requirement.id,version:approved.version,fields:{},sources:[{path:"entry.js",line:1}]},
+    {operation:"update",id:requirement.id,version:approved.version,fields:{},observed:"Observed in entry.js"},
+  ]});
+  const refreshed = store.entity(workspace,requirement.id);
+  assert.equal(refreshed.verification,"verified");
+  assert.equal(refreshed.version,approved.version + 2);
+
+  run({requestId:"change-meaning-1",reason:"Change what the requirement says",changes:[
+    {operation:"update",id:requirement.id,version:refreshed.version,fields:{expected:"Entry is disabled."}},
+  ]});
+  const changed = store.entity(workspace,requirement.id);
+  assert.equal(changed.verification,"unverified");
+  const history = store.data(workspace,requirement.id).revisions;
+  assert.deepEqual(history.map(item => item.version).sort((x,y) => x - y),Array.from({length:changed.version},(_,i) => i + 1));
+  assert.equal(history.find(item => item.version === approved.version)?.snapshot.verification,"verified");
+  assert.equal(history.find(item => item.version === refreshed.version)?.snapshot.expected,"Entry is enabled.");
 });

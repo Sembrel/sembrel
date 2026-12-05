@@ -251,7 +251,9 @@ export function curateProposal(store: Store, workspace: string, reviewer: string
         if (accept) {
           if (entity.version !== entry.baseVersion) throw new Error("The concept changed since submission. Compare it with the latest revision before accepting a replacement proposal.");
           const { version, ...patch } = edited;
-          store.writeEntity(workspace, { ...entity, ...patch, observed, sources, version: version + 1, verification: "unverified", updatedAt: new Date().toISOString() },
+          // Evidence-only acceptance keeps established human approval; a change of meaning needs it again.
+          const semantic = patch.name !== entity.name || patch.description !== entity.description || patch.expected !== entity.expected;
+          store.writeEntity(workspace, { ...entity, ...patch, observed, sources, version: version + 1, verification: semantic ? "unverified" : entity.verification, updatedAt: new Date().toISOString() },
             `Accepted proposal (reviewed by ${reviewer}): ${values.rationale || entry.summary}`.slice(0, 600));
           for (const link of links) setLink(store, workspace, entity.id, link.target, link.label, false);
           store.run("UPDATE proposals SET status='accepted', deferred_until=NULL WHERE workspace_id=? AND id=?", workspace, entry.id);
