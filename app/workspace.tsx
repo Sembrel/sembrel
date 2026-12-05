@@ -723,7 +723,7 @@ export function WorkspaceApp(props: AppProps) {
       onClose={() => show(null)} onIndex={id => go(`/?index=${id}`)} onOpen={id => { go(hrefFor(id)); router.refresh(); }} />}
     {(modal === "create" || modal === "edit") && data && <Dialog title={modal === "edit" ? "Edit entity" : "New knowledge entity"} onClose={() => show(null)}>
       {error && <p role="alert" className="error dialog-error">{error}</p>}
-      <EntityForm entity={modal === "edit" ? entity : undefined} defaultKind={kind ?? "feature"} entities={data.entities} busy={busy}
+      <EntityForm entity={modal === "edit" ? entity : undefined} defaultKind={kind ?? "feature"} entities={data.entities} workspace={data.workspace.id} busy={busy}
         onSubmit={fields => void mutate<Entity>({ action: modal, workspace: data.workspace.id, id: entity?.id, fields }, result => {
           go(hrefFor(data.workspace.id, result.kind, result.id)); return modal === "edit" ? "Revision saved." : "Entity created.";
         })} />

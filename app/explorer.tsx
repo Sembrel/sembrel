@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bot, Braces, Check, ChevronDown, ChevronRight, FileCheck2, FileCode2,
   GitCommitHorizontal, GitFork, History, Pencil, Plus, Search, ShieldCheck, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { WorkRecord } from "../core/capture.ts";
 import type { RequirementCoverage } from "../core/coverage.ts";
 import { statusUi } from "./coverage.tsx";
@@ -17,10 +17,46 @@ import { Interpretations } from "./semantics.tsx";
 import type { AnalysisStatus } from "./semantics.tsx";
 import type { SemanticClaim } from "../core/semantic.ts";
 import { Verification } from "./verification.tsx";
+import { request as workspaceRequest } from "./request.ts";
 import type { Mutate } from "./workspace.tsx";
 
-export function EntityForm({ entity, defaultKind, entities, busy, onSubmit }: {
-  entity?: Entity; defaultKind: Kind; entities: Entity[]; busy: boolean;
+type ParentOption = Pick<Entity, "id" | "kind" | "name">;
+
+function ParentEntityPicker({ workspace }: { workspace: string }) {
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<ParentOption>();
+  const [results, setResults] = useState<{ query: string; items: ParentOption[]; failed?: boolean }>();
+  const needle = query.trim();
+  useEffect(() => {
+    if (!needle) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void workspaceRequest<ParentOption[]>({ action: "knowledge-find", workspace, query: needle }, controller.signal)
+        .then(items => { if (!controller.signal.aborted) setResults({ query: needle, items }); })
+        .catch(() => { if (!controller.signal.aborted) setResults({ query: needle, items: [], failed: true }); });
+    }, 160);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [workspace, needle]);
+
+  const matches = results?.query === needle ? results.items : [];
+  const options = selected && !matches.some(item => item.id === selected.id) ? [selected, ...matches] : matches;
+  return <>
+    <label>Find a parent entity<input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} /></label>
+    {needle && results?.query !== needle && <p className="page-meta" role="status">Searching knowledge...</p>}
+    {needle && results?.query === needle && (results.failed
+      ? <p role="alert" className="error">Parent search failed. Change the search to try again.</p>
+      : !matches.length && <p className="page-meta">No matching parent entities.</p>)}
+    <label>Parent entity<select name="parent" value={selected?.id ?? ""} onChange={event => {
+      setSelected(options.find(item => item.id === event.target.value));
+    }}>
+      <option value="">No parent</option>{options.map(item =>
+        <option key={item.id} value={item.id}>{kindUi[item.kind].singular} {item.name}</option>)}
+    </select></label>
+  </>;
+}
+
+export function EntityForm({ entity, defaultKind, entities, workspace, busy, onSubmit }: {
+  entity?: Entity; defaultKind: Kind; entities: Entity[]; workspace?: string; busy: boolean;
   onSubmit: (fields: Record<string, unknown>) => void;
 }) {
   return <form className="dialog-form" onSubmit={event => {
@@ -37,9 +73,9 @@ export function EntityForm({ entity, defaultKind, entities, busy, onSubmit }: {
       {concerns.map(concern => <option key={concern} value={concern}>{concernLabels[concern]}</option>)}</select></label>
     <label>Description<textarea name="description" maxLength={8000} rows={3} defaultValue={entity?.description} placeholder="What is it, and why does it matter?" /></label>
     <label>Expected behavior<textarea name="expected" maxLength={8000} rows={3} defaultValue={entity?.expected} placeholder="Document the intent, rules, or rationale." /></label>
-    <label>Parent entity<select name="parent" defaultValue={entity?.parentId ?? ""}>
+    {workspace && !entity && !entities.length ? <ParentEntityPicker workspace={workspace} /> : <label>Parent entity<select name="parent" defaultValue={entity?.parentId ?? ""}>
       <option value="">No parent</option>{entities.filter(item => item.id !== entity?.id).map(item =>
-        <option key={item.id} value={item.id}>{kindUi[item.kind].singular} · {item.name}</option>)}</select></label>
+        <option key={item.id} value={item.id}>{kindUi[item.kind].singular} · {item.name}</option>)}</select></label>}
     <div className="dialog-actions"><button className="button primary" type="submit" disabled={busy}>{busy ? "Saving…" : entity ? "Save revision" : "Create entity"}</button></div>
   </form>;
 }
