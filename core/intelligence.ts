@@ -191,7 +191,7 @@ export class Linker {
       if (type && "path" in type) return { ...this.member(type, member, depth + 1), inherited: true };
     }
     if (info.kind === "interface" || info.kind === "type") {
-      const implementers = this.store.all(`SELECT DISTINCT path,source FROM intel_edges WHERE workspace_id=? AND target_path=? AND target=? AND kind='implements' LIMIT 12`,
+      const implementers = this.store.all(`SELECT DISTINCT path,source FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path=? AND target=? AND kind='implements' ORDER BY path,source LIMIT 12`,
         this.workspace, owner.path, owner.name).map(row => ({ path: String(row.path), name: String(row.source) }));
       return { refs: implementers.flatMap(item => this.member(item, member, depth + 1).refs).slice(0, 8), inherited: true };
     }
@@ -448,18 +448,19 @@ export class Intelligence {
     return blob;
   }
   evidence(path: string, line: number): Evidence { return { path, line, blob: this.blob(path) }; }
-  private edges(where: string, ...values: (string | number)[]) {
-    return this.store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges WHERE workspace_id=? AND ${where}`, this.workspace, ...values) as unknown as Edge[];
+  private edges(direction: "incoming" | "outgoing", where: string, ...values: (string | number)[]) {
+    const index = direction === "incoming" ? "INDEXED BY intel_edges_to" : "";
+    return this.store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges ${index} WHERE workspace_id=? AND ${where}`, this.workspace, ...values) as unknown as Edge[];
   }
   private out = new Map<string, Edge[]>();
   private tested = new Map<string, { test: string; path: string; line: number; direct: boolean }[]>();
   outgoing(ref: SymbolRef) {
     const key = symbolId(ref);
     let edges = this.out.get(key);
-    if (!edges) { edges = this.edges("path=? AND source=? ORDER BY line", ref.path, ref.name); if (this.out.size < 5_000) this.out.set(key, edges); }
+    if (!edges) { edges = this.edges("outgoing", "path=? AND source=? ORDER BY line", ref.path, ref.name); if (this.out.size < 5_000) this.out.set(key, edges); }
     return edges;
   }
-  incoming(ref: SymbolRef, limit = 200) { return this.edges("target_path=? AND target=? ORDER BY path,line LIMIT ?", ref.path, ref.name, limit); }
+  incoming(ref: SymbolRef, limit = 200) { return this.edges("incoming", "target_path<>'' AND target_path=? AND target=? ORDER BY path,line LIMIT ?", ref.path, ref.name, limit); }
   /** Tests whose body reaches the symbol through resolved or inferred calls, at most two calls away. */
   tests(ref: SymbolRef) {
     const known = this.tested.get(symbolId(ref));

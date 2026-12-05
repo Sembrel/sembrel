@@ -62,7 +62,7 @@ const placeholders = (items: unknown[]) => items.map(() => "?").join(",");
 function buildSubsystem(intel: Intelligence, key: string, members: string[], keys: Map<string, string>) {
   const analysed = members.slice(0, 80), marks = placeholders(analysed);
   const incoming = new Map<string, number>();
-  for (const row of intel.store.all(`SELECT target_path AS path,target,count(*) AS total FROM intel_edges WHERE workspace_id=? AND target_path IN (${marks})
+  for (const row of intel.store.all(`SELECT target_path AS path,target,count(*) AS total FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path IN (${marks})
     AND path NOT IN (${marks}) GROUP BY target_path,target`, intel.workspace, ...analysed, ...analysed)) incoming.set(`${row.path}#${row.target}`, Number(row.total));
   const tables = new Map<string, { reads: Evidence[]; writes: Evidence[]; inference: Inference[] }>();
   const effects = new Map<Fact["type"], { count: number; evidence: Evidence[]; details: string[]; inference: Inference[] }>();
@@ -102,7 +102,7 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
     const counts = new Map<string, number>();
     const rows = direction === "out"
       ? intel.store.all(`SELECT target_path AS other,count(*) AS total FROM intel_edges WHERE workspace_id=? AND path IN (${marks}) AND target_path<>'' AND target_path NOT IN (${marks}) GROUP BY target_path`, intel.workspace, ...analysed, ...analysed)
-      : intel.store.all(`SELECT path AS other,count(*) AS total FROM intel_edges WHERE workspace_id=? AND target_path IN (${marks}) AND path NOT IN (${marks}) GROUP BY path`, intel.workspace, ...analysed, ...analysed);
+      : intel.store.all(`SELECT path AS other,count(*) AS total FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path IN (${marks}) AND path NOT IN (${marks}) GROUP BY path`, intel.workspace, ...analysed, ...analysed);
     for (const row of rows) {
       const other = String(row.other);
       if (testPath(other)) continue;
@@ -111,7 +111,7 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
     }
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([subsystem, links]) => ({ subsystem, links }));
   };
-  const tests = intel.store.all(`SELECT path,source,min(line) AS line,count(*) AS links FROM intel_edges WHERE workspace_id=? AND target_path IN (${marks}) AND source LIKE 'test: %'
+  const tests = intel.store.all(`SELECT path,source,min(line) AS line,count(*) AS links FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path IN (${marks}) AND source LIKE 'test: %'
     AND resolution IN ('resolved','inferred') GROUP BY path,source ORDER BY links DESC LIMIT 12`, intel.workspace, ...analysed)
     .map(row => ({ test: String(row.source).slice(6), ...intel.evidence(String(row.path), Number(row.line)), association: "calls or instantiates a symbol in this subsystem" }));
   const entryPoints = intel.store.all(`SELECT name,type,path,line,basis FROM intel_entries WHERE workspace_id=? AND (path IN (${marks}) OR target_path IN (${marks})) ORDER BY type,name LIMIT 30`,
@@ -168,7 +168,7 @@ export function subsystem(intel: Intelligence, key: string, index = subsystemInd
   const members = index.groups.find(([name]) => name === key)?.[1];
   if (!members) throw new Error("No analysed subsystem has that key. List subsystems first.");
   const listed = members.slice(0, 80), marks = placeholders(listed);
-  const edges = ["path", "target_path"].map(column => intel.store.all(`SELECT path,source,target_path,target,kind,resolution,line FROM intel_edges
+  const edges = ["path", "target_path"].map(column => intel.store.all(`SELECT path,source,target_path,target,kind,resolution,line FROM intel_edges ${column === "target_path" ? "INDEXED BY intel_edges_to" : ""}
     WHERE workspace_id=? AND ${column} IN (${marks}) ${column === "target_path" ? "AND target_path<>''" : ""}
     ORDER BY path,source,target_path,target,kind,resolution,line`, intel.workspace, ...listed));
   const entries = ["path", "target_path"].map(column => intel.store.all(`SELECT path,name,type,line,target_path,target,basis FROM intel_entries

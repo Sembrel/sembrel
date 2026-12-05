@@ -157,7 +157,7 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
     {files && progress && !unsupported && <>
       <p className="page-meta">{files.analysed.toLocaleString()} of {files.supportedLanguage.toLocaleString()} supported files analyzed
         {" · "}{progress.symbols.toLocaleString()} symbols{current && overview ? ` · ${entries.toLocaleString()} entry points` : ""}</p>
-      {files.indexed > files.supportedLanguage && <p className="page-meta">{(files.indexed - files.supportedLanguage).toLocaleString()} indexed files are outside the supported source types.</p>}
+      {files.indexed > files.supportedLanguage && <p className="page-meta">{(files.indexed - files.supportedLanguage).toLocaleString()} outside the supported source types.</p>}
       {files.contentUnavailable > 0 && <p className="page-meta">{files.contentUnavailable.toLocaleString()} indexed files could not be analyzed.</p>}
       {!files.supportedLanguage && <p>No supported TypeScript or JavaScript source files in this index.</p>}
       {!current && <>

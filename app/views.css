@@ -1001,6 +1001,7 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .understanding-steps li[data-unresolved] .understanding-kind { color: var(--text); text-decoration: underline dotted; }
 .understanding-source, .code-understanding .mono { font: 12px var(--mono); overflow-wrap: anywhere; }
 .understanding-source { color: var(--faint); }
+.understanding-source pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .understanding-alternatives { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .understanding-alternatives .button { max-width: 100%; overflow-wrap: anywhere; height: auto; min-height: var(--control); white-space: normal; text-align: start; }
 

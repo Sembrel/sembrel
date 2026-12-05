@@ -24,6 +24,7 @@ for (const [width, height] of viewports) {
       for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding .page-meta') || document.querySelector('.code-understanding')?.textContent.includes('No published source'))")); waited++) await delay(250);
       const visibleMs = Math.round(performance.now() - navigationStarted);
       if (query !== "-") {
+        for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding form input:enabled'))")); waited++) await delay(250);
         await session.evaluate(`(() => { const input = document.querySelector('.code-understanding input'); if (!input) return false;
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
           input.dispatchEvent(new Event('input', { bubbles: true })); input.form ? input.form.requestSubmit() : input.closest('div').querySelector('button').click(); return true; })()`);
