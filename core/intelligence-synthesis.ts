@@ -402,8 +402,8 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
   const ready = synthesizing || job.status === "ready";
   const files = store.get(`SELECT count(*) AS processed,
     coalesce(sum(i.unavailable),0) AS unavailable, coalesce(sum(i.symbol_count),0) AS symbols,
-    coalesce(sum(i.linked=1),0) AS linked FROM intel_files i INDEXED BY intel_files_progress
-    JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
+    coalesce(sum(l.linked=1),0) AS linked FROM intel_files i INDEXED BY intel_files_progress
+    JOIN intel_links l USING(workspace_id,path) JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
     WHERE i.workspace_id=? AND i.analyzer=?`, workspace, analyzerVersion);
   const processed = Number(files?.processed ?? 0), unavailable = Number(files?.unavailable ?? 0);
   const group = (sql: string) => Object.fromEntries(store.all(sql, workspace).map(item => [String(item.name), Number(item.total)]));

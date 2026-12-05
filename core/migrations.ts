@@ -522,4 +522,14 @@ CREATE TABLE intel_file_cache (
   PRIMARY KEY(workspace_id,path,blob,analyzer)
 ) WITHOUT ROWID, STRICT;
 CREATE INDEX intel_files_progress ON intel_files(workspace_id,path,blob,analyzer,linked,unavailable,symbol_count);
+`, `
+-- Link checkpoints change independently of large per-file analysis payloads.
+CREATE TABLE intel_links (
+  workspace_id TEXT NOT NULL, path TEXT NOT NULL, linked INTEGER NOT NULL DEFAULT 0,
+  targets TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(workspace_id,path),
+  FOREIGN KEY(workspace_id,path) REFERENCES intel_files(workspace_id,path) ON DELETE CASCADE
+) WITHOUT ROWID, STRICT;
+INSERT INTO intel_links SELECT workspace_id,path,linked,targets FROM intel_files;
+CREATE INDEX intel_links_queue ON intel_links(workspace_id,linked,path);
+DROP INDEX intel_files_link_queue;
 `];

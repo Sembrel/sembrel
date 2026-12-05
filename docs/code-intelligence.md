@@ -75,7 +75,7 @@ expanding each callee once. Middleware registered before a handler is listed fir
 participating symbols and subsystems, authorization and validation, side effects, failure handling, parameter
 propagation, unresolved segments and whether the budget cut the path short.
 
-A path is a reading of the source. Conditional steps may not run, ordering across awaited or deferred callbacks is
+A path is a reading of the source at line granularity. Conditional steps may not run, ordering across awaited or deferred callbacks is
 not established, and nothing was executed. When a question is matched to a starting point by word overlap, the
 response says how many terms matched and lists alternatives.
 
@@ -106,7 +106,9 @@ the job as failed and make it eligible for an explicit retry.
   unavailable, and pending files and previews a few exported declarations while parsing. A ready generation may
   still have coverage gaps.
 - Parsing and linking use small write batches, with source loading, parsing, and link computation before the write
-  lock. A revision or job-control change between computation and commit discards the stale batch.
+  lock. Link checkpoints update a small metadata table instead of rewriting parsed payloads. The second dispatch
+  pass rewrites relationships only when dispatch changes and retains entry points. A revision or job-control
+  change between computation and commit discards the stale batch.
 - Parsed facts are keyed by analyzer, path and blob. Extraction includes path-dependent entry points, so the worker
   keeps a bounded one-prior-version cache per path for content reverts. Current unchanged files are reused.
 - A source edit invalidates the file and affected importers. Additions, removals, resolver configuration changes and

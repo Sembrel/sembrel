@@ -319,7 +319,7 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
     .map(row => ({ path: String(row.path), blob: String(row.blob), size: Number(row.size), added: Boolean(row.added) })).filter(file => analyzable(file.path));
   const removed = budget.phase === "linking" ? [] : store.all(`SELECT i.path FROM intel_files i LEFT JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path
     WHERE i.workspace_id=? AND f.path IS NULL`, workspace).map(row => String(row.path));
-  const pendingLinks = store.get("SELECT 1 FROM intel_files WHERE workspace_id=? AND linked IN (0,2) LIMIT 1", workspace);
+  const pendingLinks = store.get("SELECT 1 FROM intel_links WHERE workspace_id=? AND linked IN (0,2) LIMIT 1", workspace);
   if (previous && !stale.length && !removed.length && !pendingLinks && previous.config === config) {
     return { generation: previous.generation, analyzed: [], removed: [], relinked: 0, pending: 0, unavailable: previous.stats.unavailable, fullRelink: false, ms: Date.now() - started };
   }
@@ -346,13 +346,13 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
     });
     budget.measure?.("parse", performance.now() - parseStarted);
     const changed = new Set(batch.map(file => file.path));
-    const affected = structural ? [] : store.all("SELECT path,targets FROM intel_files WHERE workspace_id=? AND linked<>0 AND targets<>'[]'", workspace)
+    const affected = structural ? [] : store.all("SELECT path,targets FROM intel_links WHERE workspace_id=? AND linked<>0 AND targets<>'[]'", workspace)
       .filter(row => (JSON.parse(String(row.targets)) as string[]).some(path => changed.has(path)));
     save(() => {
-      if (structural && previous?.config === config) store.run("UPDATE intel_files SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
-      for (const row of affected) store.run("UPDATE intel_files SET linked=0 WHERE workspace_id=? AND path=?", workspace, String(row.path));
-      if (prepared.some(item => item.hierarchy) && !structural) store.run(`UPDATE intel_files SET linked=0 WHERE workspace_id=? AND linked<>0 AND EXISTS
-        (SELECT 1 FROM intel_edges e WHERE e.workspace_id=intel_files.workspace_id AND e.path=intel_files.path
+      if (structural && previous?.config === config) store.run("UPDATE intel_links SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
+      for (const row of affected) store.run("UPDATE intel_links SET linked=0 WHERE workspace_id=? AND path=?", workspace, String(row.path));
+      if (prepared.some(item => item.hierarchy) && !structural) store.run(`UPDATE intel_links SET linked=0 WHERE workspace_id=? AND linked<>0 AND EXISTS
+        (SELECT 1 FROM intel_edges e WHERE e.workspace_id=intel_links.workspace_id AND e.path=intel_links.path
           AND e.resolution IN ('inferred','ambiguous','unresolved'))`, workspace);
       const insert = store.prepare("INSERT INTO intel_symbols VALUES (?,?,?,?,?,?,?,?)");
       for (const { file, old, limited, data, symbols } of prepared) {
@@ -362,6 +362,7 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
         }
         store.run("DELETE FROM intel_files WHERE workspace_id=? AND path=?", workspace, file.path);
         store.run("INSERT INTO intel_files (workspace_id,path,blob,analyzer,linked,generation,data,unavailable,symbol_count) VALUES (?,?,?,?,0,?,?,?,?)", workspace, file.path, file.blob, analyzerVersion, generation, data, Number(limited), symbols.length);
+        store.run("INSERT INTO intel_links(workspace_id,path) VALUES (?,?)", workspace, file.path);
         for (const symbol of symbols) insert.run(workspace, file.path, ...symbol);
         analyzed.push(file.path);
       }
@@ -369,7 +370,7 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
   }
   const removedBatch = removed.slice(0, maxFiles);
   for (let offset = 0; offset < removedBatch.length; offset += 24) save(() => {
-    store.run("UPDATE intel_files SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
+    store.run("UPDATE intel_links SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
     for (const path of removedBatch.slice(offset, offset + 24)) {
       store.run("DELETE FROM intel_files WHERE workspace_id=? AND path=?", workspace, path);
       store.run("DELETE FROM intel_file_cache WHERE workspace_id=? AND path=?", workspace, path);
@@ -390,36 +391,55 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
     const updateState = (next: number, stats: State["stats"]) => store.run(`INSERT INTO intel_state VALUES (?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET generation=excluded.generation,config=excluded.config,
       updated_at=excluded.updated_at,stats=excluded.stats`, workspace, next, config, Date.now(), JSON.stringify(stats));
     if (previous?.config !== config) save(() => {
-      store.run("UPDATE intel_files SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
+      store.run("UPDATE intel_links SET linked=0 WHERE workspace_id=? AND linked<>0", workspace);
       updateState(previous?.generation ?? 0, { frameworks: [...frameworks].sort(), unavailable: 0 });
     });
     const linker = new Linker(store, workspace);
     let processed = 0;
+    const isDispatch = (edge: Edge) => edge.kind === "calls" && /has no analysed member|through declared type|implementations of/.test(edge.detail);
+    const dispatchClause = "kind='calls' AND (detail LIKE '%has no analysed member%' OR detail LIKE '%through declared type%' OR detail LIKE '%implementations of%')";
     const link = (phase: number) => {
       while (processed < (budget.links ?? Infinity) && (processed === 0 || Date.now() < deadline || budget.links === undefined)) {
-        const paths = store.all("SELECT path FROM intel_files WHERE workspace_id=? AND linked=? ORDER BY path LIMIT ?", workspace, phase, Math.min(24, (budget.links ?? Infinity) - processed));
+        const paths = store.all("SELECT path FROM intel_links WHERE workspace_id=? AND linked=? ORDER BY path LIMIT ?", workspace, phase, Math.min(24, (budget.links ?? Infinity) - processed));
         if (!paths.length) break;
         const linkStarted = performance.now();
-        const batch = paths.map(row => ({ path: String(row.path), ...linkFile(linker, String(row.path), frameworks.has("next")) }));
+        const batch: { path: string; entries: ReturnType<typeof linkFile>["entries"]; targets: string;
+          writes: Edge[]; changed: boolean; needsDispatch: boolean }[] = [];
+        let rows = 0;
+        for (const row of paths) {
+          const path = String(row.path);
+          const { edges, entries, targets } = linkFile(linker, path, frameworks.has("next"));
+          const dispatch = edges.filter(isDispatch);
+          const prior = phase === 2 ? store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges
+            WHERE workspace_id=? AND path=? AND ${dispatchClause} ORDER BY rowid`, workspace, path) : undefined;
+          const changed = phase === 0 || JSON.stringify(prior) !== JSON.stringify(dispatch);
+          const writes = changed ? edges : [];
+          batch.push({ path, entries, targets: JSON.stringify(targets), writes, changed, needsDispatch: phase === 0 && dispatch.length > 0 });
+          rows += 1 + writes.length + (phase === 0 ? entries.length : 0) + (changed ? prior?.length ?? 0 : 0);
+          if (rows >= 1_024 || (budget.links !== undefined && Date.now() >= deadline)) break;
+        }
         budget.measure?.("link", performance.now() - linkStarted);
         save(() => {
           const edge = store.prepare("INSERT INTO intel_edges VALUES (?,?,?,?,?,?,?,?,?)");
           const entry = store.prepare("INSERT INTO intel_entries VALUES (?,?,?,?,?,?,?,?,?,?)");
-          for (const { path, edges, entries, targets } of batch) {
-            store.run("DELETE FROM intel_edges WHERE workspace_id=? AND path=?", workspace, path);
-            store.run("DELETE FROM intel_entries WHERE workspace_id=? AND path=?", workspace, path);
-            for (const item of edges) edge.run(workspace, path, item.source, item.targetPath, item.target, item.kind, item.resolution, item.line, item.detail);
-            for (const item of entries) entry.run(workspace, path, item.name, item.type, item.line, item.targetPath, item.target, item.basis, item.evidence, item.data);
-            const dispatch = phase === 0 && edges.some(item => /has no analysed member|through declared type|implementations of/.test(item.detail));
-            store.run("UPDATE intel_files SET linked=?,targets=? WHERE workspace_id=? AND path=?", dispatch ? 2 : 1, JSON.stringify(targets), workspace, path);
-            if (phase === 0) relinked++;
+          for (const { path, entries, targets, writes, changed, needsDispatch } of batch) {
+            if (changed) {
+              store.run("DELETE FROM intel_edges WHERE workspace_id=? AND path=?", workspace, path);
+              for (const item of writes) edge.run(workspace, path, item.source, item.targetPath, item.target, item.kind, item.resolution, item.line, item.detail);
+            }
+            if (phase === 0) {
+              store.run("DELETE FROM intel_entries WHERE workspace_id=? AND path=?", workspace, path);
+              for (const item of entries) entry.run(workspace, path, item.name, item.type, item.line, item.targetPath, item.target, item.basis, item.evidence, item.data);
+              relinked++;
+            }
+            store.run("UPDATE intel_links SET linked=?,targets=? WHERE workspace_id=? AND path=?", needsDispatch ? 2 : 1, targets, workspace, path);
             processed++;
           }
         });
       }
     };
     link(0);
-    const unfinished = (phase: number) => Boolean(store.get("SELECT 1 FROM intel_files WHERE workspace_id=? AND linked=? LIMIT 1", workspace, phase));
+    const unfinished = (phase: number) => Boolean(store.get("SELECT 1 FROM intel_links WHERE workspace_id=? AND linked=? LIMIT 1", workspace, phase));
     if (!unfinished(0)) link(2);
     if (!unfinished(0) && !unfinished(2)) {
       unavailable = Number(store.get("SELECT count(*) AS total FROM intel_files WHERE workspace_id=? AND unavailable=1", workspace)?.total ?? 0);
