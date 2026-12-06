@@ -22,6 +22,8 @@ indexing. The structural atlas opens as soon as publication finishes. Optional l
 | Startup cannot read the database | Check location permissions and free space. Use `npm run doctor` to inspect the chosen database. For a pre-rebrand installation, see [MIGRATION.md](MIGRATION.md). |
 | Folder unavailable or indexing budget exceeded | Enter a readable absolute path. Reduce scope, add exclusions in `.sembrelignore`, or adjust the index budget in Settings. |
 | Model or optional runtime missing | Structural retrieval still works. Open **Settings → Local semantic retrieval** to choose a model and approve its download. |
+| Graph Behavior or Impact says analysis is incomplete | Both read intrinsic code intelligence. Wait for the repository's analysis to finish, then reopen the perspective. Systems and Dependencies work without it. |
+| Graph is slow to show its first scope after a restart | The first request after a server start builds the repository's grouping and scope model: about 2 s at 10,000 concepts and 4.5 s at 100,000. Later scopes and visits use the cached model. |
 | MCP entry is configured but the client has never connected | Review trust and enablement in the client, then start a new session in the same project. Run **Test connection** to check the launcher. Use **Repair** to preview path changes or **Roll back** to restore the previous managed entry. |
 
 For GitHub App setup and container smoke tests, see [RELEASE.md](RELEASE.md).

@@ -177,24 +177,46 @@ the meantime. The worker validates its revision and lease owner inside each writ
 
 ## Context retrieval
 
-The graph is a presentation of the same authorized repository snapshot. Its layout, rendering limits and browser measurements are documented in [GRAPH-PERFORMANCE.md](GRAPH-PERFORMANCE.md).
-The default atlas landing for 5,000 or more active concepts queries counts and a 40-item page from SQLite. Graph routes
-send area summaries and relationship bundles for every repository size. Search queries the entire authorized repository.
-`graph-read` checks repository membership inside the read transaction and serves versioned viewport tiles, paged area
-members, concept and relationship records, bounded neighbourhoods, or a directed path. Deep links use the same scoped
-neighbourhood request. Graph-relevant writes increment a SQLite version. The server caches a bounded set of layouts by
-database, repository and version. A client discards stale slices and refreshes the overview while retaining its camera.
-Graph delivery reads published rows only.
+The graph is a presentation of the same authorized repository snapshot. Its design, layout evaluation and browser measurements
+are documented in [GRAPH-PERFORMANCE.md](GRAPH-PERFORMANCE.md). The default atlas landing for 5,000 or more active concepts queries
+counts and a 40-item page from SQLite. Search queries the entire authorized repository.
 
-The map is a hierarchy of bounded cards (`core/graph.ts`, `core/graph-delivery.ts`, `app/graph.tsx`). `groupEntities` places each
-concept in an area by authored parentage, route and path evidence, then splits large directories into blocks and, when an area
-has many blocks and at least two real subsystems, gathers them into sections named after directories that exist.
-`mapLayout` gives each area a card of bounded size and scales its concepts so its sections, blocks and readable minimum frames fit
-inside it; a concept's footprint is NODE × the area's `scale`, and areas never overlap. Tiles are per area (cell size
-`graphCell × scale`). The client picks a level per area from its on-screen size (summary, structure, concepts, details), draws links
-between the facing sides of cards within a small budget, and keeps motion off React: camera zoom is a CSS custom property, and the
-viewport is promoted to its own compositor layer only while the camera pans. Keep those properties when changing the graph; the
-reasons and measurements are in [GRAPH-PERFORMANCE.md](GRAPH-PERFORMANCE.md).
+The Graph view is an architecture explorer. It shows one bounded scope at a time.
+
+- **Grouping.** `groupEntities` (`core/graph.ts`) places each concept in an area by authored parentage, then route and
+  path evidence.
+- **Scopes.** `ScopeModel` (`core/graph-scope.ts`) splits a large area into sections and blocks named after
+  directories that exist. A page holds at most 30 members and 6 outside neighbours, within an edge budget.
+  Connections over the budget are listed in the inspector, not dropped.
+  - Scope ids are `""`, `a:<area>`, `a:<area>/s:<i>` and `a:<area>/b:<i>`.
+  - `locate` finds the shallowest scope that shows a concept as itself.
+- **Layout.** Both engines are deterministic.
+  - Architecture scopes are laid out on the server with ELK Layered and orthogonal routing (`core/graph-elk.ts`).
+  - Dependency and path views, and scopes with more than 900 edges, use the built-in layered engine
+    (`core/graph-layout.ts`).
+- **Delivery.** `GraphMap` (`core/graph-delivery.ts`) holds the index, grouping and scope model for each published
+  graph version, and caches placed scopes.
+
+`graph-read` checks repository membership inside the read transaction, then serves one of these queries:
+
+- `overview`;
+- `scope`, optionally revealing a concept;
+- `concept`;
+- `between`, the relationships an aggregated edge stands for;
+- `dependencies`, 1–3 hops in, out or both, with cycles;
+- `path`;
+- `relationship`.
+
+Graph-relevant writes increment a SQLite version. A request for an older version answers `{stale: true}`, and the
+client reloads. Graph delivery reads published rows only.
+
+The client (`app/graph.tsx`) keeps meaning, layout, rendering, camera, selection and inspector separate.
+
+- Nodes are DOM buttons over one SVG edge layer.
+- The camera is a class outside React. It writes a single transform and respects reduced motion.
+- Selection and hover change classes only.
+- Every request is aborted when it is superseded. Leaving Graph stops animation frames and map requests.
+- Behavior and Impact reuse `code-intelligence` and `change-impact`, and keep their inference labels.
 
 `get_task_context`, `sembrel task` and Impact share one implementation (`core/task-context.ts`):
 

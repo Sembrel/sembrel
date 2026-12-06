@@ -256,10 +256,23 @@ icon 4.7 / 6.0; knowledge-gaps description 8.0 / 8.2 and metadata 5.3 / 5.3; the
 2.9:1 in the light theme, is now 5.1 / 5.6. Reduced motion keeps only spinners and pending indicators turning. These
 are automated measurements; no screen reader or other assistive technology was used.
 
+## Graph after the architecture explorer
+
+The Graph view now draws one bounded scope of DOM nodes over an SVG edge layer, not a whole-repository canvas
+([GRAPH-PERFORMANCE.md](GRAPH-PERFORMANCE.md)). Leaving Graph for Connections, 8 rounds each, median / p95 / worst:
+
+- 10,000 concepts, warm: 16 / 35 / 35 ms feedback.
+- 10,000 concepts, cold reload every round: 15 / 132 / 132 ms.
+- Fieldnotes, fresh browser: 11 / 163 / 163 ms.
+
+Leaving Members measured 8–13 / 11–15 / 11–15 ms in the same runs. The slow frame is still the first one in a fresh
+browser process. Its scripts run for under 25 ms; the rest is the GPU flush described above. `eval:ux` passes,
+including the checks that leaving Graph stops animation frames and map requests.
+
 ## Remaining work
 
-The first Graph visit in a new browser process can still delay leaving Graph by 100–330 ms (GPU shader compilation,
-above). Cold Graph still builds the whole structural map in its worker. Warm Graph, Settings and Workspace members
+The first Graph visit in a new browser process can still delay leaving Graph by 100–170 ms (GPU flush, above). A cold
+server still builds the grouping and scope model for the whole repository before the first scope. Warm Graph, Settings and Workspace members
 missed the 300 ms median target in the active run. Connections feedback had a 465 ms outlier, search had a
 348 ms outlier, and cold Coverage details took over two seconds. Rich agent/provider inboxes and entity detail can still load broad
 context. On-demand task generation returns a bounded brief but still reads substantial repository

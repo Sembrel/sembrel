@@ -72,18 +72,18 @@ The launcher starts the loopback web service, file watcher, and indexing worker 
 - **Understand code before anyone explains it.** From TypeScript and JavaScript source alone, Sembrel resolves symbols and calls, reconstructs behaviour paths, and proposes subsystems, feature candidates, patterns and candidate invariants. Every claim cites source and says how it was inferred. See [code intelligence](docs/code-intelligence.md).
 - **Start a task with project context.** Retrieve relevant requirements, decisions, files, and tests through MCP, the CLI, or the web app under an explicit token budget.
 - **Search by meaning on your device.** With an explicitly downloaded model, hybrid retrieval adds local embeddings and can calibrate the inference backend. Structural retrieval remains available without a model or GPU.
-- **Explore the architecture.** Start with areas, expand into concepts, then follow dependency paths and inspect the evidence behind relationships.
+- **Explore the architecture.** Open one area at a time, drill into its groups and concepts, and follow dependencies, behaviour paths and change impact from any concept. Select a relationship to see its evidence, origin and direction.
 - **Trace the impact of a change.** See mapped dependents, linked requirements, architectural decisions, and tests. Review stale evidence and potential intent drift as distinct signals.
 - **Keep agent discoveries reviewable.** Agents can propose decisions and relationships or record work with attribution and source references. Approved knowledge changes through human review.
 
-<a href="design/graph/synthetic-dark-1-overview.png">
+<a href="design/graph/explorer-dark-scope.png">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="design/graph/synthetic-dark-1-overview.png">
-  <img src="design/graph/synthetic-light-1-overview.png" alt="Sembrel Graph showing grouped areas and connections in a synthetic 10,000-concept workspace" width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="design/graph/explorer-dark-scope.png">
+  <img src="design/graph/explorer-light-scope.png" alt="Sembrel's architecture explorer showing the groups of one area in a synthetic 10,000-concept workspace, with the area's grouping basis in the inspector" width="960">
 </picture>
 </a>
 
-*The hierarchical graph groups a synthetic 10,000-concept workspace. Expand an area to inspect its concepts and dependency paths.*
+*The architecture explorer opened on one area of a synthetic 10,000-concept workspace. Each scope is laid out on its own, so it stays readable at any repository size.*
 
 ## Agent integration
 
