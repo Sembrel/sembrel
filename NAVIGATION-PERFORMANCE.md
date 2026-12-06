@@ -160,9 +160,106 @@ With RSC responses delayed by 1.5 s, the clicked link, progress bar and busy reg
 the destination skeleton by about 260 ms, and a project switch replaces the old project's content, counts
 and activity at once while the switcher reads "Opening…".
 
+## Desktop-readiness pass
+
+This pass routes every in-app navigation through one mechanism, ties pending states to the control that started an
+action, reports Change review failures beside their item, and investigates the two open measurements. Baseline is
+`5270ea4`, frozen as a separate production build; both builds ran on copies of the same Fieldnotes database.
+
+### What changed
+
+- A capture-phase click listener in `app/navigation.tsx` sends every eligible same-origin link through `navigate()`:
+  links within a view (reader steps, concept rows, briefing references) as well as view changes, plus the palette,
+  shortcuts and code-driven redirects. `app/interaction-rules.ts` decides eligibility: modified and non-primary clicks,
+  `target`, `download`, other origins, `/api/` and file URLs, and hash-only changes stay with the browser. The clicked
+  link gets `data-navigating`; a navigation within the view dims its content only after 140 ms. Back and forward are
+  tracked until the router commits. Leave guards (`useLeaveGuard`) replace per-view listeners, so unsaved Change review
+  edits are protected on every route, not only links.
+- `app/pending.ts` records the control that dispatched each click or submission (including the form submitter) and
+  `beginAction` marks that control busy and disabled, and its item when given. Focus is no longer consulted, so Safari
+  and WebKit (which do not focus buttons on click), touch, keyboard and programmatic actions behave alike. Repeat
+  clicks on a pending control are swallowed. Settling restores attributes and returns focus if it fell to the page.
+- Change review keeps a failure per item with the server's message, offers retry for transient failures (network,
+  408, 429, 5xx), and refresh for conflicts and stale state (other 4xx). Bulk review and evidence acceptance apply
+  each item in its own transaction, so their failures are listed against the items that failed. Drafts, selection and
+  the rest of the inbox are untouched; approval semantics, concurrency checks and authorization are unchanged.
+
+### Acknowledgement, A/B
+
+`npm run build` of each revision, three alternating blocks of six rounds (18 samples per view, 36 for the atlas),
+1440×900. Median / p95 / worst in milliseconds. *Feedback* is the first frame with visible pending feedback;
+*paint* is the Event Timing duration of the click (the browser does not report clicks under 16 ms).
+
+| View | Feedback, before | Feedback, after | Paint, before | Paint, after | Complete, before | Complete, after |
+|---|---|---|---|---|---|---|
+| Change review | 13 / 26 / 26 | 18 / 24 / 24 | 16 / 240 / 240 | 16 / 64 / 64 | 85 / 386 | 90 / 255 |
+| Coverage | 9 / 80 / 80 | 13 / 48 / 48 | 16 / 112 / 112 | 16 / 64 / 64 | 73 / 260 | 90 / 224 |
+| Understanding | 8 / 10 / 10 | 11 / 19 / 19 | 16 / 64 / 64 | 16 / 56 / 56 | 60 / 129 | 63 / 167 |
+| Task context | 6 / 11 / 11 | 9 / 12 / 12 | 16 / 56 / 56 | 16 / 56 / 56 | 66 / 241 | 72 / 141 |
+| Product atlas | 11 / 13 / 14 | 17 / 20 / 23 | 48 / 64 / 64 | 48 / 64 / 80 | 110 / 367 | 125 / 305 |
+| Graph | 13 / 17 / 17 | 16 / 20 / 20 | 56 / 72 / 72 | 56 / 72 / 72 | 149 / 671 | 149 / 651 |
+| Connections | 11 / 337 / 337 | 16 / 336 / 336 | 56 / 96 / 96 | 16 / 72 / 72 | 129 / 350 | 117 / 344 |
+| Members | 6 / 10 / 10 | 10 / 18 / 18 | 16 / 56 / 56 | 16 / 56 / 56 | 65 / 123 | 73 / 153 |
+| Settings | 7 / 12 / 12 | 11 / 16 / 16 | 16 / 56 / 56 | 16 / 56 / 56 | 79 / 103 | 86 / 133 |
+| All | 9 / 17 / 337 | 14 / 23 / 336 | 32 / 72 / 240 | 16 / 64 / 80 | 89 / 276 | 93 / 255 |
+
+Every click is acknowledged within 100 ms of input; the worst painted click fell from 240 to 80 ms. Feedback medians
+rose 3–6 ms because the shell now handles each click itself; the overall median stays under 15 ms, the Product atlas
+median is 17 ms. The baseline numbers above are not comparable with earlier tables in this file: earlier runs
+counted only view changes, and an earlier version of the paint column mismatched events and reported 16 ms by
+default. The in-view reader step, which the baseline did not acknowledge at all, is not in this table; the browser
+checks below cover it.
+
+### Connections after Graph
+
+The outlier only occurs on the first Graph visit in a new browser process, and not at all with a persistent
+browser profile. A Chrome trace of that click shows Skia compiling GPU shaders for the first raster of the map
+(`GrShaderCache` load and store, an 87 ms `DoEndRasterCHROMIUM`) while the renderer main thread waits 196 ms for a
+GPU flush as the old layer tree is destroyed. No page script runs in those frames. Measured with
+`node eval/graph-departure.ts` (8 rounds unless stated):
+
+| Case | Feedback median / p95 / worst | Paint median / worst | Unacknowledged |
+|---|---|---|---|
+| Fieldnotes, fresh profile, first visit | 260 (pass 0) | 346 | 1 of 8 |
+| Fieldnotes, later visits | 13–52 | 47–81 | 0 |
+| 12k-concept fixture, warm | 12 / 136 / 136 | 67 / 205 | 1 of 8 (pass 0) |
+| 12k-concept fixture, cold reloads | 365 worst (pass 0) | 84–116 after pass 0 | 1 of 8 |
+| Persistent profile, 6 first visits | 11–61 | 76–112 | 0 of 6 |
+| Fresh profile, 6 first visits | 102–326 | 194–379 | most |
+
+Graph releases its resources correctly: leaving aborts map requests and stops animation frames, timers and observers
+(checked by `eval:ux`). Dimming the old view made no difference (paint median 75 both ways). The remaining ~30 ms of
+extra paint against Members is drawing frames while a large React Flow DOM is still mounted. No code change was made;
+a desktop shell with a persistent profile, which keeps its shader cache, should not see the first-visit cost.
+
+### Product atlas
+
+Two runs of the unchanged baseline gave Product atlas medians of 77 and 203 ms, so single runs cannot resolve a
+10–20 ms difference. Interleaved runs of the two builds gave 110 vs 110 ms (n = 48 each) and 110 vs 125 ms (n = 36
+each), with lower p95 for the new build both times, and no long tasks. This is within run-to-run variation; it was not
+optimized further.
+
+### Browser checks
+
+`npm run eval:ux -- <origin> <repository ID> [other repository ID]` runs 28 Chromium checks through CDP against a
+production build: in-view and palette acknowledgement, modified clicks, superseded and history navigations, pending
+without focus (emulating Safari by preventing focus on mousedown), duplicate submissions, concurrent item actions,
+local 503 with retry, keyboard activation, a 400 conflict offering refresh, a rapid project switch, Graph release,
+reduced motion and the knowledge-gaps layout. The core of these also passed in Playwright Firefox 151 and WebKit 26.5
+(run outside the repository, since Playwright is not a dependency). WebKit left the button unfocused after a click,
+as Safari does, and still showed the pending state on it. Playwright WebKit on Windows is not Safari; no Safari or
+iOS device was tested. The Firefox and WebKit run found long labels in knowledge-gap buttons widening the page at
+390 px; they now truncate within the column, and the Chromium check also inspects clipped content.
+
+Rendered contrast (WCAG 2.2) on the changed screens: item failure title 16.3:1 light / 14.6:1 dark, detail 7.6 / 7.1,
+icon 4.7 / 6.0; knowledge-gaps description 8.0 / 8.2 and metadata 5.3 / 5.3; the progress hairline, previously
+2.9:1 in the light theme, is now 5.1 / 5.6. Reduced motion keeps only spinners and pending indicators turning. These
+are automated measurements; no screen reader or other assistive technology was used.
+
 ## Remaining work
 
-Cold Graph still builds the whole structural map in its worker. Warm Graph, Settings and Workspace members
+The first Graph visit in a new browser process can still delay leaving Graph by 100–330 ms (GPU shader compilation,
+above). Cold Graph still builds the whole structural map in its worker. Warm Graph, Settings and Workspace members
 missed the 300 ms median target in the active run. Connections feedback had a 465 ms outlier, search had a
 348 ms outlier, and cold Coverage details took over two seconds. Rich agent/provider inboxes and entity detail can still load broad
 context. On-demand task generation returns a bounded brief but still reads substantial repository
