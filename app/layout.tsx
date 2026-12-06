@@ -5,6 +5,7 @@ import "./theme.css";
 import "./shell.css";
 import "./views.css";
 import "./site.css";
+import "./loading.css";
 
 // Self-hosted so builds never reach the network. Both are SIL OFL 1.1; licences live beside the files.
 const inter = localFont({ src: "./fonts/inter-latin-opsz.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });

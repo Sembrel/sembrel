@@ -210,8 +210,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* Loading: a single quiet spinner and a skeleton bar. */
 .spinner { width: 13px; height: 13px; border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor;
   border-radius: 50%; animation: sema-spin 700ms linear infinite; }
-.skeleton { display: block; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--hover), var(--active), var(--hover));
-  background-size: 200% 100%; animation: sema-shimmer 1.4s ease-in-out infinite; }
+/* Legacy skeleton bar; new placeholders use Bone from app/loading-ui.tsx (styles in loading.css). Flat, no shimmer. */
+.skeleton { display: block; height: 10px; border-radius: 3px; background: var(--hover); }
 
 /* ---------- Small typographic labels ---------- */
 .eyebrow { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
@@ -252,7 +252,6 @@ a.chip:hover { color: var(--text); background: var(--active); }
 @keyframes sema-preview { from { opacity: 0; transform: translateY(-2px); } }
 @keyframes sema-preview-up { from { opacity: 0; transform: translateY(2px); } }
 @keyframes sema-spin { to { rotate: 360deg; } }
-@keyframes sema-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .button, .icon-button, .text-button, input, textarea, select, .navigation a, .switch-button, .explorer-row, .source-button, .gh-list button,
   .palette-results button, .filters button, .atlas-tree a, .relation, .lens-nav a, .chip { transition: background-color var(--fast) var(--ease),

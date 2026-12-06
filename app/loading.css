@@ -1,0 +1,157 @@
+/*
+ * Loading, pending and recovery states. One system, built from the existing tokens.
+ *
+ * Skeleton bones are flat neutral fills that breathe slightly; no shimmer, no gradient. A skeleton waits --reveal
+ * before it fades in, so a fast response never flickers; nothing here delays the response itself. Pending controls
+ * keep their size and swap their label for a spinner. Progress is graphite, never mint: mint keeps its meaning.
+ */
+:root { --reveal: 140ms; }
+
+/* ---------- Skeletons ---------- */
+.bone { display: block; flex: none; height: 10px; max-width: 100%; border-radius: 3px; background: var(--hover); }
+.bone.title { border-radius: var(--r-xs); background: var(--active); }
+.bone.control { border-radius: var(--radius); }
+.bone.glyph, .bone.chip { border-radius: var(--r-xs); }
+.bone-text { display: grid; gap: 8px; width: 100%; }
+.skeleton-region { animation: sema-fade var(--med) var(--ease-out) var(--reveal) both; }
+.skeleton-region[data-immediate] { animation-delay: 0ms; }
+.skeleton-region .title-block > div { display: grid; gap: 12px; }
+.skeleton-region .title-block.with-action { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.skeleton-region.atlas, .skeleton-region.graph-frame { flex: 1; min-height: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-region .bone { animation: sema-breathe 1.8s ease-in-out infinite; }
+  .skeleton-region .bone:nth-child(2n) { animation-delay: 180ms; }
+}
+@keyframes sema-breathe { 50% { opacity: .55; } }
+
+.skeleton-rows { display: grid; }
+.skeleton-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 9px 14px; border-bottom: 1px solid var(--soft-border); }
+.skeleton-row-text { display: grid; flex: 1; gap: 6px; min-width: 0; }
+.skeleton-row .end { margin-left: auto; }
+.skeleton-tree .atlas-group { color: var(--faint); cursor: default; }
+.skeleton-tree .atlas-group span { margin-left: 0; }
+.skeleton-group-label { color: var(--faint); font-size: 12px; font-weight: 500; }
+.skeleton-tree .atlas-item { pointer-events: none; }
+.skeleton-splitter { cursor: default; }
+.skeleton-reader { display: grid; gap: 14px; align-content: start; }
+.skeleton-relations { display: grid; gap: 12px; margin-top: 14px; padding: 14px 0 0 18px; border-top: 1px solid var(--soft-border); }
+.skeleton-relations > div { display: flex; align-items: center; gap: 10px; }
+.skeleton-detail { display: grid; gap: 18px; }
+.skeleton-detail .rail-card { display: grid; gap: 12px; }
+.code-skeleton { padding: 14px; border: 1px solid var(--soft-border); border-radius: var(--radius-lg); background: var(--page); }
+.code-skeleton .bone { height: 9px; }
+.skeleton-inline { display: flex; align-items: center; gap: 8px; }
+.skeleton-stack { display: grid; gap: 12px; }
+.skeleton-proposal { display: grid; gap: 12px; }
+.skeleton-proposal .proposal-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skeleton-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.skeleton-footer > span { display: flex; gap: 8px; }
+.skeleton-table .coverage-row span { display: grid; gap: 6px; align-content: center; }
+.skeleton-table .coverage-row.head span { color: var(--faint); }
+.section-skeleton { display: grid; gap: 12px; padding: 4px 0 8px; }
+.settings-card .rail-label .bone { margin: 0; }
+.skeleton-region .settings-card { display: grid; gap: 10px; }
+
+/* ---------- Inline activity, refresh and progress ---------- */
+.activity { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12.5px; }
+.activity .spinner { flex: none; }
+.graph-pending { display: grid; place-content: center; }
+.refreshing { display: inline-flex; align-items: center; gap: 6px; min-height: 18px; color: var(--muted); font-size: 12px; }
+.refreshing .spinner { width: 10px; height: 10px; }
+[data-refreshing] { transition: opacity var(--med) var(--ease); }
+[data-refreshing="true"] { opacity: .62; }
+
+.progress { display: grid; gap: 6px; min-width: 0; }
+.progress-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12.5px; }
+.progress-label small { color: var(--muted); font: 11.5px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.progress-track { position: relative; height: 4px; overflow: hidden; border-radius: 2px; background: var(--hover); }
+.progress-track > span { position: absolute; inset: 0; transform-origin: left; background: color-mix(in srgb, var(--text) 62%, transparent);
+  transition: transform var(--slow) var(--ease-out); }
+.progress[data-indeterminate] .progress-track > span { width: 32%; animation: sema-sweep 1.4s var(--ease) infinite; }
+@keyframes sema-sweep { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) {
+  .progress[data-indeterminate] .progress-track > span { width: 100%; opacity: .35; animation: none !important; }
+}
+
+/* A hairline under the top bar while a navigation is in flight. It starts at once and carries no percentage. */
+.route-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
+.route-progress::before { content: ""; position: absolute; inset: 0; transform-origin: left;
+  background: color-mix(in srgb, var(--text) 45%, transparent); animation: sema-route 1.6s var(--ease-out) both; }
+@keyframes sema-route { from { transform: scaleX(.04); opacity: 1; } 70% { opacity: 1; } to { transform: scaleX(.86); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none !important; transform: none; opacity: .5; } }
+
+/* ---------- Content waiting for a navigation ---------- */
+/* The previous view dims at once, then yields to the destination skeleton if the response is not back in --reveal. */
+.main > :not(.lens-nav, .route-progress, .toast, .message) { transition: opacity var(--fast) var(--ease); }
+.main[aria-busy="true"] > :not(.lens-nav, .route-progress, .toast, .message, [data-skeleton]) { opacity: .58; pointer-events: none; }
+
+/* ---------- Pending controls ---------- */
+/* The control keeps its size; its label gives way to a spinner. Disabled-while-busy styling does not apply to it. */
+:is(.button, .icon-button, .text-button)[data-pending] { position: relative; cursor: progress; color: transparent !important; }
+:is(.button, .icon-button, .text-button)[data-pending]:disabled { opacity: 1; }
+:is(.button, .icon-button, .text-button)[data-pending] > * { visibility: hidden; }
+:is(.button, .icon-button, .text-button)[data-pending]::before { content: ""; position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
+  margin: -6px 0 0 -6px; border: 1.5px solid color-mix(in srgb, var(--pending-ink, var(--text)) 25%, transparent);
+  border-top-color: var(--pending-ink, var(--text)); border-radius: 50%; animation: sema-spin 700ms linear infinite; }
+.button.primary[data-pending] { --pending-ink: var(--invert-ink); }
+.button.destructive[data-pending] { --pending-ink: #fff; }
+/* An item whose decision is being applied: the rest of the list stays readable and usable. */
+[data-pending-scope] { opacity: .6; transition: opacity var(--fast) var(--ease); cursor: progress; }
+[data-pending-scope] :is(button, a, input, select, textarea) { pointer-events: none; }
+
+/* ---------- Recoverable problems ---------- */
+.problem { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 20px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--red) 28%, transparent);
+  border-radius: var(--radius-lg); background: var(--danger-bg); font-size: 13px; animation: sema-fade var(--med) var(--ease-out); }
+.problem > svg { flex: none; margin-top: 2px; color: var(--red); }
+.problem > div { display: grid; gap: 4px; min-width: 0; }
+.problem strong { font-weight: 600; }
+.problem-detail { color: var(--muted); overflow-wrap: anywhere; }
+.problem-detail code { font: 12px var(--mono); }
+.problem-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.problem.compact { margin: 0; padding: 8px 10px; }
+
+/* ---------- Navigation destination ---------- */
+.navigation a[data-destination], .lens-nav a[data-destination] { color: var(--text); }
+.navigation a[data-destination] { background: var(--hover); }
+.navigation a[data-destination] > svg { color: var(--text); }
+.lens-nav a[data-destination]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--text) 40%, transparent); }
+/* While another view is on its way, the departing selection steps back so only one place reads as current. */
+.navigation:has(a[data-destination]) a[aria-current]:not([data-destination]) { background: transparent; color: var(--muted); }
+.lens-nav:has(a[data-destination]) a[aria-current]:not([data-destination])::after { opacity: 0; }
+
+/* ---------- Background activity ---------- */
+.activity-menu { position: relative; }
+.activity-trigger { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.activity-trigger:hover, .activity-trigger[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.activity-trigger .spinner { width: 10px; height: 10px; }
+.activity-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ochre); }
+.activity-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 8; display: grid; gap: 2px; width: min(340px, calc(100vw - 24px)); padding: 6px;
+  border-radius: var(--radius-lg); background: var(--raised); box-shadow: var(--shadow-pop); transform-origin: top right; animation: sema-pop var(--med) var(--ease-out); }
+.activity-popover > header { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.activity-item { display: grid; gap: 6px; padding: 8px; border-radius: var(--radius); }
+.activity-item:hover { background: var(--hover); }
+.activity-item-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.activity-item-head > svg { flex: none; color: var(--muted); }
+.activity-item-head strong { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.activity-item-head small { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.activity-item p { margin: 0; color: var(--muted); font-size: 12px; }
+.activity-item .text-button { justify-self: start; font-size: 12px; }
+.activity-empty { margin: 0; padding: 8px; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 590px) { .activity-trigger > span:not(.spinner, .activity-dot) { display: none; } }
+
+/* ---------- Startup ---------- */
+.startup { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 100dvh; padding: 24px; text-align: center; }
+.startup .mark { color: var(--text); }
+.startup h1 { font-size: 14px; font-weight: 550; letter-spacing: -.005em; }
+.startup p { max-width: 44ch; margin: 0; color: var(--muted); font-size: 12.5px; }
+.startup .startup-status { min-height: 20px; }
+.startup .problem { margin: 6px 0 0; text-align: left; }
+.startup-mark .index-face { animation: sema-ribbon 1.8s var(--ease) infinite; }
+.startup-mark .face-1 { animation-delay: 160ms; }
+.startup-mark .face-2 { animation-delay: 320ms; }
+@keyframes sema-ribbon { 0%, 60%, 100% { opacity: .54; } 22%, 32% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .startup-mark .index-face { animation: none !important; } }
+.startup-shell .startup { min-height: calc(100dvh - var(--topbar)); }
+.route-error { padding-top: 12px; }
