@@ -165,11 +165,22 @@ Single Windows 11 laptop run with an Intel Core i5-1335U, 63.7 GiB RAM, Node 26.
 
 Twelve holdout tasks at the same **1,800-token** budget, on the documented evaluation fixtures. This measures retrieval recall. See [evaluation methodology](EVALUATION.md) and [local model and hardware details](SEMANTIC.md).
 
+### Interface responsiveness
+
+| Navigation between views | Observed result |
+| --- | ---: |
+| Visible acknowledgement, median / p95 | 14 ms / 23 ms |
+| Slowest click to next paint | 80 ms |
+| Clicks acknowledged within 100 ms | All |
+
+Production build on the Fieldnotes sample at 1440×900, nine views, 18–36 clicks each, same laptop. Links, the command palette, shortcuts and back and forward share one navigation path, and actions show progress on the control that started them. See [navigation performance](NAVIGATION-PERFORMANCE.md).
+
 ## Documentation
 
 - [Architecture](ARCHITECTURE.md) and [analysis scope](docs/operator-guide.md#analysis-scope)
 - [Local operations, hosted deployment, and CLI reference](docs/operator-guide.md)
 - [Code intelligence](docs/code-intelligence.md), [semantic retrieval](SEMANTIC.md) and [evaluation](EVALUATION.md)
+- [Local indexing](LOCAL-PERFORMANCE.md), [graph](GRAPH-PERFORMANCE.md) and [navigation](NAVIGATION-PERFORMANCE.md) performance
 - [Troubleshooting](TROUBLESHOOTING.md), [migration from Sema](MIGRATION.md), and [release checklist](RELEASE.md)
 
 ## Contributing
