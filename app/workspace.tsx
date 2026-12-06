@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, Command, CornerDownLeft,
   Database, Download, Link2, MessageSquare, FileCheck2, Focus, FolderGit2, GitBranch, Github, GitPullRequest, LayoutGrid, LockKeyhole, LogOut,
   Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, Waypoints, X } from "lucide-react";
-import { Fragment, useCallback, useEffect, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useOptimistic, useState, useTransition } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import type { GraphMapOverview } from "../core/graph-delivery.ts";
 import type { ReactNode } from "react";
 import type { Team, User } from "../core/accounts.ts";
@@ -53,13 +54,28 @@ import type { AnalysisStatus } from "./semantics.tsx";
 import { Members, UsagePanel } from "./team.tsx";
 import type { TeamDetails } from "./team.tsx";
 import { Dialog, Empty, hrefFor, KindIcon, kindUi, Lockup, Logo } from "./ui.tsx";
+import { ActivityMenu } from "./activity.tsx";
+import { GraphSkeleton, Problem, ViewSkeleton } from "./loading-ui.tsx";
+import { markPending } from "./pending.ts";
 
-function NavigationPending() {
+/** A link's own pending state, or the shell's tracked destination when the navigation was routed through it. */
+function NavigationPending({ active = false }: { active?: boolean }) {
   const { pending } = useLinkStatus();
-  return <span className="navigation-pending" role="status">{pending && <><span className="spinner" /><span className="sr-only">Loading view</span></>}</span>;
+  return <span className="navigation-pending" role="status">{(pending || active) && <><span className="spinner" /><span className="sr-only">Loading view</span></>}</span>;
 }
 
-const Graph = dynamic(() => import("./graph.tsx"), { loading: () => <div className="route-loading" role="status"><span className="spinner" /> Loading graph…</div> });
+/** What a same-origin workspace URL points at. Anything else (documents, exports, other routes) is left to the browser. */
+type Route = { view: string; workspace: string | null; team: string | null; entity: string | null };
+function routeOf(target: string): Route | null {
+  const url = new URL(target, window.location.href);
+  if (url.origin !== window.location.origin || url.pathname !== "/") return null;
+  const params = url.searchParams;
+  return { view: params.has("index") ? "index" : params.get("v") ?? "overview", workspace: params.get("w"), team: params.get("t"), entity: params.get("id") };
+}
+/** A view change still in flight after this long shows the destination's skeleton; faster responses swap straight in. */
+const skeletonDelay = 140;
+
+const Graph = dynamic(() => import("./graph.tsx"), { loading: () => <GraphSkeleton stage="Preparing the map renderer" immediate /> });
 
 function RepositoryGraph({ workspace, version, initialFocus }: { workspace: string; version: number; initialFocus?: string }) {
   const [overview, setOverview] = useState<GraphMapOverview>();
@@ -72,11 +88,11 @@ function RepositoryGraph({ workspace, version, initialFocus }: { workspace: stri
       .catch(failure => { if (!controller.signal.aborted) setError(String(failure.message)); });
     return () => controller.abort();
   }, [workspace, version, attempt]);
-  return <>
-    {error && <div className="route-loading" role="alert">{error}<button className="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry</button></div>}
-    {!overview && !error && <div className="route-loading" role="status"><span className="spinner" /> Loading graph…</div>}
-    {overview && <Graph overview={overview} workspace={workspace} initialFocus={initialFocus} request={request} />}
-  </>;
+  // A newer map version keeps the previous graph on screen until its overview arrives.
+  if (error && !overview) return <div className="graph-frame"><div className="graph-canvas graph-pending">
+    <Problem title="The architecture map could not load" onRetry={() => { setError(""); setAttempt(value => value + 1); }}>{error}</Problem></div></div>;
+  if (!overview) return <GraphSkeleton immediate />;
+  return <Graph overview={overview} workspace={workspace} initialFocus={initialFocus} request={request} />;
 }
 
 type NavItem = { id: string; label: string; icon: typeof LayoutGrid; repo: boolean; key?: string };
@@ -158,12 +174,12 @@ function ThemeButton({ side }: { side?: "left" | "right" | "top" }) {
 type PaletteItem = { key: string; label: string; type: string; icon: ReactNode; run: () => void; hint?: string };
 const knowledgeTypes = new Set(Object.values(kindUi).map(item => item.singular as string));
 
-function Palette({ items: base, data, large, onClose }: { items: PaletteItem[]; data: WorkspaceData | null; large: boolean; onClose: () => void; }) {
+function Palette({ items: base, data, large, onClose, onGo }: { items: PaletteItem[]; data: WorkspaceData | null; large: boolean; onClose: () => void;
+  onGo: (target: string) => void; }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const [results, setResults] = useState<{ query: string; items: ReturnType<Store["conceptsPage"]>; failed?: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const router = useRouter();
   const needle = query.trim().toLowerCase();
   const workspace = data?.workspace.id;
   useEffect(() => {
@@ -180,7 +196,7 @@ function Palette({ items: base, data, large, onClose }: { items: PaletteItem[]; 
     searchKnowledge(data.entities, query).slice(0, 10).map(item => ({ ...item, path: item.sources[0]?.path }));
   const matches: PaletteItem[] = found.map(item => ({
     key: item.id, label: item.name, type: kindUi[item.kind].singular, icon: <KindIcon kind={item.kind} />,
-    run: () => { onClose(); router.push(hrefFor(workspace, item.kind, item.id)); },
+    run: () => { onClose(); onGo(hrefFor(workspace, item.kind, item.id)); },
     hint: item.path ?? undefined,
   }));
   const items = [...matches, ...base.filter(item => !needle || `${item.label} ${item.type}`.toLowerCase().includes(needle))].slice(0, 40);
@@ -433,15 +449,19 @@ function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mut
   </>;
 }
 
-export type Mutate = <T>(body: Record<string, unknown>, done?: (value: T) => string | void) => Promise<boolean>;
+/** `scope` names one item (a review proposal); the mutation then leaves the rest of the screen usable. */
+export type Mutate = <T>(body: Record<string, unknown>, done?: (value: T) => string | void, options?: { scope?: string }) => Promise<boolean>;
 
 export function WorkspaceApp(props: AppProps) {
   const { signedIn, user, teams, team, repositories, view, entityId, github, asOf, mode } = props;
   const data = props.data;
   const router = useRouter();
   const workspace = data?.workspace;
+  // Every shell navigation runs in one tracked transition. The optimistic destination exists exactly while it is in
+  // flight, so the sidebar, tabs and content can acknowledge a click at once and settle when the view commits.
   const [navigating, startNavigation] = useTransition();
-  const navigate = useCallback((target: string) => startNavigation(() => router.push(target)), [router]);
+  const [destination, setDestination] = useOptimistic<string | null>(null);
+  const navigate = useCallback((target: string) => startNavigation(() => { setDestination(target); router.push(target); }), [router, setDestination]);
   const [observed, setObserved] = useState<{ workspace: string; status: NonNullable<AppProps["localStatus"]> }>();
   const watchStatus = observed?.workspace === workspace?.id ? observed?.status ?? props.localStatus : props.localStatus;
   const kind = isKind(view) ? view : null;
@@ -502,9 +522,43 @@ export function WorkspaceApp(props: AppProps) {
     return () => window.removeEventListener("keydown", shortcuts);
   }, [show, signedIn, navigate, href, workspace]);
 
-  const mutate: Mutate = async (body, done) => {
-    if (busy) return false;
-    setBusy(true); setError(""); setNotice("");
+  // Pending navigation: which view and project the person asked for, before the server has answered.
+  const pendingRoute = destination ? routeOf(destination) : null;
+  const switchingProject = Boolean(pendingRoute && (pendingRoute.workspace ? pendingRoute.workspace !== workspace?.id
+    : pendingRoute.team ? pendingRoute.team !== team?.id : false));
+  const changingView = Boolean(pendingRoute && pendingRoute.view !== view);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!destination || !changingView || switchingProject) return;
+    const timer = setTimeout(() => setRevealed(destination), skeletonDelay);
+    return () => clearTimeout(timer);
+  }, [destination, changingView, switchingProject]);
+  // Another project's content never stays on screen under the new project's name: switching replaces it at once.
+  const skeleton = pendingRoute && (switchingProject || (changingView && revealed === destination)) ? pendingRoute : null;
+  const destinationProject = switchingProject && pendingRoute?.workspace ? repositories.find(item => item.id === pendingRoute.workspace) : undefined;
+
+  const onShellClick = (event: ReactMouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+    const route = routeOf(anchor.href);
+    if (!route) return;
+    // Links within the current view (the reader trail, concept rows) keep their own history and scroll behaviour.
+    const crossing = route.view !== view || (route.workspace ? route.workspace !== workspace?.id : Boolean(route.team && route.team !== team?.id));
+    if (!crossing) return;
+    event.preventDefault();
+    const url = new URL(anchor.href);
+    navigate(url.pathname + url.search + url.hash);
+  };
+
+  const [scoped, setScoped] = useState<string[]>([]);
+  const mutate: Mutate = async (body, done, options) => {
+    const scope = options?.scope;
+    // A scoped mutation (one review item) blocks only a repeat on that item; everything else blocks other mutations.
+    if (scope ? busy || scoped.includes(scope) : busy) return false;
+    const settle = markPending();
+    if (scope) setScoped(list => [...list, scope]); else setBusy(true);
+    setError(""); setNotice("");
     try {
       const value = await request<Parameters<NonNullable<typeof done>>[0]>(body);
       const message = done?.(value);
@@ -515,7 +569,8 @@ export function WorkspaceApp(props: AppProps) {
       setError((error as Error).message);
       return false;
     } finally {
-      setBusy(false);
+      if (scope) setScoped(list => list.filter(item => item !== scope)); else setBusy(false);
+      settle();
     }
   };
   const go = (target: string) => { show(null); setMenu(null); setMobileOpen(false); navigate(target); };
@@ -526,7 +581,7 @@ export function WorkspaceApp(props: AppProps) {
     result.job ? "Index update queued. Your current atlas remains available." : result.changed
       ? `Indexed ${result.changed} changed ${result.changed === 1 ? "file" : "files"}.` : "No eligible files changed.");
   const onReview = (proposal: Proposal, status: "accepted" | "dismissed") => void mutate<Proposal>(
-    { action: "review", workspace: workspace?.id, id: proposal.id, editVersion: proposal.editVersion, status }, () => `Proposal ${status}.`);
+    { action: "review", workspace: workspace?.id, id: proposal.id, editVersion: proposal.editVersion, status }, () => `Proposal ${status}.`, { scope: proposal.id });
   const onLogout = () => void mutate({ action: "logout" }, () => { router.replace("/"); });
   const pageError = !modal ? error : "";
   const needsRepo = active.repo || kind;
@@ -556,13 +611,20 @@ export function WorkspaceApp(props: AppProps) {
   ];
 
   const title = entity ? entity.name : view === "account" ? "Account" : signedIn ? (workspace || !active.repo ? active.label : "Get started") : "Local access";
+  // The destination the shell acknowledges while a navigation is in flight: its nav item, tabs and title.
+  const target = pendingRoute && (changingView || switchingProject) ? navItems.find(item => item.id === pendingRoute.view) ?? null : null;
+  const targetSection = target ? sections.find(group => group.items.some(item => item.id === target.id)) : undefined;
+  const shownSection = skeleton ? targetSection : section;
+  const indexJob = watchStatus?.job ?? props.indexing.find(job => job.workspace === workspace?.id && ["running", "queued", "paused", "failed"].includes(job.status)) ?? null;
 
   if (!signedIn) return <AuthScreen busy={busy} error={pageError} onLogin={key => void mutate({ action: "login", key })} />;
 
   // Until a repository exists the shell has nothing to navigate, so onboarding takes the whole window.
   const onboarding = Boolean(team && !repositories.length && needsRepo);
+  const shownProject = destinationProject ?? workspace;
 
-  return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-sidebar-open" : ""} ${onboarding ? "focus-mode" : ""}`}>
+  return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-sidebar-open" : ""} ${onboarding ? "focus-mode" : ""}`}
+    onClickCapture={onShellClick}>
     <aside className="sidebar" aria-label="Workspace navigation">
       <div className="brand-row"><Link className="brand-mark" href={hrefFor(workspace?.id, undefined, undefined, team?.id)} aria-label="Sembrel home"><Lockup height={14} /></Link>
         {team && <div className="switcher team-switcher">
@@ -584,10 +646,10 @@ export function WorkspaceApp(props: AppProps) {
       {signedIn && team && <div className="sidebar-content">
           <div className="switcher">
             <button className="switch-button repository" aria-expanded={menu === "repository"} aria-haspopup="menu" onClick={() => setMenu(menu === "repository" ? null : "repository")}>
-              <ProjectIcon project={workspace ?? undefined} watch />
-              <span className="switch-text"><strong>{workspace ? projectName(workspace) : "No repository"}</strong>
-                 <small>{github.connection ? `${github.connection.branch} · ${github.connection.state}` : workspace ? sourceModeLabel[workspace.sourceMode ?? "detached"] : `${repositories.length} repositories`}</small></span>
-              <ChevronsUpDown size={13} />
+              <ProjectIcon project={shownProject ?? undefined} watch={!destinationProject} />
+              <span className="switch-text"><strong>{shownProject ? projectName(shownProject) : "No repository"}</strong>
+                 <small>{destinationProject ? "Opening…" : github.connection ? `${github.connection.branch} · ${github.connection.state}` : workspace ? sourceModeLabel[workspace.sourceMode ?? "detached"] : `${repositories.length} repositories`}</small></span>
+              {destinationProject ? <span className="spinner" aria-hidden="true" /> : <ChevronsUpDown size={13} />}
             </button>
             {menu === "repository" && <div className="switch-menu" role="menu">
               <span>Repositories in {team.name}</span>
@@ -606,8 +668,10 @@ export function WorkspaceApp(props: AppProps) {
           {sections.filter(group => workspace || !group.items[0].repo).map(group => {
             const item = group.items[0];
             return <Link key={item.id} href={href(item.id)}
-              aria-current={section === group ? "location" : undefined} onClick={() => { setMobileOpen(false); setNotice(""); setError(""); }}>
-              <item.icon size={16} strokeWidth={1.75} /><span>{group.heading === "Connect" ? "Connections" : group.heading === "Workspace" ? "Workspace" : item.label}</span><NavigationPending />
+              aria-current={section === group ? "location" : undefined} data-destination={targetSection === group ? "" : undefined}
+              onClick={() => { setMobileOpen(false); setNotice(""); setError(""); }}>
+              <item.icon size={16} strokeWidth={1.75} /><span>{group.heading === "Connect" ? "Connections" : group.heading === "Workspace" ? "Workspace" : item.label}</span>
+              <NavigationPending active={targetSection === group} />
               {item.id === "changes" && pending > 0 ? <small className="count" aria-label={`${pending} pending`}>{pending}</small>
                 : item.key && <kbd className="nav-key" aria-hidden="true">G<span>{item.key.toUpperCase()}</span></kbd>}
             </Link>;
@@ -626,37 +690,39 @@ export function WorkspaceApp(props: AppProps) {
     </aside>
     <div className="shell-body">
       <header className="topbar">
+        {navigating && <div className="route-progress" aria-hidden="true" />}
         <div className="breadcrumb">
           <button className="icon-button expand-button" aria-label="Expand sidebar" data-tip="Expand sidebar" data-tip-side="right" onClick={() => setCollapsed(false)}><PanelLeftOpen size={16} /></button>
           <button className="icon-button mobile-sidebar-button" aria-label="Toggle sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><PanelLeftOpen size={16} /></button>
-          {workspace && needsRepo ? <span className="breadcrumb-workspace">{projectName(workspace)}</span> : team && <span className="breadcrumb-workspace">{team.name}</span>}
+          {shownProject && needsRepo ? <span className="breadcrumb-workspace">{projectName(shownProject)}</span> : team && <span className="breadcrumb-workspace">{team.name}</span>}
           <ChevronRight size={12} />
-          {entity ? <><Link href={href(kind ?? "overview")}>{active.label}</Link><ChevronRight size={12} />
+          {skeleton && target ? <strong>{target.label}</strong> : entity ? <><Link href={href(kind ?? "overview")}>{active.label}</Link><ChevronRight size={12} />
             <strong>{entity.name}</strong></> : <strong>{title}</strong>}
         </div>
          <div className="top-actions">
           {navigating && <span role="status" data-navigation-pending><span className="spinner" /><span className="sr-only">Loading view</span></span>}
-          {watchStatus?.job && <Link className="text-button index-activity-link" href={`/?index=${watchStatus.job.id}`}
-            aria-label={`Indexing activity: ${watchStatus.job.status}`}><Database size={14} />
-            <span>{watchStatus.job.status === "running" || watchStatus.job.status === "queued" ? "Updating index" : "Indexing activity"}</span></Link>}
+          {workspace && !switchingProject && <ActivityMenu workspace={workspace.id} team={team?.id} index={indexJob} snapshot={watchStatus?.snapshot ?? null} />}
           {signedIn && <button className="search-trigger" aria-label="Search and commands" aria-keyshortcuts="Control+K Meta+K" onClick={() => show("palette")}>
             <Search size={14} /><span>Search or jump to…</span><kbd className="ctrl-shortcut">Ctrl K</kbd><kbd className="mac-shortcut"><Command size={10} aria-hidden="true" />K</kbd></button>}
           {signedIn && workspace && canWrite && <button className="icon-button" data-tip="New entity" aria-label="New entity" onClick={onCreate}><Plus size={16} /></button>}
           {signedIn && team && <button className="icon-button" data-tip="Send feedback" data-tip-side="left" aria-label="Send feedback" onClick={() => show("feedback")}><MessageSquare size={15} /></button>}
         </div>
       </header>
-      <main className="main" id="main" data-view={kind ? (entity ? "entity" : "kind") : active.id}>
-        {!onboarding && section && section.items.length > 1 && <nav className="lens-nav" aria-label={`${section.heading} views`}>
-          {section.items.filter(item => workspace || !item.repo).map(item => <Link key={item.id} href={href(item.id, ["overview", "graph"].includes(item.id) ? entityId : undefined)} aria-current={view === item.id ? "page" : undefined}>
+      <main className="main" id="main" aria-busy={navigating || undefined}
+        data-view={skeleton ? (isKind(skeleton.view) ? (skeleton.entity ? "entity" : "kind") : skeleton.view) : kind ? (entity ? "entity" : "kind") : active.id}>
+        {!onboarding && shownSection && shownSection.items.length > 1 && <nav className="lens-nav" aria-label={`${shownSection.heading} views`}>
+          {shownSection.items.filter(item => workspace || !item.repo).map(item => <Link key={item.id} href={href(item.id, ["overview", "graph"].includes(item.id) ? entityId : undefined)}
+            aria-current={(skeleton ? skeleton.view : view) === item.id ? "page" : undefined} data-destination={target?.id === item.id && !skeleton ? "" : undefined}>
             {isKind(item.id) && <KindIcon kind={item.id} size={13}/>}
-            {item.id === "overview" ? "Reader" : item.id === "changes" ? "Inbox" : item.label}<NavigationPending />
-             {isKind(item.id) && data && <span className="lens-count">{props.largeAtlas
+            {item.id === "overview" ? "Reader" : item.id === "changes" ? "Inbox" : item.label}<NavigationPending active={target?.id === item.id} />
+             {isKind(item.id) && data && !skeleton && !switchingProject && <span className="lens-count">{props.largeAtlas
               ? props.largeAtlas.counts.find(entry => entry.kind === item.id)?.total ?? 0
               : props.graph ? props.graph.counts.find(entry => entry.kind === item.id)?.total ?? 0
                 : data.entities.filter(entry => entry.kind === item.id).length}</span>}</Link>)}
         </nav>}
         {pageError && signedIn && <div className="error message" role="alert"><CircleAlert size={14} /><span>{pageError}</span></div>}
         {notice && !modal && <Toast key={notice} message={notice} onDone={() => setNotice("")} />}
+        {skeleton ? <ViewSkeleton view={skeleton.view} entity={Boolean(skeleton.entity)} immediate route /> : <>
         {signedIn && props.invite && <section className="invite-banner" aria-label="Invitation">
           <Users size={16} /><div><strong>You’ve been invited to a workspace.</strong><p>Accepting adds you with the role chosen by its administrator.</p></div>
           <button className="button primary" disabled={busy} onClick={() => void mutate<Team>({ action: "accept-invitation", token: props.invite },
@@ -694,7 +760,7 @@ export function WorkspaceApp(props: AppProps) {
            mutate={mutate} maintenance={props.maintenance && <Maintenance workspace={data.workspace.id} revision={asOf} details={props.maintenance}
              canWrite={canWrite} busy={busy} error={error} mutate={mutate} />}
           onSchedule={(id, defer) => void mutate({ action: "schedule-proposal", workspace: workspace?.id, id, defer },
-            () => defer ? "Deferred for 24 hours." : "Returned to inbox.")} />}
+            () => defer ? "Deferred for 24 hours." : "Returned to inbox.", { scope: id })} />}
         {data && kind && (entityId && !entity ? <Empty title="Entity not found"><Link className="text-button" href={href(kind)}>Browse {kindUi[kind].label.toLowerCase()} <ArrowUpRight size={13} /></Link></Empty>
            : <Explorer key={`${data.workspace.id}:${kind}:${entityId ?? ""}`} data={data} kind={kind} entity={entity} busy={busy} request={request}
              canWrite={canWrite} interpretations={props.interpretations} analysis={props.analysis} work={props.work}
@@ -712,9 +778,10 @@ export function WorkspaceApp(props: AppProps) {
                { action: "verify", workspace: data.workspace.id, id: item.id, version: item.version }, () => item.kind === "requirement" ? "Requirement intent approved." : "Entity verified.")}
             onLink={(item, target, label, remove) => mutate({ action: "link", workspace: data.workspace.id, id: item.id, target, label, remove },
               () => remove ? "Relationship removed." : "Relationship added.")} />)}
+        </>}
       </main>
     </div>
-      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || props.graph || props.repositoryReview || (data && !data.entities.length))} onClose={() => show(null)} />}
+      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || props.graph || props.repositoryReview || (data && !data.entities.length))} onClose={() => show(null)} onGo={navigate} />}
      {modal === "feedback" && team && <Dialog title="Send feedback" onClose={() => { if (!busy) show(null); }}>
        <form className="dialog-form" onSubmit={event => {
          event.preventDefault();
