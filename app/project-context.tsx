@@ -5,6 +5,7 @@ import type { ProjectBriefing } from "../core/briefing.ts";
 import type { HandoffData, HandoffRecord, HandoffStatus, SessionEvent, SessionFreshness, SessionRecord } from "../core/sessions.ts";
 import { request } from "./request.ts";
 import { CopyButton } from "./ui.tsx";
+import { BoneText, Skeleton, SkeletonRows } from "./loading-ui.tsx";
 
 type SessionList = { sessions: SessionRecord[]; handoffs: (Pick<HandoffRecord, "id" | "sessionId" | "status" | "version" | "updatedAt"> & { title: string })[] };
 type Handoff = HandoffRecord & { freshness: SessionFreshness };
@@ -102,7 +103,8 @@ export function ProjectContext({ workspace, canWrite, canAdmin }: { workspace: s
             </li>)}</ul>
           </details>)}
         </div>
-      </> : !error && <p role="status">Loading briefing…</p>}
+      </> : !error && <Skeleton label="Loading briefing" className="section-skeleton"><BoneText lines={4} />
+        <SkeletonRows rows={3} meta={false} /></Skeleton>}
     </section>
     <section aria-labelledby="recent-sessions">
       <div className="context-toolbar"><h2 id="recent-sessions">Sessions and handoffs</h2>
@@ -147,7 +149,7 @@ export function ProjectContext({ workspace, canWrite, canAdmin }: { workspace: s
           <button type="button" className="button" disabled={!offset} onClick={() => setOffset(value => value - 5)}>Previous</button>
           <button type="button" className="button" disabled={list.sessions.length < 5 && list.handoffs.length < 5} onClick={() => setOffset(value => value + 5)}>Next</button>
         </div>
-      </> : !error && <p role="status">Loading sessions…</p>}
+      </> : !error && <Skeleton label="Loading sessions"><SkeletonRows rows={3} /></Skeleton>}
     </section>
     {handoff && <section aria-labelledby="handoff-detail">
       <div className="context-toolbar"><h2 id="handoff-detail">Handoff detail</h2><CopyButton value={JSON.stringify(handoff, null, 2)} label="Copy handoff" /></div>

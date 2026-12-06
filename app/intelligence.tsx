@@ -4,6 +4,7 @@ import { Cpu, Download, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { intelligenceStatus } from "../core/embeddings.ts";
 import { request } from "./request.ts";
+import { BoneText, Problem, Skeleton } from "./loading-ui.tsx";
 
 type Status = Awaited<ReturnType<typeof intelligenceStatus>>;
 const mib = (bytes: number) => `${(bytes / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`;
@@ -44,7 +45,8 @@ export function Intelligence({ workspace, operator }: { workspace?: string; oper
     finally { setStep(""); }
   }
   if (!status) return <section className="rail-card settings-card"><div className="rail-label"><Sparkles size={16} /><h2>Local semantic retrieval</h2></div>
-    {error ? <p className="error" role="alert">{error}</p> : <p className="muted">Reading local model status…</p>}</section>;
+    {error ? <Problem compact title="Model status unavailable" onRetry={() => void load()}>{error}</Problem>
+      : <Skeleton label="Reading local model status" className="section-skeleton"><BoneText lines={3} /></Skeleton>}</section>;
 
   const { settings, models, progress } = status;
   const selected = models.find(model => model.id === settings.model)!;

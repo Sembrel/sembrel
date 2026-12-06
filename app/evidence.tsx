@@ -6,6 +6,7 @@ import { sourceRevisionLabel } from "../core/model.ts";
 import type { Source } from "../core/model.ts";
 import type { ReviewKind } from "../core/review-records.ts";
 import { CopyButton, Dialog } from "./ui.tsx";
+import { Bone, Problem, Skeleton } from "./loading-ui.tsx";
 
 export type Request = <T = unknown>(body: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
 
@@ -67,9 +68,9 @@ export function EvidenceDialog({ evidence, onClose }: { evidence: EvidenceState;
           <GitCommitHorizontal size={12} aria-hidden="true" />{sourceRevisionLabel(detail.source, 7)}</span>}
         <CopyButton value={path} label="Copy relative path" copied="Path copied" iconOnly className="icon-button" side="left" />
       </div>
-      {!detail && !error && <div className="evidence-loading" role="status" aria-label="Reading source">
-        {[64, 82, 46, 70, 38].map((width, index) => <span key={index} className="skeleton" style={{ width: `${width}%` }} />)}</div>}
-      {error && <p role="alert" className="error">{error}</p>}
+      {!detail && !error && <Skeleton label="Reading source" className="evidence-loading" immediate>
+        {[64, 82, 46, 70, 38, 58].map((width, index) => <Bone key={index} h={9} w={`${width}%`} />)}</Skeleton>}
+      {error && <Problem title="This evidence cannot be shown">{error} The cited path, line and revision above stay recorded with the concept.</Problem>}
       {detail?.stale && <p className="muted">Historical evidence. The latest index has different contents at this path or no longer includes it.</p>}
       {detail && <pre ref={excerpt} aria-label="Indexed excerpt">{detail.lines.map((line, index) => {
         const number = detail.start + index;

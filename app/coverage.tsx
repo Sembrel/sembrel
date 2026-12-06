@@ -7,6 +7,7 @@ import type { CoverageStatus, requirementCoverage } from "../core/coverage.ts";
 import type { Entity } from "../core/model.ts";
 import { Empty, hrefFor } from "./ui.tsx";
 import { useViewDetails, ViewDetailsStatus } from "./view-details.tsx";
+import { CoverageRows, Refreshing } from "./loading-ui.tsx";
 import { resultLabels } from "./verification.tsx";
 
 type Coverage = ReturnType<typeof requirementCoverage>;
@@ -22,9 +23,10 @@ export function CoverageView({ workspace, revision }: { workspace: string; revis
   return <>
     <div className="title-block"><h1>Coverage</h1>
       <p>Trace each requirement to its implementation, associated tests, and recorded outcomes.</p></div>
-    <div data-coverage-view aria-busy={!report.result && !report.error}>
-      <ViewDetailsStatus report={report} label="Loading requirement coverage…" />
-      {report.result && <CoverageTable workspace={workspace} {...report.result} />}
+    <div data-coverage-view aria-busy={(!report.result && !report.error) || report.refreshing}>
+      <ViewDetailsStatus report={report} label="Loading requirement coverage" skeleton={<CoverageRows />} />
+      {report.refreshing && <Refreshing active label="Refreshing coverage" />}
+      {report.result && <div data-refreshing={report.refreshing}><CoverageTable workspace={workspace} {...report.result} /></div>}
     </div>
   </>;
 }

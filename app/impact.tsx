@@ -8,6 +8,7 @@ import type { changeImpact } from "../core/change-impact.ts";
 import type { ContextItem, workspaceTaskContext } from "../core/task-context.ts";
 import type { Request } from "./evidence.tsx";
 import { Empty, hrefFor, KindIcon } from "./ui.tsx";
+import { Bone, Refreshing, Skeleton } from "./loading-ui.tsx";
 
 const budgets = [800, 1_800, 4_000];
 
@@ -103,9 +104,12 @@ export function Impact({ workspace, request, repositories, initialTask }: { work
       </div>}
     </details>
     {error && <p className="error message" role="alert">{error}</p>}
-    {busy && !result && <div className="impact-loading" role="status" aria-label="Retrieving task context"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
+    {busy && !result && <Skeleton label="Retrieving task context" className="impact-loading">
+      <Bone h={11} w="88%" /><Bone h={10} w="72%" /><Bone h={10} w="48%" /><Bone h={10} w="64%" /></Skeleton>}
     {result && !result.entities.length && !result.requirements.length && !result.decisions.length && !result.related && <Empty title="No relevant knowledge found">{result.notes[0]}</Empty>}
-    {result && (result.entities.length > 0 || result.requirements.length > 0 || result.decisions.length > 0 || result.related) && <div className="impact-results" aria-live="polite">
+    {busy && result && <Refreshing active label="Retrieving context for the updated task. The previous result stays below." />}
+    {result && (result.entities.length > 0 || result.requirements.length > 0 || result.decisions.length > 0 || result.related) && <div className="impact-results" aria-live="polite"
+      aria-busy={busy} data-refreshing={busy}>
       <div className="impact-summary"><span>{result.budget.used.toLocaleString()} / {result.budget.tokens.toLocaleString()} tokens</span>
         {!result.budget.complete && <span className="impact-review">{result.omitted.length} items omitted — available via expand_context</span>}
         <span>Revision <code>{result.workspace.revision?.slice(0, 10) ?? "sample"}</code></span>

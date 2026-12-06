@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { request } from "./request.ts";
+import { Bone, BoneText, Problem, Skeleton, SkeletonRows } from "./loading-ui.tsx";
 
 type Evidence = { path: string; line: number; blob: string };
 type Progress = {
@@ -51,8 +52,8 @@ function SourceExcerpt({ workspace, source }: { workspace: string; source: Evide
   }
   return <details className="understanding-source" onToggle={event => { if (event.currentTarget.open && !error) void load(); }}>
     <summary className="mono">{at(source)}</summary>
-    {pending && <span role="status">Loading source...</span>}
-    {error && <><p role="alert" className="error">{error}</p><button className="button" type="button" onClick={() => void load()}>Retry</button></>}
+    {pending && <Skeleton label="Reading source" className="code-skeleton" immediate><BoneText lines={6} size={9} last="40%" /></Skeleton>}
+    {error && <Problem compact title="Source excerpt unavailable" onRetry={() => void load()}>{error}</Problem>}
     {excerpt !== undefined && <pre className="wrapping-code"><code>{excerpt}</code></pre>}
   </details>;
 }
@@ -151,8 +152,11 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
     <div className="context-toolbar"><h2 id="code-understanding">Understanding</h2></div>
     <p className="context-description">Static analysis of indexed source. Findings are separate from approved knowledge.</p>
     {error && <p className="error message" role="alert">{error}</p>}
-    {loadError && <div className="error message" role="alert">{loadError} <button className="button" type="button" onClick={() => setPoll(value => value + 1)}>Retry</button></div>}
-    {!progress && !loadError && <p className="context-description" role="status"><span className="spinner" /> Loading analysis...</p>}
+    {loadError && <Problem title={progress ? "Analysis status stopped updating" : "Code analysis could not be loaded"}
+      onRetry={() => setPoll(value => value + 1)}>{loadError}{overview ? " Published findings below are still from the last successful read." : ""}</Problem>}
+    {!progress && !loadError && <Skeleton label="Loading analysis status"><div className="skeleton-stack">
+      <Bone w={280} h={10} /><SkeletonRows rows={4} meta={false} /></div></Skeleton>}
+    {ready && !overview && !loadError && <Skeleton label="Loading published findings"><SkeletonRows rows={5} /></Skeleton>}
     {unsupported && <p>No published source is available for analysis in this project.</p>}
     {files && progress && !unsupported && <>
       <p className="page-meta">{files.analysed.toLocaleString()} of {files.supportedLanguage.toLocaleString()} supported files analyzed
@@ -214,7 +218,7 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
       <Section title={`Source groups (${overview.subsystemsTotal})`} items={overview.subsystems}>{system => <>
         <button type="button" className="understanding-row" aria-expanded={open === system.key} disabled={!current} onClick={() => void toggle(system.key)}>
           <span className="mono">{system.key}</span><span>{system.summary}</span></button>
-        {open === system.key && !details && !error && <p className="page-meta">Loading…</p>}
+        {open === system.key && !details && !error && <Skeleton label="Loading source group" className="section-skeleton"><BoneText lines={3} /></Skeleton>}
         {open === system.key && details && <div className="understanding-detail">
           <ul>{details.claims.map((claim, index) => <li key={index}>{claim.claim} <Tag>{claim.inference}</Tag>
             {claim.evidence.map((source, item) => <SourceExcerpt key={item} workspace={workspace} source={source} />)}</li>)}</ul>
