@@ -1,5 +1,8 @@
 # Local indexing performance
 
+Production click timings, query profiles, and the remaining responsiveness limits are recorded in
+[NAVIGATION-PERFORMANCE.md](NAVIGATION-PERFORMANCE.md).
+
 The first section below is the original live-folder baseline; the staged engine measurements follow it.
 
 Run `node eval/local-performance.ts` from the Sembrel checkout. It creates a scratch SQLite database and a plain 20-package
