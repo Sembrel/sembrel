@@ -958,6 +958,15 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 
 /* ---------- Project context ---------- */
 .project-context { max-width: 780px; overflow-wrap: anywhere; }
+/* Knowledge gaps follow the coverage table on Coverage, so they share its content width and left edge; prose keeps a readable measure. */
+.knowledge-gaps { margin-top: 32px; overflow-wrap: anywhere; }
+.knowledge-gaps :is(p, h3) { margin-block: 6px; }
+.knowledge-gaps .context-description { max-width: 72ch; }
+.knowledge-gaps code { font: 12px var(--mono); }
+/* A long concept name shortens inside its button rather than widening the page; the full name stays in the accessible name. */
+.knowledge-gaps .context-sections .button { max-width: 100%; }
+.knowledge-gaps .gap-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.knowledge-gaps .investigation-result ul { padding-inline-start: 20px; }
 .project-context section { margin-bottom: 32px; }
 .context-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
 .context-toolbar h2 { margin-right: auto; }
