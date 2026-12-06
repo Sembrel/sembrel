@@ -77,14 +77,20 @@
 /* A hairline under the top bar while a navigation is in flight. It starts at once and carries no percentage. */
 .route-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
 .route-progress::before { content: ""; position: absolute; inset: 0; transform-origin: left;
-  background: color-mix(in srgb, var(--text) 45%, transparent); animation: sema-route 1.6s var(--ease-out) both; }
-@keyframes sema-route { from { transform: scaleX(.04); opacity: 1; } 70% { opacity: 1; } to { transform: scaleX(.86); opacity: .7; } }
-@media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none !important; transform: none; opacity: .5; } }
+  background: var(--faint); animation: sema-route 1.6s var(--ease-out) both; }
+/* --faint keeps the hairline at 4.5:1 or more on the top bar in both themes, so it is never faded. */
+@keyframes sema-route { from { transform: scaleX(.04); } to { transform: scaleX(.86); } }
+@media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none !important; transform: none; } }
 
 /* ---------- Content waiting for a navigation ---------- */
 /* The previous view dims at once, then yields to the destination skeleton if the response is not back in --reveal. */
 .main > :not(.lens-nav, .route-progress, .toast, .message) { transition: opacity var(--fast) var(--ease); }
 .main[aria-busy="true"] > :not(.lens-nav, .route-progress, .toast, .message, [data-skeleton]) { opacity: .58; pointer-events: none; }
+/* A step within the view (another concept, the next page) keeps its content; it dims only once the response is slow,
+   so quick reader steps do not flicker. The progress bar and top-bar spinner acknowledge the click at once. */
+.main[data-navigation="local"] > :not(.lens-nav, .route-progress, .toast, .message, [data-skeleton]) { transition-delay: 140ms; }
+/* The link that started a navigation. */
+a[data-navigating] { cursor: progress; }
 
 /* ---------- Pending controls ---------- */
 /* The control keeps its size; its label gives way to a spinner. Disabled-while-busy styling does not apply to it. */

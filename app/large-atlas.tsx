@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Network, ScanLine, Search } from "lucide-react";
 import type { Workspace } from "../core/model.ts";
 import { sourceModeLabel } from "../core/model.ts";
 import type { Store } from "../core/store.ts";
 import { dateLabel, hrefFor, KindIcon, kindUi } from "./ui.tsx";
+import { useNavigate } from "./navigation.tsx";
 
 export function LargeAtlas({ workspace, data, onSync, busy, canWrite }: {
   workspace: Workspace; data: ReturnType<Store["largeAtlas"]>; onSync: () => void; busy: boolean; canWrite: boolean;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const total = data.counts.reduce((sum, item) => sum + item.total, 0);
   const href = (query: string, page = 0) => {
     const params = new URLSearchParams({ w: workspace.id });
@@ -32,7 +32,7 @@ export function LargeAtlas({ workspace, data, onSync, busy, canWrite }: {
       <section className="connections" aria-label="Project concepts">
         <div className="block-head"><h2>Find a concept</h2></div>
         <form key={data.query} className="large-atlas-search" role="search" onSubmit={event => {
-          event.preventDefault(); router.push(href(String(new FormData(event.currentTarget).get("q")).trim()));
+          event.preventDefault(); navigate(href(String(new FormData(event.currentTarget).get("q")).trim()));
         }}>
           <input name="q" aria-label="Search all project concepts" defaultValue={data.query} placeholder="Search concepts, behavior, and file paths" maxLength={200} />
           <button className="button" type="submit"><Search size={14} /> Search</button>

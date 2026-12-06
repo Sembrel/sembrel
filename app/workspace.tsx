@@ -10,7 +10,6 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, C
   Database, Download, Link2, MessageSquare, FileCheck2, Focus, FolderGit2, GitBranch, Github, GitPullRequest, LayoutGrid, LockKeyhole, LogOut,
   Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, Waypoints, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import type { MouseEvent as ReactMouseEvent } from "react";
 import type { GraphMapOverview } from "../core/graph-delivery.ts";
 import type { ReactNode } from "react";
 import type { Team, User } from "../core/accounts.ts";
@@ -56,7 +55,7 @@ import type { TeamDetails } from "./team.tsx";
 import { Dialog, Empty, hrefFor, KindIcon, kindUi, Lockup, Logo } from "./ui.tsx";
 import { ActivityMenu } from "./activity.tsx";
 import { GraphSkeleton, Problem } from "./loading-ui.tsx";
-import { NavigationProvider, routeOf, RouteMain, useNavigate, WhilePending } from "./navigation.tsx";
+import { NavigationProvider, RouteMain, useNavigate, WhilePending } from "./navigation.tsx";
 import { markPending } from "./pending.ts";
 
 /**
@@ -320,7 +319,7 @@ function IndexPerformance({ workspace, current, hardware, busy, mutate }: {
   const remote = workspace.sourceMode === "remote";
   const [settings, setSettings] = useState(current);
   const [graphics, setGraphics] = useState<{ gpu: string; webgl: boolean } | null>(null);
-  const router = useRouter();
+  const navigate = useNavigate();
   return <section className="rail-card settings-card">
     <div className="rail-label"><Database size={16} /><h2>Indexing performance</h2></div>
     {hardware && !remote && <p>{hardware.parallelism} logical CPUs available · {(hardware.memoryMiB / 1024).toFixed(1)} GiB system memory.
@@ -329,7 +328,7 @@ function IndexPerformance({ workspace, current, hardware, busy, mutate }: {
       event.preventDefault();
       void mutate<{ job?: string; waiting: boolean }>({ action: "index-preferences", workspace: workspace.id, settings: cleanedIndexOptions(settings) },
         result => {
-          if (result.job) router.push(`/?index=${result.job}`);
+          if (result.job) navigate(`/?index=${result.job}`);
           if (!result.waiting) return "Reindex queued.";
           return remote ? "Settings saved. Indexing will use them when sync resumes." : "An index job is already active.";
         });
@@ -363,7 +362,7 @@ function IndexPerformance({ workspace, current, hardware, busy, mutate }: {
 
 function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mutate: Mutate }) {
   const { data, team, config, analysis, mode, usage } = props;
-  const router = useRouter();
+  const navigate = useNavigate();
   const [confirm, setConfirm] = useState<"repository" | null>(null);
   const canAdmin = team && ["owner", "admin"].includes(team.role);
   return <>
@@ -434,7 +433,7 @@ function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mut
       <form className="dialog-form" onSubmit={event => {
         event.preventDefault();
         void mutate({ action: "delete-repository", workspace: data.workspace.id, confirmation: new FormData(event.currentTarget).get("confirmation") },
-          () => { setConfirm(null); router.push(hrefFor(undefined, "overview", undefined, team?.id)); return "Repository deleted."; });
+          () => { setConfirm(null); navigate(hrefFor(undefined, "overview", undefined, team?.id)); return "Repository deleted."; });
       }}><p>This permanently removes its knowledge, revisions, proposals, credentials, and sync history from Sembrel. Source repositories are not modified.</p>
         <label>Type <code>{data.workspace.name}</code> to confirm<input name="confirmation" required data-autofocus /></label>
         <div className="dialog-actions"><button className="button" type="button" onClick={() => setConfirm(null)}>Cancel</button>
@@ -518,19 +517,6 @@ function WorkspaceShell(props: AppProps) {
     return () => window.removeEventListener("keydown", shortcuts);
   }, [show, signedIn, navigate, href, workspace]);
 
-  const onShellClick = (event: ReactMouseEvent) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
-    const route = routeOf(anchor.href);
-    if (!route) return;
-    // Links within the current view (the reader trail, concept rows) keep their own history and scroll behaviour.
-    const crossing = route.view !== view || (route.workspace ? route.workspace !== workspace?.id : Boolean(route.team && route.team !== team?.id));
-    if (!crossing) return;
-    event.preventDefault();
-    const url = new URL(anchor.href);
-    navigate(url.pathname + url.search + url.hash);
-  };
 
   const [scoped, setScoped] = useState<string[]>([]);
   const mutate: Mutate = async (body, done, options) => {
@@ -563,7 +549,7 @@ function WorkspaceShell(props: AppProps) {
       ? `Indexed ${result.changed} changed ${result.changed === 1 ? "file" : "files"}.` : "No eligible files changed.");
   const onReview = (proposal: Proposal, status: "accepted" | "dismissed") => void mutate<Proposal>(
     { action: "review", workspace: workspace?.id, id: proposal.id, editVersion: proposal.editVersion, status }, () => `Proposal ${status}.`, { scope: proposal.id });
-  const onLogout = () => void mutate({ action: "logout" }, () => { router.replace("/"); });
+  const onLogout = () => void mutate({ action: "logout" }, () => { navigate("/", { replace: true, guard: false }); });
   const pageError = !modal ? error : "";
   const needsRepo = active.repo || kind;
   const canWrite = Boolean(team && team.role !== "viewer");
@@ -615,8 +601,7 @@ function WorkspaceShell(props: AppProps) {
     </nav>;
   };
 
-  return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-sidebar-open" : ""} ${onboarding ? "focus-mode" : ""}`}
-    onClickCapture={onShellClick}>
+  return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-sidebar-open" : ""} ${onboarding ? "focus-mode" : ""}`}>
     <aside className="sidebar" aria-label="Workspace navigation">
       <div className="brand-row"><Link className="brand-mark" href={hrefFor(workspace?.id, undefined, undefined, team?.id)} aria-label="Sembrel home"><Lockup height={14} /></Link>
         {team && <div className="switcher team-switcher">

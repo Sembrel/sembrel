@@ -9,6 +9,7 @@ import type { Installation, Repository } from "../core/github/client.ts";
 import type { Check, Connection, JobSummary } from "../core/github/repositories.ts";
 import type { Workspace } from "../core/model.ts";
 import { dateLabel, Dialog, hrefFor } from "./ui.tsx";
+import { useNavigate } from "./navigation.tsx";
 
 export interface GitHubViewData {
   configured: boolean;
@@ -43,6 +44,7 @@ export function GitHubView({ settings, workspace, team }: { settings: GitHubView
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
+  const navigate = useNavigate();
   const key = `${settings.login ?? ""}:${installation}:${page}:${revision}`;
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export function GitHubView({ settings, workspace, team }: { settings: GitHubView
                 <button className="button" disabled={busy} onClick={() => reset(null)}><RotateCw size={14} /> Refresh access</button>
                 <button className="button" disabled={busy} onClick={authorize}>Reauthorize</button>
                 <button className="text-button" disabled={busy} onClick={() => void perform(async () => {
-                  await githubRequest({ action: "forget" }); reset(null); router.replace(hrefFor(workspace?.id, "github")); router.refresh();
+                  await githubRequest({ action: "forget" }); reset(null); navigate(hrefFor(workspace?.id, "github"), { replace: true, guard: false }); router.refresh();
                 })}>Forget account</button>
               </>}
           </div>
@@ -127,7 +129,7 @@ export function GitHubView({ settings, workspace, team }: { settings: GitHubView
             const branch = new FormData(event.currentTarget).get("branch");
             void perform(async () => {
               const connected = await githubRequest<Workspace>({ action: "connect", team: team?.id, installation, repository: repo.id, branch });
-              reset(null); router.push(hrefFor(connected.id, "github")); router.refresh();
+              reset(null); navigate(hrefFor(connected.id, "github")); router.refresh();
             });
           }}>
             <div><strong>{repo.full_name}</strong><p>A workspace tracks one branch. The worker starts analysis as soon as you connect.</p></div>
@@ -150,6 +152,7 @@ export function ConnectionPanel({ workspace, initial, initialJobs, canAdmin, can
   const [confirm, setConfirm] = useState(false);
   const [checks, setChecks] = useState<Check[] | null>(null);
   const router = useRouter();
+  const navigate = useNavigate();
   const repo = state?.connection ?? initial;
   const jobs = state?.jobs ?? initialJobs;
   const ongoing = jobs.some(job => job.status === "running" || job.status === "queued");
@@ -179,7 +182,7 @@ export function ConnectionPanel({ workspace, initial, initialJobs, canAdmin, can
     try {
       await githubRequest({ action: "manage", workspace: workspace.id, operation, confirmation });
       if (operation === "delete") {
-        setConfirm(false); router.replace("/?v=github"); router.refresh();
+        setConfirm(false); navigate("/?v=github", { replace: true, guard: false }); router.refresh();
       } else {
         setState(await githubRequest({ action: "status", workspace: workspace.id }));
       }

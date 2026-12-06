@@ -1,11 +1,11 @@
 "use client";
 
 import { Copy, Gauge, History, Link2, Trash2, UserMinus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AuditEntry, Invitation, Member, Role, Team, User } from "../core/accounts.ts";
 import type { usageSummary } from "../core/usage.ts";
 import { dateLabel, Dialog } from "./ui.tsx";
+import { useNavigate } from "./navigation.tsx";
 import type { Mutate } from "./workspace.tsx";
 
 export interface TeamDetails {
@@ -25,7 +25,7 @@ const roleHelp: Record<Role, string> = {
 export function Members({ team, user, details, mode, busy, mutate, asOf }: {
   team: Team; user: User; details: TeamDetails; mode: "local" | "hosted"; busy: boolean; mutate: Mutate; asOf: number;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const admin = team.role === "owner" || team.role === "admin";
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState("");
@@ -56,7 +56,7 @@ export function Members({ team, user, details, mode, busy, mutate, asOf }: {
             {!team.personal && (member.userId === user.id || admin) && <button className="icon-button" disabled={busy}
               aria-label={member.userId === user.id ? "Leave workspace" : `Remove ${member.login}`} title={member.userId === user.id ? "Leave" : "Remove"}
               onClick={() => void mutate({ action: "remove-member", team: team.id, user: member.userId }, () => {
-                if (member.userId === user.id) router.push("/");
+                if (member.userId === user.id) navigate("/", { guard: false });
                 return member.userId === user.id ? "You left the workspace." : "Member removed.";
               })}><UserMinus size={14} /></button>}
           </div>)}
@@ -98,7 +98,7 @@ export function Members({ team, user, details, mode, busy, mutate, asOf }: {
       <form className="dialog-form" onSubmit={event => {
         event.preventDefault();
         void mutate({ action: "delete-team", team: team.id, confirmation: new FormData(event.currentTarget).get("confirmation") }, () => {
-          setConfirm(false); router.push("/"); return "Workspace deleted.";
+          setConfirm(false); navigate("/", { guard: false }); return "Workspace deleted.";
         });
       }}><p>This cannot be undone.</p><label>Type <code>{team.name}</code> to confirm<input name="confirmation" required data-autofocus /></label>
         <div className="dialog-actions"><button type="button" className="button" onClick={() => setConfirm(false)}>Cancel</button>

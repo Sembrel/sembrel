@@ -11,6 +11,7 @@ import { concernLabels, kinds, sourceModeLabel, sourceRevisionLabel } from "../c
 import type { Entity, Kind, Relationship, WorkspaceData } from "../core/model.ts";
 import { CopyButton, dateLabel, Empty, hrefFor, KindIcon, kindUi, Status } from "./ui.tsx";
 import { EvidenceDialog, useEvidence, type Request } from "./evidence.tsx";
+import { useNavigate } from "./navigation.tsx";
 
 const indexKey = "sema-atlas-index";
 const indexLimits = { min: 208, max: 420, initial: 268 };
@@ -75,7 +76,7 @@ function Relation({ edge, other, outgoing, href, repeat, sameOrigin, previous, d
   const summary = other.description || other.observed || other.expected;
   const source = other.sources[0];
   const verb = <span className="relation-verb">{edge.label}{!outgoing && <span> this</span>}</span>;
-  return <Link scroll={false} className={`relation ${outgoing ? "out" : "in"}${repeat ? " repeat" : ""}${sameOrigin ? " same-origin" : ""}${previous ? " is-previous" : ""}`} href={href}
+  return <Link scroll={false} data-scroll="preserve" className={`relation ${outgoing ? "out" : "in"}${repeat ? " repeat" : ""}${sameOrigin ? " same-origin" : ""}${previous ? " is-previous" : ""}`} href={href}
     onPointerEnter={placePreview} onFocus={placePreview}>
     <span className="relation-tick" aria-hidden="true" />
     {outgoing && verb}
@@ -103,6 +104,7 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
   const [closed, setClosed] = useState<Set<Kind>>(new Set());
   const [limits, setLimits] = useState<Partial<Record<Kind, number>>>({});
   const router = useRouter();
+  const navigate = useNavigate();
   const evidence = useEvidence(request);
   const shell = useRef<HTMLElement>(null);
   const reader = useRef<HTMLDivElement>(null);
@@ -130,7 +132,7 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
     const id = trail.ids[index];
     if (!id || !byId.has(id)) return;
     jumps.set(workspace.id, index);
-    router.push(href("overview", id), { scroll: false });
+    navigate(href("overview", id), { scroll: false });
   }
 
   useEffect(() => {
@@ -233,7 +235,7 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
             })}><ChevronRight size={12} className="atlas-caret" />{kindUi[kind].label}<span>{items.length}</span></button>
             <div className="atlas-collapse" data-open={open} inert={!open}><ul>{listed.map(({ item, depth }) =>
               <li key={item.id} style={{ "--depth": depth } as CSSProperties}>
-                <Link scroll={false} className="atlas-item" href={href("overview", item.id)} aria-current={item.id === current?.id ? "page" : undefined}>
+                <Link scroll={false} data-scroll="preserve" className="atlas-item" href={href("overview", item.id)} aria-current={item.id === current?.id ? "page" : undefined}>
                   <KindIcon kind={item.kind} size={14} /><span>{item.name}</span>
                   {pendingIds.has(item.id) && <i className="atlas-attention" title="Update awaiting review" />}
                 </Link></li>)}
@@ -271,13 +273,13 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
             <ArrowRight size={15} /></button>
         </div>
         <ol className="reader-trail" aria-label="Recently explored">
-          {!workspace.demo && <li><Link scroll={false} className="reader-crumb" href={href("overview")}><span>Project</span></Link><ChevronRight size={12} /></li>}
+          {!workspace.demo && <li><Link scroll={false} data-scroll="preserve" className="reader-crumb" href={href("overview")}><span>Project</span></Link><ChevronRight size={12} /></li>}
           {crumbs.map(({ id, index }) => <li key={`${id}:${index}`}><button className="reader-crumb" onClick={() => travel(index)}>
             <KindIcon kind={byId.get(id)!.kind} size={12} /><span>{byId.get(id)!.name}</span></button><ChevronRight size={12} aria-hidden="true" /></li>)}
           <li className="reader-current" aria-current="page"><KindIcon kind={current.kind} size={12} /><span>{current.name}</span></li>
         </ol>
         <label className="atlas-picker"><span className="sr-only">Open concept</span>
-          <select value={current.id} onChange={event => router.push(href("overview", event.target.value), { scroll: false })}>
+          <select value={current.id} onChange={event => navigate(href("overview", event.target.value), { scroll: false })}>
             {kinds.map(kind => <optgroup key={kind} label={kindUi[kind].label}>{entities.filter(item => item.kind === kind).map(item =>
               <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
       </div>}
@@ -285,7 +287,7 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
           <header className="concept-head">
             <div className="concept-kicker"><KindIcon kind={current.kind} size={14} /><span>{kindUi[current.kind].singular}</span>
               {current.category && <><i aria-hidden="true">·</i><span>{concernLabels[current.category]}</span></>}
-              {parent && <><i aria-hidden="true">·</i><Link scroll={false} href={href("overview", parent.id)}>in {parent.name}</Link></>}</div>
+              {parent && <><i aria-hidden="true">·</i><Link scroll={false} data-scroll="preserve" href={href("overview", parent.id)}>in {parent.name}</Link></>}</div>
             <h2 id="concept-title">{current.name}</h2>
             {current.description && <p className="concept-lead">{current.description}</p>}
             <div className="concept-actions">
@@ -335,8 +337,8 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
               : <p className="block-empty">No linked files.</p>}
           </section>
           {(parent || children.length > 0) && <section><h3 className="inspector-head">Structure</h3>
-            {parent && <Link scroll={false} className="structure-row" href={href("overview", parent.id)}><KindIcon kind={parent.kind} size={14} /><span>{parent.name}</span><small>Parent</small></Link>}
-            {children.map(child => <Link scroll={false} key={child.id} className="structure-row child" href={href("overview", child.id)}>
+            {parent && <Link scroll={false} data-scroll="preserve" className="structure-row" href={href("overview", parent.id)}><KindIcon kind={parent.kind} size={14} /><span>{parent.name}</span><small>Parent</small></Link>}
+            {children.map(child => <Link scroll={false} data-scroll="preserve" key={child.id} className="structure-row child" href={href("overview", child.id)}>
               <CornerDownRight size={13} className="structure-branch" /><KindIcon kind={child.kind} size={14} /><span>{child.name}</span></Link>)}
           </section>}
           <section><h3 className="inspector-head">Record</h3>
@@ -363,7 +365,7 @@ export function Atlas({ data, focus, remote, jobs, busy, canWrite, onSync, onCre
           <p className="block-empty">{entities.some(item => !item.extracted)
             ? "Explore recorded intent and the implementation it connects to."
             : "Sembrel has indexed the structure. Product capabilities and rules have not been documented yet."}</p>
-          {featured.map(item => <Link key={item.id} className="structure-row" scroll={false} href={href("overview", item.id)}>
+          {featured.map(item => <Link key={item.id} className="structure-row" scroll={false} data-scroll="preserve" href={href("overview", item.id)}>
             <KindIcon kind={item.kind} size={14} /><span>{item.name}</span><small>{kindUi[item.kind].singular}</small></Link>)}
         </section>
         <aside className="atlas-context"><section><h3 className="inspector-head">Project knowledge</h3><dl className="record-facts">

@@ -1,17 +1,17 @@
 "use client";
 
 import { Download, LogOut, Trash2, UserRound } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Team, User } from "../core/accounts.ts";
 import { Dialog } from "./ui.tsx";
+import { useNavigate } from "./navigation.tsx";
 import type { Mutate } from "./workspace.tsx";
 
 export function Account({ user, teams, mode, busy, mutate, onLogout }: {
   user: User; teams: Team[]; mode: "local" | "hosted"; busy: boolean; mutate: Mutate; onLogout: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const router = useRouter();
+  const navigate = useNavigate();
   const local = user.id === "local-operator";
   const solelyOwned = teams.filter(team => team.personal || team.role === "owner");
   return <>
@@ -40,7 +40,7 @@ export function Account({ user, teams, mode, busy, mutate, onLogout }: {
       <form className="dialog-form" onSubmit={event => {
         event.preventDefault();
         void mutate({ action: "delete-account", confirmation: new FormData(event.currentTarget).get("confirmation") }, () => {
-          router.replace("/"); return "Account deleted.";
+          navigate("/", { replace: true, guard: false }); return "Account deleted.";
         });
       }}><p>This cannot be undone. Download an export first if you need a copy. Backups kept by the operator follow their retention policy.</p>
         <label>Type <code>{user.login}</code> to confirm<input name="confirmation" required data-autofocus autoComplete="off" /></label>
