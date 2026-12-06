@@ -112,14 +112,15 @@
 .problem.compact { margin: 0; padding: 8px 10px; }
 
 /* ---------- Navigation destination ---------- */
-.navigation a[data-destination], .lens-nav a[data-destination] { color: var(--text); }
-.navigation a[data-destination] { background: var(--hover); }
-.navigation a[data-destination] > svg { color: var(--text); }
-.lens-nav a[data-destination]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
+/* A link whose pending marker carries `data-destination` is the place the shell is opening. */
+:is(.navigation, .lens-nav) a:has(> [data-destination]) { color: var(--text); }
+.navigation a:has(> [data-destination]) { background: var(--hover); }
+.navigation a:has(> [data-destination]) > svg { color: var(--text); }
+.lens-nav a:has(> [data-destination])::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
   background: color-mix(in srgb, var(--text) 40%, transparent); }
 /* While another view is on its way, the departing selection steps back so only one place reads as current. */
-.navigation:has(a[data-destination]) a[aria-current]:not([data-destination]) { background: transparent; color: var(--muted); }
-.lens-nav:has(a[data-destination]) a[aria-current]:not([data-destination])::after { opacity: 0; }
+.navigation:has([data-destination]) a[aria-current]:not(:has(> [data-destination])) { background: transparent; color: var(--muted); }
+.lens-nav:has([data-destination]) a[aria-current]:not(:has(> [data-destination]))::after { opacity: 0; }
 
 /* ---------- Background activity ---------- */
 .activity-menu { position: relative; }
