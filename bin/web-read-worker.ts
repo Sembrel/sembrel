@@ -4,13 +4,13 @@ import type { GraphMap } from "../core/graph-delivery.ts";
 import { withStore } from "../core/store.ts";
 import type { WebReadRequest } from "../core/web-read-worker.ts";
 
+type Filters = Parameters<GraphMap["concept"]>[1];
 type Query = { kind: "overview" }
-  | { kind: "tiles"; tiles: Parameters<GraphMap["tiles"]>[0] }
-  | { kind: "area"; id: string; page: number; filter: Parameters<GraphMap["area"]>[2] }
-  | { kind: "bundles"; filters: Parameters<GraphMap["bundles"]>[0] }
-  | { kind: "concept"; id: string; filters: Parameters<GraphMap["concept"]>[1] }
-  | { kind: "focus"; id: string; hops: 1 | 2; direction: Parameters<GraphMap["focus"]>[2]; expanded: string[]; filters: Parameters<GraphMap["focus"]>[4] }
-  | { kind: "path"; from: string; to: string; filters: Parameters<GraphMap["path"]>[2] }
+  | { kind: "scope"; id: string; page: number; filters: Filters; reveal?: string }
+  | { kind: "concept"; id: string; filters: Filters }
+  | { kind: "between"; from: string; to: string; filters: Filters; offset: number }
+  | { kind: "dependencies"; id: string; hops: 1 | 2 | 3; direction: "in" | "out" | "both"; filters: Filters }
+  | { kind: "path"; from: string; to: string; filters: Filters }
   | { kind: "relationship"; edge: Parameters<GraphMap["relationship"]>[0] };
 
 parentPort?.on("message", async (request: WebReadRequest & { id: number; database: string }) => {
@@ -51,17 +51,23 @@ parentPort?.on("message", async (request: WebReadRequest & { id: number; databas
       const query = request.query as Query;
       const graph = store.graphMap(workspace, query.kind === "overview" ? undefined : request.version);
       if (!graph) return { stale: true };
+      // Reads happen inside the authorized transaction; a scope's layout runs after it, on the immutable map of that version.
       switch (query.kind) {
-        case "overview": return { data: graph.overview };
-        case "tiles": return { data: graph.tiles(query.tiles) };
-        case "area": return { data: graph.area(query.id, query.page, query.filter) };
-        case "bundles": return { data: graph.bundles(query.filters) };
+        case "overview": return { data: graph.overview, later: () => graph.scope("", 0, { kind: "all", label: null, origin: "all" }) };
+        case "scope": return { later: () => graph.scope(query.id, query.page, query.filters, query.reveal) };
         case "concept": return { data: graph.concept(query.id, query.filters) };
-        case "focus": return { data: graph.focus(query.id, query.hops, query.direction, query.expanded, query.filters) };
+        case "between": return { data: graph.between(query.from, query.to, query.filters, query.offset) };
+        case "dependencies": return { data: graph.dependencies(query.id, query.hops, query.direction, query.filters) };
         case "path": return { data: graph.path(query.from, query.to, query.filters) };
         case "relationship": return { data: graph.relationship(query.edge) };
       }
-    }, false), database);
+        }, false), database);
+    if (data && typeof data === "object" && "later" in data) {
+      const { later, ...rest } = data as { later: () => Promise<unknown>; data?: unknown };
+      const view = await later();
+      parentPort?.postMessage({ id, data: "data" in rest ? { data: { ...(rest.data as object), scope: view } } : { data: view } });
+      return;
+    }
     parentPort?.postMessage({ id, data });
   } catch (error) {
     parentPort?.postMessage({ id, error: error instanceof AccessError ? { message: error.message, status: error.status }

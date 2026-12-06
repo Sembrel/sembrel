@@ -56,7 +56,7 @@
 /* ---------- Inline activity, refresh and progress ---------- */
 .activity { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12.5px; }
 .activity .spinner { flex: none; }
-.graph-pending { display: grid; place-content: center; }
+.graph-pending { display: grid; flex: 1; place-content: center; }
 .refreshing { display: inline-flex; align-items: center; gap: 6px; min-height: 18px; color: var(--muted); font-size: 12px; }
 .refreshing .spinner { width: 10px; height: 10px; }
 [data-refreshing] { transition: opacity var(--med) var(--ease); }

@@ -1,6 +1,4 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
-import type { Cell, GraphTile } from "../core/graph-delivery.ts";
-import { graphKey } from "../core/graph-delivery.ts";
+import { startTransition, useEffect, useState } from "react";
 import type { Request } from "./evidence.tsx";
 
 export type GraphRead = <T>(query: Record<string, unknown>, signal: AbortSignal) => Promise<T>;
@@ -48,36 +46,4 @@ export function useGraphRead<T>(read: GraphRead, namespace: string, query: Recor
   return { data: cached ? saved : matching?.data, previous: key && result?.scope === scope && result.namespace === namespace ? result.data : undefined,
     loading: Boolean(key && !cached && !matching), error: matching?.error,
     retry: () => { setResult(undefined); setAttempt(value => value + 1); } };
-}
-
-const noTiles: GraphTile[] = [];
-
-export function useGraphTiles(read: GraphRead, namespace: string, cells: Cell[]) {
-  const cache = useRef<{ namespace: string; tiles: Map<string, GraphTile> } | undefined>(undefined);
-  const [answer, setAnswer] = useState<{ namespace: string; tiles: Map<string, GraphTile>; error?: string }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!cells.length) return;
-    if (cache.current?.namespace !== namespace) cache.current = { namespace, tiles: new Map() };
-    const kept = cache.current.tiles;
-    const missing = cells.filter(cell => !kept.has(graphKey(cell.a, cell.x, cell.y)));
-    if (!missing.length) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      read<GraphTile[]>({ kind: "tiles", tiles: missing }, controller.signal).then(tiles => {
-        if (controller.signal.aborted) return;
-        for (const tile of tiles) kept.set(tile.key, tile);
-        const visible = new Set(cells.map(cell => graphKey(cell.a, cell.x, cell.y)));
-        for (const key of kept.keys()) if (kept.size > 72 && !visible.has(key)) kept.delete(key);
-        startTransition(() => setAnswer({ namespace, tiles: new Map(kept) }));
-      }).catch(error => {
-        if (!controller.signal.aborted) setAnswer({ namespace, tiles: new Map(kept), error: (error as Error).message });
-      });
-    }, 55);
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [read, namespace, cells, attempt]);
-  const known = answer?.namespace === namespace ? answer.tiles : undefined;
-  const tiles = useMemo(() => !known ? noTiles : cells.flatMap(cell => known.get(graphKey(cell.a, cell.x, cell.y)) ?? []), [known, cells]);
-  return { tiles, loading: cells.length > tiles.length, error: answer?.namespace === namespace ? answer.error : undefined,
-    retry: () => { setAnswer(undefined); setAttempt(value => value + 1); } };
 }

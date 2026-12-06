@@ -15,7 +15,6 @@ import { normalizeProjectIcon, uploadIconLimit } from "../../../core/project-ico
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { graphTileLimit } from "../../../core/graph-delivery.ts";
 import { readInWorker } from "../../../core/web-read-worker.ts";
 import { kinds } from "../../../core/model.ts";
 import { acceptInvitation, AccessError, audit, authorizeRepository, authorizeTeam, createSession, createTeam, deleteAccount, deleteTeam,
@@ -63,15 +62,15 @@ const citationInput = { workspace, id: idInput, index: z.number().int().nonnegat
 const graphKind = z.enum(["all", ...kinds]);
 const graphOrigin = z.enum(["observed", "manual"]);
 const graphFilters = z.object({ kind: graphKind, label: z.string().max(60).nullable(), origin: z.union([z.literal("all"), graphOrigin]) });
+const scopeInput = z.string().max(400).regex(/^(a:[^/]{1,300}(\/[sb]:\d{1,5})?)?$|^x:/);
 const graphQuery = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("overview") }),
-  z.object({ kind: z.literal("tiles"), tiles: z.array(z.object({ a: z.number().int().min(0).max(100_000),
-    x: z.number().int().min(0).max(100_000), y: z.number().int().min(0).max(100_000) })).min(1).max(graphTileLimit) }),
-  z.object({ kind: z.literal("area"), id: z.string().min(1).max(300), page: z.number().int().min(0).max(20_000), filter: graphKind }),
-  z.object({ kind: z.literal("bundles"), filters: graphFilters }),
+  z.object({ kind: z.literal("scope"), id: scopeInput, page: z.number().int().min(0).max(20_000), filters: graphFilters, reveal: idInput.optional() }),
   z.object({ kind: z.literal("concept"), id: idInput, filters: graphFilters }),
-  z.object({ kind: z.literal("focus"), id: idInput, hops: z.union([z.literal(1), z.literal(2)]),
-    direction: z.enum(["in", "out", "both"]), expanded: z.array(idInput).max(5), filters: graphFilters }),
+  z.object({ kind: z.literal("between"), from: z.union([scopeInput, idInput]), to: z.union([scopeInput, idInput]), filters: graphFilters,
+    offset: z.number().int().min(0).max(100_000) }),
+  z.object({ kind: z.literal("dependencies"), id: idInput, hops: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    direction: z.enum(["in", "out", "both"]), filters: graphFilters }),
   z.object({ kind: z.literal("path"), from: idInput, to: idInput, filters: graphFilters }),
   z.object({ kind: z.literal("relationship"), edge: z.object({ from: idInput, to: idInput, label: z.string().max(60), origin: graphOrigin }) }),
 ]);

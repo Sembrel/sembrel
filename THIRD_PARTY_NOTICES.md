@@ -5,7 +5,8 @@ The root AGPL applies to Sembrel first-party software. The following independent
 | Component | License and redistribution notes |
 | --- | --- |
 | Inter and JetBrains Mono | SIL OFL 1.1. Keep the copyright and license notices with font redistribution. Review reserved font names when modifying fonts. See [Inter](app/fonts/Inter-OFL.txt) and [JetBrains Mono](app/fonts/JetBrainsMono-OFL.txt). |
-| Next.js, React, MCP SDK, React Flow and supporting D3 packages | MIT, ISC or other permissive terms as recorded for each locked package. Preserve upstream license and copyright notices, including for code bundled into browser assets. |
+| Next.js, React and MCP SDK | MIT, ISC or other permissive terms as recorded for each locked package. Preserve upstream license and copyright notices, including for code bundled into browser assets. |
+| Eclipse Layout Kernel (`elkjs` 0.12.2) | Declared `EPL-2.0 OR GPL-3.0-or-later`; the package's Exhibit A names GPL-3.0-or-later as a Secondary License. Sembrel uses it under GPL-3.0-or-later, which combines with AGPL-3.0-only under section 13 of both licenses. It runs only in the server's graph worker to lay out architecture scopes and is not bundled into browser assets. Keep `node_modules/elkjs/LICENSE.md` with redistributed packages and images. |
 | Lucide icons | ISC with upstream icon attribution. Retain the distributed Lucide notices, including inherited notices. |
 | TypeScript and Transformers.js | Apache-2.0. Preserve applicable notices and license terms, and identify modifications as required. |
 | ONNX Runtime | MIT. Preserve the runtime license and bundled third-party notices when redistributing platform binaries. |

@@ -363,249 +363,209 @@ a:hover .row-arrow, a:focus-visible .row-arrow { opacity: 1; transform: none; }
 .record-id .icon-button { width: 22px; height: 22px; margin-block: -4px; color: var(--faint); }
 .record-id .icon-button:hover { color: var(--text); }
 
-/* ---------- Graph ---------- */
-.graph-frame { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+/* ---------- Graph: architecture explorer ---------- */
+/* One bounded scope at a time, drawn as DOM nodes over one SVG edge layer. The camera writes only a transform on .x-world. */
+.graph-frame { display: flex; flex: 1; flex-direction: column; min-height: 0; background: var(--page); }
 .graph-frame > .empty-state { margin: 40px var(--gutter); }
-.graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px var(--gutter);
-  border-bottom: 1px solid var(--soft-border); }
-.graph-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.graph-controls select { height: 28px; min-height: 28px; font-size: 12.5px; }
-.graph-find { position: relative; }
-.graph-find .filter-input { width: 200px; }
-.graph-found { position: absolute; top: calc(100% + 4px); right: 0; z-index: 10; width: 260px; padding: 4px; border-radius: var(--radius-lg);
-  background: var(--raised); box-shadow: var(--shadow-pop); animation: sema-pop 140ms var(--ease-out); }
-.graph-found button { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius);
+.graph-frame.is-fullscreen { position: fixed; inset: 0; z-index: 40; }
+.x-toolbar { display: flex; align-items: center; gap: 8px 12px; min-height: var(--topbar); padding: 0 12px; border-bottom: 1px solid var(--soft-border); }
+.x-history, .x-tools { display: flex; gap: 2px; }
+.x-history .icon-button:disabled { opacity: .32; }
+.x-tools { margin-left: auto; }
+.x-tools .icon-button[aria-pressed="true"], .x-tools .icon-button[aria-expanded="true"] { background: var(--active); color: var(--text); }
+.x-perspectives { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--soft-border); border-radius: var(--radius-lg); background: var(--panel); }
+.x-perspectives button { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; transition: color var(--fast), background var(--fast); }
+.x-perspectives button:hover { color: var(--text); }
+.x-perspectives button[aria-selected="true"] { background: var(--active); color: var(--text); }
+.x-perspectives button[aria-selected="true"] svg { color: var(--accent); }
+.x-find { position: relative; flex: 0 1 300px; min-width: 0; }
+.x-find .filter-input { width: 100%; }
+.x-results { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: max(100%, 360px); max-width: calc(100vw - 24px); padding: 4px;
+  border-radius: var(--radius-lg); background: var(--raised); box-shadow: var(--shadow-pop); animation: sema-pop var(--med) var(--ease-out); }
+.x-results button { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text); font-size: 13px; text-align: left; }
-.graph-found button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.graph-found button:hover { background: var(--hover); }
-.graph-found button[aria-selected="true"] { background: var(--active); }
-.graph-found button[aria-selected="true"] small { color: var(--muted); }
-.graph-search-status { padding: 8px; color: var(--muted); }
-.graph-focusbar { display: flex; align-items: center; gap: 8px; padding: 8px var(--gutter); border-bottom: 1px solid var(--soft-border); background: var(--accent-bg);
-  color: var(--muted); font-size: 12.5px; animation: sema-fade 160ms var(--ease); }
-.graph-focusbar > svg { color: var(--accent); }
-.graph-focusbar strong { color: var(--text); }
-.graph-focusbar .text-button { margin-left: auto; }
-.graph-canvas { position: relative; flex: 1; min-height: 360px; background: var(--page);
-  background-image: radial-gradient(circle, var(--border) .65px, transparent .8px); background-size: 20px 20px; }
-.graph-canvas > .empty-state { height: 100%; border: 0; }
-.graph-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px var(--gutter); border-top: 1px solid var(--soft-border);
-  color: var(--faint); font-size: 12px; }
-.graph-caption > span { display: inline-flex; align-items: center; gap: 6px; }
-.graph-legend { white-space: nowrap; }
-.graph-legend :is(.legend-line, .legend-edge) { margin-right: 0; }
-.graph-caption .graph-location { display: block; min-width: 0; max-width: min(340px, 100%); color: var(--muted);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.graph-caption > [hidden], .graph-sticky-title[hidden] { display: none; }
-/* Floats above concept rows (it is a graph overlay), so it always has an opaque surface and the overlay shadow. */
-.graph-sticky-title { position: absolute; top: 0; left: 0; z-index: 4; display: flex; align-items: center; gap: 6px;
-  box-sizing: border-box; height: 26px; padding: 0 9px; border: 1px solid var(--soft-border); border-radius: var(--radius);
-  background: var(--raised); box-shadow: var(--shadow-pop); color: var(--muted); pointer-events: none; white-space: nowrap;
-  font: 12px/1 var(--sans); will-change: transform; }
-.graph-sticky-title :is(span, strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.graph-sticky-title span { flex: 0 4 auto; }
-.graph-sticky-title strong { flex: 0 1 auto; }
-.graph-sticky-title span:empty { display: none; }
-.graph-sticky-title strong { color: var(--text); font-weight: 600; }
-.legend-line { width: 18px; margin-right: -8px; border-top: 1.5px solid var(--graph-edge); }
-.legend-line.manual { border-top-style: dashed; }
-.graph-hint { margin-left: auto; }
-/* The canvas carries the current zoom (set directly, never through React) so text inside the map can keep a
-   constant on-screen size: an area title is 14px whether the map is at 5% or 100%. */
-.graph-canvas { --z: clamp(.02, var(--zoom, 1), 64); --zs: max(.001, var(--zoom, 1)); }
-/* Set by the camera only while it translates at a constant zoom; see trackMotion in graph.tsx. Never leave this on at rest: a
-   promoted layer keeps its raster scale and would soften text after zooming. */
-.graph-canvas[data-panning="true"] .react-flow__viewport { will-change: transform; }
-.graph-history { display: flex; gap: 2px; }
-.graph-history .icon-button:disabled { opacity: .32; }
-.graph-toolbar { justify-content: flex-start; }
-.graph-toolbar .graph-controls { margin-left: auto; }
-.graph-found { width: 320px; }
-.graph-found button small { margin-left: auto; padding-left: 8px; overflow: hidden; color: var(--faint); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.graph-found button span { min-width: 0; }
-.graph-focusbar em { color: var(--ochre); font-style: normal; }
-.graph-label { display: flex; align-items: center; gap: 7px; min-width: 0;
-  font: 500 clamp(11px, calc(12px / (var(--concept-scale) * var(--zs))), 23px)/1.15 var(--mono); }
-.graph-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.react-flow .react-flow__handle { width: 4px; height: 4px; min-width: 0; min-height: 0; border: 0; background: transparent; pointer-events: none; }
+.x-results button:hover { background: var(--hover); }
+.x-results button[aria-selected="true"] { background: var(--active); }
+.x-results button:focus-visible { outline-offset: -2px; }
+.x-result-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-results small { flex: 0 1 auto; min-width: 0; margin-left: auto; padding-left: 8px; overflow: hidden; color: var(--faint); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.x-results button[aria-selected="true"] small { color: var(--muted); }
+.x-search-status { padding: 8px 10px; color: var(--muted); font-size: 12.5px; }
+.x-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--soft-border); animation: sema-fade var(--med) var(--ease); }
+.x-filters select { height: var(--control); min-height: var(--control); font-size: 12.5px; }
+.x-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 40px; padding: 4px 12px; border-bottom: 1px solid var(--soft-border); font-size: 12.5px; }
+.x-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.x-crumbs ol { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.x-crumbs li { display: flex; align-items: center; min-width: 0; }
+.x-crumbs li + li::before { content: "/"; padding: 0 2px; color: var(--faint); }
+.x-crumb { max-width: 220px; height: 24px; padding: 0 6px; overflow: hidden; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted);
+  font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+button.x-crumb:hover { background: var(--hover); color: var(--text); }
+.x-crumb.is-current { display: inline-flex; align-items: center; color: var(--text); font-weight: 600; }
+.x-scope-meta { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.x-pages { display: inline-flex; align-items: center; gap: 2px; }
+.x-pages .icon-button { width: 24px; height: 24px; }
+.x-pages .icon-button:disabled { opacity: .32; }
+.x-focusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; color: var(--muted); }
+.x-focus-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); }
+.x-focus-name strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.x-focusbar .filters button { height: 22px; }
+.x-note { display: inline-flex; align-items: center; gap: 6px; }
+.x-status { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+.x-loading { color: var(--muted); }
+.x-loading::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1.5px solid var(--border); border-top-color: var(--muted);
+  border-radius: 50%; vertical-align: -1px; animation: sema-spin 800ms linear infinite; }
 
-/* Details: labelled concept cards. The node box is already scaled to its area; the face inside is drawn at natural size and
-   scaled with it, so text, icon and padding stay in proportion. */
-.react-flow .react-flow__node.sema-node { color: var(--text); font-size: 12.5px; text-align: left; border-radius: var(--radius-lg);
-  transition: opacity var(--med) var(--ease); }
-.concept-face { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 204px; height: 34px; padding: 0 8px;
-  border: 1px solid var(--border); border-radius: 6px;
-  background: var(--raised); transform-origin: 0 0;
-  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.concept-kind { margin-left: auto; color: var(--muted); font-size: 11px; line-height: 1;
-  max-width: clamp(0px, calc((var(--concept-scale) * var(--zs) - 1) * 200px), 64px);
-  opacity: round(down, clamp(0, calc((var(--concept-scale) * var(--zs) - 1.3) * 10), 1), 1); overflow: hidden; }
-.react-flow .react-flow__node.sema-node.concept:hover .concept-face { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); background: var(--hover); }
-.react-flow .react-flow__node.sema-node.is-focus .concept-face { border-color: var(--text); }
-.react-flow .react-flow__node.sema-node.is-selected .concept-face { border-color: var(--accent); }
-.react-flow .react-flow__node.sema-node:focus-visible, .react-flow .react-flow__node.sema-area:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.node-away { position: absolute; top: -8px; right: -6px; height: 16px; padding: 0 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised);
-  color: var(--muted); font: 10px/14px var(--mono); }
+.x-body { position: relative; display: flex; flex: 1; min-height: 0; }
+.x-viewport { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.x-viewport:active { cursor: grabbing; }
+.x-viewport.is-loading .x-world { opacity: .55; transition: opacity var(--med) var(--ease) 120ms; }
+.x-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.x-world[data-moving="true"] { will-change: transform; }
+.x-empty, .x-problem { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; }
+.x-empty .empty-state { border: 0; background: transparent; }
+.x-problem { z-index: 3; background: color-mix(in srgb, var(--page) 80%, transparent); }
 
-/* Areas: a bounded card per group that holds its own structure. Its chrome is drawn in SVG with screen-constant strokes, so
-   it stays a hairline at every depth of zoom; frames and their names fade in as they become large enough to read. */
-/* Links are drawn beneath nodes: an opaque card lets them pass behind its content instead of through it. */
-.react-flow .react-flow__node.sema-area { overflow: hidden; border-radius: calc(10px / var(--z)); background: color-mix(in srgb, var(--panel) 96%, var(--page));
-  color: var(--text); cursor: pointer; transition: opacity var(--med) var(--ease), background-color var(--fast) var(--ease); }
-.react-flow .react-flow__node.sema-area.level-0:hover { background: var(--panel); }
-.area-frames { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-/* Strokes are counter-scaled by the zoom rather than relying on vector-effect, which Chrome does not apply inside a CSS-transformed
-   ancestor at depth: a hairline here is 1px on screen from 0.1% to 3200%. */
-.area-frames rect { fill: none; stroke: var(--border); stroke-width: calc(1px / var(--zs)); transition: stroke var(--fast) var(--ease); }
-.area-frames .area-outline { stroke-width: calc(2px / var(--zs)); stroke-dasharray: calc(5px / var(--zs)) calc(4px / var(--zs)); rx: calc(10px / var(--z)); }
-.sema-area.knowledge .area-outline, .sema-area.is-selected .area-outline { stroke-dasharray: none; }
-.sema-area.level-0:hover .area-outline { stroke: color-mix(in srgb, var(--text) 30%, var(--border)); }
-.sema-area.is-selected .area-outline { stroke: var(--accent); }
-/* --w is the frame's width in map units, so (--w × zoom) is its width on screen: hairlines appear from about 10px, names from about 44px. */
-.area-frames .frame { rx: calc(4px / var(--z)); stroke-opacity: calc((var(--w) * var(--z) - 10) / 28); }
-.area-frames .frame.section { stroke: color-mix(in srgb, var(--text) 21%, var(--border)); fill: var(--page); rx: calc(6px / var(--z)); }
-.area-frames .frame.block { stroke: var(--border); fill: var(--panel); }
-.sema-area.level-1 .frame.block { fill: var(--raised); }
-.graph-row-faces { fill: var(--raised); stroke: var(--border); stroke-width: calc(.8px / var(--zs)); }
-.graph-row-names { fill: var(--text); font: 500 min(calc(12px / (var(--zs) * var(--row-scale))), 24px) var(--mono); }
-/* Keep type at a readable CSS-pixel size. The frame's width and reserved height gate the whole label. */
-.frame-label { --screen-w: calc(var(--w) * var(--z)); --screen-h: calc(var(--h) * var(--z));
-  position: absolute; box-sizing: border-box; width: calc(var(--screen-w) * 1px); max-height: calc(var(--screen-h) * 1px);
-  overflow: hidden; padding: 1px 6px; color: var(--muted); font: 11px/16px var(--mono);
-  transform: scale(calc(1 / var(--z))); transform-origin: 0 0; pointer-events: none;
-  opacity: round(down, clamp(0, min(calc((var(--screen-w) - 60) / 18), calc((var(--screen-h) - 18) / 4)), 1), 1); }
-.frame-label.section { color: var(--text); font: 600 13px/18px var(--sans); padding-inline: 8px; }
-.frame-heading { display: flex; align-items: center; gap: 6px; }
-.frame-heading strong, .section-examples { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frame-label.block strong { font-weight: 500; }
-.frame-label small { flex: none; color: var(--muted); font: 400 11px/16px var(--mono); white-space: nowrap; }
-.frame-label .area-bar { width: clamp(0px, calc((var(--screen-w) - 120) * .3px), 48px); height: 3px; margin-left: auto; }
-.section-examples { color: var(--muted); font: 11px/16px var(--mono);
-  opacity: round(down, clamp(0, calc((var(--screen-h) - 36) / 5), 1), 1); }
-.block-summary { display: grid; gap: 3px; margin-top: 5px; color: var(--muted);
-  opacity: round(down, clamp(0, min(calc((var(--screen-w) - 106) / 20), calc((var(--screen-h) - 104) / 12)), 1), 1); }
-.block-summary .area-bar { width: 36px; margin: 0 0 5px; }
-.block-summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Inside an area the title keeps a readable size but never grows taller than the band reserved for it (CARD.head), so it cannot cover the first section. */
-.area-head { position: absolute; top: 0; left: 0; display: flex; align-items: baseline; gap: .55em; max-width: 100%; padding: .45em .8em;
-  font-size: min(calc(14px / var(--z)), 24px); line-height: 1.25; white-space: nowrap; }
-.area-head strong { min-width: 0; overflow: hidden; font-weight: 600; letter-spacing: -.01em; text-overflow: ellipsis; }
-.area-head span { color: var(--faint); font-size: .86em; font-variant-numeric: tabular-nums; }
-.sema-area.is-selected .area-head span { color: var(--muted); }
-.area-head em { color: var(--accent); font-size: .78em; font-style: normal; font-weight: 500; }
-.sema-area.level-0 .area-head { position: relative; display: block; padding: .45em .6em;
-  font-size: calc(clamp(11px, var(--area-width) * var(--zs) * .16px, 15px) / var(--zs)); }
-.sema-area.level-0 .area-head strong { display: block; white-space: nowrap; line-height: 1.1; }
-.sema-area.level-0 .area-head span { opacity: round(down, clamp(0, calc((var(--area-height) * var(--zs) - 29) / 4), 1), 1); }
-.sema-area.level-0 .area-head em { margin-inline-start: .5em; }
-.sema-area.level-0.is-compact .area-head { display: flex; }
-.sema-area.level-0.is-compact .area-head strong { white-space: nowrap; }
-.sema-area.level-0.is-compact .area-head span { opacity: 1; }
-.sema-area.level-0.is-compact .area-bar { display: none; }
-.area-summary { margin: 0 .7em; display: grid; gap: .5em; font-size: calc(12px / var(--z)); line-height: 1.4;
-  opacity: round(down, clamp(0, calc((var(--area-height) * var(--zs) - 45) / 6), 1), 1); }
-.sema-area.is-compact .area-summary { opacity: round(down, clamp(0, calc((var(--area-height) * var(--z) - 29) / 4), 1), 1); }
-.area-single-name { font-family: var(--mono); }
-.area-summary p { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.area-summary p.area-subs { color: var(--faint); }
-/* A large area's subsystems, as proportional rows, so the card says what is inside before it is opened. */
-.area-parts { display: grid; gap: .45em; margin: .5em 0 0; padding: 0; list-style: none; }
-.area-parts li { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto; align-items: center; gap: .7em; color: var(--muted); }
-.area-parts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.area-parts i { height: .26em; border-radius: 99px; background: color-mix(in srgb, var(--muted) 42%, var(--panel)); transform: scaleX(var(--share, 1)); transform-origin: 0 50%; }
-.area-parts small { color: var(--faint); font-size: 1em; font-variant-numeric: tabular-nums; }
-.area-parts .area-more { display: block; color: var(--faint); }
-.graph-canvas[data-distant="true"] .sema-area.level-0 .area-head { font-size: calc(11px / max(.002, var(--zoom))); }
-.graph-canvas[data-distant="true"] .sema-area.level-0 .area-head strong { white-space: nowrap; }
-.graph-canvas[data-distant="true"] .sema-area.level-0 :is(.area-summary, .area-head span, .area-head em) { display: none; }
-.area-bar { display: flex; gap: 2px; height: .45em; overflow: hidden; border-radius: 99px; }
-.area-summary .area-bar { width: min(100%, 7em); height: .27em; }
-.area-bar i { min-width: 3px; background: var(--blue); }
-.area-bar i.system { background: var(--purple); }
-.area-bar i.requirement { background: var(--accent); }
-.area-bar i.decision { background: var(--ochre); }
+/* Edges: one SVG under the nodes. Mint for what the selection points to, neutral for what points at it, dashed when authored only. */
+.x-edges { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.x-edge-line { fill: none; stroke: color-mix(in srgb, var(--graph-edge) 75%, var(--muted)); stroke-linejoin: round; stroke-linecap: round; transition: stroke var(--fast), opacity var(--fast); }
+.x-edge.authored .x-edge-line { stroke-dasharray: 5 4; }
+.x-edge-hit { fill: none; stroke: transparent; stroke-width: 12px; pointer-events: stroke; cursor: pointer; }
+.x-edge:hover .x-edge-line { stroke: var(--muted); }
+.x-edge.is-out .x-edge-line, .x-edge.is-selected .x-edge-line { stroke: var(--accent); }
+.x-edge.is-in .x-edge-line { stroke: var(--graph-in); }
+.x-edge.is-dim { opacity: .14; }
+.x-edge.is-dim .x-edge-count { opacity: 0; }
+.x-edge-count { fill: var(--muted); font: 500 10.5px var(--sans); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--page); stroke-width: 3px; pointer-events: none; }
+.x-edge.is-out .x-edge-count, .x-edge.is-selected .x-edge-count { fill: var(--accent); }
+.x-column-head { position: absolute; color: var(--faint); font-size: 12px; white-space: nowrap; pointer-events: none; }
 
-/* Emphasis is applied by toggling classes on the DOM: everything else steps back. */
-.graph-canvas.has-emphasis .react-flow__node.sema-node:not(.is-lit), .graph-canvas.has-emphasis .react-flow__node.sema-area.level-0:not(.is-lit) { opacity: .3; }
-.graph-canvas.has-emphasis .react-flow__edge:not(:is(.is-lit, .is-path, .is-inspected)) { opacity: .12; }
+/* Nodes. Containers carry a name, totals and a kind distribution; concepts a kind glyph, name and source path. Approved
+   concepts have a solid border and a check; inferred ones a dashed border, so the difference never rests on colour alone. */
+.x-node { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 10px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); color: var(--text); text-align: left; cursor: pointer;
+  transition: border-color var(--fast), background var(--fast), opacity var(--fast); }
+.x-node:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); background: var(--hover); }
+.x-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.x-node.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); }
+.x-node.is-focus { border-color: var(--accent); }
+.x-node.is-dim { opacity: .38; }
+.x-node.v-inferred { border-style: dashed; }
+.x-node.external { border-style: dashed; background: var(--page); }
+.x-node.external .x-title svg { color: var(--faint); }
+.x-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.2; }
+.x-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-node:is(.area, .section, .block) .x-name { font-weight: 600; }
+.x-node:is(.area, .section, .block) .x-title > svg:first-child { color: var(--muted); }
+.x-total { flex: none; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.x-meta { min-width: 0; overflow: hidden; color: var(--faint); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.x-node.concept .x-meta { font: 11px var(--mono); }
+.x-node.is-selected .x-meta { color: var(--muted); }
+.x-approved { flex: none; color: var(--green); }
+.x-cycle { flex: none; color: var(--muted); }
+.x-bar { display: flex; gap: 2px; width: 100%; height: 3px; overflow: hidden; border-radius: 99px; }
+.x-bar i { min-width: 3px; background: var(--blue); }
+.x-bar i.system { background: var(--purple); }
+.x-bar i.requirement { background: var(--accent); }
+.x-bar i.decision { background: var(--ochre); }
+.x-node .x-bar { position: absolute; right: 10px; bottom: 6px; left: 10px; width: auto; }
+.x-node:is(.area, .section, .block) { justify-content: flex-start; padding-top: 10px; }
 
-/* Marker units follow the same counter-scaled stroke as the route. */
-.graph-definitions { position: absolute; pointer-events: none; }
-.sema-path { fill: none; stroke: var(--graph-edge); stroke-width: calc(var(--sw, 1.15) * 1px / var(--zs)); transition: stroke var(--fast) var(--ease); }
-.sema-edge-hit { fill: none; stroke: transparent; stroke-width: calc(14px / var(--zs)); pointer-events: stroke; cursor: pointer; }
-.react-flow__edge:not(.bundle, .is-lit, .is-inspected, .is-path, :hover) .sema-path { opacity: .58; }
-.react-flow__edge.manual .sema-path { stroke-dasharray: calc(5px / var(--zs)) calc(4px / var(--zs)); }
-.react-flow__edge.bundle .sema-path { stroke: color-mix(in srgb, var(--graph-edge) 70%, var(--muted)); stroke-opacity: .75;
-  stroke-width: clamp(calc(.95px / var(--zs)), 13px, calc(var(--sw) * 1px / var(--zs))); }
-/* Inside an area, links between areas step back so they do not cut across its structure. */
-.graph-canvas:is(.level-1, .level-2, .level-3) .react-flow__edge.bundle:not(.is-lit) { opacity: .35; }
-.react-flow__edge:is(.is-lit, .is-path) .sema-path { stroke: var(--accent); stroke-opacity: 1; }
-.react-flow__edge.is-lit.lit-in .sema-path { stroke: var(--graph-in); }
-.sema-edge-label { display: none; fill: var(--muted); font: calc(11px / max(var(--z), .5)) var(--mono); paint-order: stroke; stroke: var(--page);
-  stroke-width: calc(4px / max(var(--z), .5)); stroke-linejoin: round; pointer-events: none;
-  opacity: round(down, clamp(0, calc((var(--label-space) * var(--zs) - var(--label-width)) / 8), 1), 1);
-  transform: translateY(calc(-11px / var(--zs))); }
-.react-flow__edge.bundle .sema-edge-label { font-size: calc(11px / var(--z)); stroke-width: calc(4px / var(--z)); }
-.react-flow__edge:is(.is-path, .is-inspected, :hover) .sema-edge-label { display: block; }
-.graph-canvas.has-emphasis .react-flow__edge.is-inspected { opacity: 1; }
-.react-flow__edge.is-inspected .sema-path { stroke: var(--accent); stroke-opacity: 1; stroke-width: calc(2px / var(--zs)); }
-.react-flow__edge.is-inspected.lit-in .sema-path { stroke: var(--graph-in); }
+.x-controls { position: absolute; bottom: 12px; left: 12px; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 2px;
+  border: 1px solid var(--soft-border); border-radius: var(--radius-lg); background: var(--raised); box-shadow: var(--shadow-pop); }
+.x-controls .icon-button:disabled { opacity: .32; }
 
-/* Overview map and zoom controls. The minimap steps aside while the whole map is already in view. */
-.graph-minimap[data-whole="true"] { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity var(--med) var(--ease), visibility 0s linear var(--med); }
-.graph-minimap { position: absolute; right: 12px; bottom: 12px; z-index: 5; padding: 6px; border-radius: var(--radius-lg); background: var(--raised);
-  box-shadow: var(--shadow-pop); box-sizing: content-box; cursor: grab; touch-action: none; }
-.graph-minimap rect { fill: color-mix(in srgb, var(--faint) 45%, transparent); }
-.graph-minimap rect.selected { fill: var(--accent); }
-.graph-minimap .graph-minimap-view { fill: color-mix(in srgb, var(--text) 8%, transparent); stroke: var(--text); stroke-opacity: .6; stroke-width: 1; }
-.graph-zoom { position: absolute; bottom: 12px; left: 12px; z-index: 5; display: grid; overflow: hidden; border-radius: var(--radius-lg); background: var(--raised); box-shadow: var(--shadow-pop); }
-.graph-zoom .icon-button { border-radius: 0; }
-.graph-level { color: var(--text); font-weight: 500; }
-.legend-edge { width: 18px; margin-right: -8px; border-top: 1.5px solid var(--accent); }
-.legend-edge.in { border-color: var(--graph-in); }
+/* Inspector: an IDE side panel, resizable and collapsible; a bottom sheet on narrow screens. */
+.x-inspector { position: relative; display: flex; flex: none; flex-direction: column; width: var(--inspector); min-width: 0; min-height: 0;
+  border-left: 1px solid var(--soft-border); background: var(--panel); animation: sema-fade var(--med) var(--ease); }
+.x-resize { position: absolute; top: 0; bottom: 0; left: -4px; z-index: 2; width: 8px; cursor: col-resize; touch-action: none; }
+.x-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; transition: background var(--fast); }
+.x-resize:hover::after, .x-resize:focus-visible::after { background: var(--accent-line); }
+.x-resize:focus-visible { outline: 0; }
+.x-inspector-body { flex: 1; min-height: 0; padding: 12px 16px 24px; overflow: auto; font-size: 13px; overscroll-behavior: contain; }
+.x-inspector-head { display: flex; align-items: center; gap: 8px; min-height: var(--control); }
+.x-inspector-head .icon-button { margin-left: auto; }
+.x-kicker { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.x-heading { margin: 6px 0 2px; font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.x-arrow { color: var(--accent); }
+.x-where { color: var(--faint); font-size: 12px; }
+.x-section { display: grid; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--soft-border); }
+.x-section:first-of-type { border-top: 0; padding-top: 0; }
+.x-section h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.x-section h3 span { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.x-section p { margin: 0; color: var(--text); line-height: 1.55; overflow-wrap: anywhere; }
+.x-reach h3 i { width: 14px; border-top: 1.5px solid var(--accent); }
+.x-reach.in h3 i { border-top-color: var(--graph-in); }
+.x-facts { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 5px 10px; margin: 6px 0 0; }
+.x-facts dt { color: var(--faint); font-size: 12px; }
+.x-facts dd { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.x-origin { display: inline-flex; align-items: center; gap: 5px; }
+.x-origin::before { content: ""; width: 14px; border-top: 1.5px solid var(--muted); }
+.x-origin.authored::before { border-top-style: dashed; }
+.x-note-text { color: var(--muted) !important; font-size: 12px; line-height: 1.5; }
+.x-hint { margin-top: 20px; color: var(--faint); font-size: 12px; line-height: 1.5; }
+.x-none { color: var(--faint) !important; font-size: 12px; }
+.x-link { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 3px 6px; margin-inline: -6px; width: calc(100% + 12px);
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font-size: 13px; text-align: left; }
+.x-link:hover { background: var(--hover); }
+.x-link:focus-visible { outline-offset: -2px; }
+.x-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-link small { flex: none; margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.x-link.mono { font: 12px var(--mono); }
+.x-link.mono svg { flex: none; color: var(--muted); }
+.x-rel { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.x-rel .x-link { flex: 1 1 auto; width: auto; margin-right: 0; min-width: 0; }
+.x-rel-label { flex: none; color: var(--muted); font-size: 11.5px; }
+.x-rel-label.manual { text-decoration-style: dashed; }
+.x-evidence-row { display: grid; gap: 0; padding: 4px 0; }
+.x-evidence-row + .x-evidence-row { border-top: 1px solid var(--soft-border); }
+.x-evidence-row > .x-link.mono, .x-evidence-row > small { padding-left: 24px; }
+.x-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.x-actions .button { height: var(--control); }
 
-.graph-inspector { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; flex-direction: column; width: min(296px, calc(100% - 24px));
-  max-height: calc(100% - 24px); overflow: hidden; padding: 12px 14px 14px; border-radius: var(--r-xl);
-  background: var(--raised); box-shadow: var(--shadow-pop); animation: sema-pop 160ms var(--ease-out); }
-.graph-inspector.panel-left { left: 48px; right: auto; }
-.graph-inspector-head { display: flex; align-items: center; gap: 10px; margin: -2px -6px 4px 0; }
-.graph-inspector-head .status { margin-left: auto; }
-.graph-close { margin-left: auto; }
-.graph-relation-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; }
-.graph-relation-type { color: var(--muted); font-size: 11px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.graph-area-pages { display: flex; justify-content: center; align-items: center; gap: 10px; color: var(--muted); }
-.graph-inspector-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -7px; padding-inline: 7px; animation: sema-fade var(--med) var(--ease); }
-.graph-loading { position: absolute; top: 12px; left: 12px; z-index: 6; display: grid; gap: 4px; max-width: min(360px, calc(100% - 24px));
-  padding: 5px 9px; border-radius: var(--radius); background: var(--raised); color: var(--muted); font-size: 12px; box-shadow: var(--shadow-pop); }
-.graph-loading:has(button) { pointer-events: auto; }
-.graph-loading:not(:has(button)) { pointer-events: none; }
-.graph-inspector-body > strong { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.012em; overflow-wrap: anywhere; }
-.graph-inspector-body > p { display: -webkit-box; margin-top: 6px; overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.5; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-/* Neighbours in the reader's language: mint for what this points to, neutral for what points here, as on the canvas. */
-.inspector-reach { display: grid; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--soft-border); }
-.inspector-group h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.inspector-group h3 > i { width: 12px; border-top: 1.5px solid var(--accent); }
-.inspector-group.in h3 > i { border-top-color: var(--graph-in); }
-.inspector-group h3 > span { color: var(--faint); font-variant-numeric: tabular-nums; }
-.inspector-link { display: flex; align-items: center; gap: 8px; width: calc(100% + 12px); height: 28px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: var(--radius);
-  background: transparent; color: var(--text); font-size: 12.5px; text-align: left; }
-.inspector-link > span:not(.kind-icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inspector-link small { flex: none; max-width: 40%; overflow: hidden; color: var(--faint); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.inspector-link:hover { background: var(--hover); }
-.inspector-more, .inspector-none { margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; }
-button.inspector-more:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.inspector-none { color: var(--faint); }
-.graph-inspector-actions { display: flex; flex: none; align-items: center; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--soft-border); }
-.graph-inspector-actions { flex-wrap: wrap; }
-.graph-inspector-actions .icon-button { margin-left: auto; }
-.inspector-where { display: block; margin-top: 2px; color: var(--faint); font-size: 12px; }
-.inspector-sources { display: grid; margin-top: 8px; }
-.inspector-sources .inspector-link span small { color: var(--faint); font: 11px var(--mono); }
-.inspector-sources .inspector-link > svg { color: var(--faint); }
-.inspector-evidence { color: var(--faint) !important; font-size: 12px !important; }
-.inspector-subs { color: var(--muted); font-size: 12px !important; -webkit-line-clamp: 4 !important; }
-.area-basis { margin-left: auto; padding: 1px 7px; border-radius: var(--r-xs); background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 500; }
-.area-basis.knowledge { background: var(--accent-bg); color: var(--accent); }
+/* Behavior and impact are lists, read in place of the canvas. */
+.x-panel { flex: 1; min-width: 0; min-height: 0; padding: 20px clamp(16px, 3vw, 32px) 48px; overflow: auto; font-size: 13px; }
+.x-panel > * { max-width: 860px; }
+.x-panel-head h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.x-panel-head { margin-bottom: 14px; }
+.x-notice { padding: 10px 12px; border: 1px solid var(--soft-border); border-radius: var(--radius-lg); background: var(--panel); color: var(--muted); line-height: 1.5; }
+.x-notice strong { color: var(--text); font-weight: 600; }
+.x-steps { display: grid; gap: 0; margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--soft-border); }
+.x-step { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 7px 0 7px calc(var(--depth) * 14px);
+  border-bottom: 1px solid var(--soft-border); }
+.x-step-kind { color: var(--muted); font: 11px var(--mono); }
+.x-step-detail { min-width: 0; overflow-wrap: anywhere; }
+.x-step-detail code { font: 12px var(--mono); }
+.x-step-meta { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+.x-step-source { grid-column: 2 / -1; color: var(--faint); font: 11px var(--mono); overflow-wrap: anywhere; }
+.x-step.conditional .x-step-kind::after { content: " ?"; color: var(--ochre); }
+.x-bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.x-band { padding: 10px 12px; border: 1px solid var(--soft-border); border-radius: var(--r-panel); background: var(--panel); }
+.x-band h3 { display: flex; gap: 6px; margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.x-band h3 span { color: var(--faint); }
+.x-impact-row { display: grid; gap: 0; }
+.x-impact-row small { padding-left: 25px; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 719px) {
+  .x-toolbar { flex-wrap: wrap; padding: 6px 8px; }
+  .x-perspectives { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .x-perspectives button { flex: 1 0 auto; justify-content: center; }
+  .x-find { order: 2; flex: 1 1 140px; }
+  .x-tools { order: 1; }
+  .x-history { order: 0; }
+  .x-status { width: 100%; margin-left: 0; }
+  .x-inspector { position: absolute; right: 0; bottom: 0; left: 0; z-index: 4; width: auto; max-height: 48%; border-top: 1px solid var(--soft-border);
+    border-left: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; box-shadow: var(--shadow-pop); }
+  .x-resize { display: none; }
+  .x-controls { bottom: auto; top: 12px; }
+  .x-step { grid-template-columns: 56px minmax(0, 1fr); }
+  .x-step-meta { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .x-node, .x-edge-line, .x-perspectives button { transition: none; }
+  .x-loading::before { animation: none; }
+}
 
 /* ---------- Change review ---------- */
 .review-tabs { margin-bottom: 14px; }
@@ -886,7 +846,6 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
   .coverage-row { grid-template-columns: minmax(0, 1fr) auto; }
   .coverage-row > span:nth-child(3), .coverage-row > span:nth-child(4) { grid-column: 1 / -1; }
   .coverage-row.head > span:nth-child(n+3) { display: none; }
-  .graph-caption > .graph-hint { display: none; }
 }
 @media (max-width: 820px) {
   .detail-grid, .changes-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -899,13 +858,6 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
   .atlas-picker select { width: 100%; height: 32px; min-height: 32px; }
   .atlas-page { grid-template-areas: "head" "compare" "connections" "context"; padding: 16px 16px 72px; }
   .atlas-context { margin-top: 32px; }
-}
-@media (max-width: 719px) {
-  .graph-inspector { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 42%; }
-  .graph-inspector.panel-left { top: 12px; bottom: auto; left: 12px; right: 12px; }
-  .graph-canvas:has(.graph-inspector.panel-right) .graph-zoom { bottom: calc(42% + 18px); }
-  /* The sheet already takes the lower part of a phone; the minimap would sit on the card being explored. */
-  .graph-canvas:has(.graph-inspector) .graph-minimap { visibility: hidden; }
 }
 @media (max-width: 590px) {
   .impact-columns, .tool-grid, .compare { grid-template-columns: minmax(0, 1fr); }
@@ -925,14 +877,6 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
   .list-toolbar { flex-wrap: wrap; }
   .filter-input { width: 100%; }
   .proposal footer { flex-direction: column; align-items: flex-start; }
-  .graph-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-  .graph-toolbar .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .graph-toolbar .graph-controls { grid-column: 1 / -1; margin-left: 0; flex-wrap: wrap; }
-  .graph-find { flex: 1 1 150px; min-width: 0; }
-  .graph-found { right: auto; left: 0; width: min(100%, 320px); }
-  .graph-find .filter-input { width: 100%; }
-  .graph-caption > .legend-kind { display: none; }
-  .graph-inspector-actions { margin-top: 10px; }
   .revision-list summary time { display: none; }
   .gh-history-row { grid-template-columns: 72px minmax(0, 1fr); }
   .gh-history-row time { grid-column: 2; }

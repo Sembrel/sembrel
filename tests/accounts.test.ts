@@ -111,6 +111,15 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.equal((await call(POST, tokens.mallory, graphOverview)).status, 404);
   assert.equal((await call(POST, tokens.alice, graphOverview)).status, 200);
   assert.equal((await call(POST, tokens.alice, graphRead)).status, 200);
+  const filters = { kind: "all", label: null, origin: "all" };
+  for (const query of [{ kind: "scope", id: "", page: 0, filters }, { kind: "scope", id: "", page: 0, filters, reveal: entity.id },
+    { kind: "between", from: "", to: entity.id, filters, offset: 0 }, { kind: "dependencies", id: entity.id, hops: 2, direction: "both", filters },
+    { kind: "path", from: entity.id, to: entity.id, filters }]) {
+    const scoped = { action: "graph-read", workspace: repo.id, version: graphVersion, query };
+    assert.equal((await call(POST, tokens.mallory, scoped)).status, 404, `outsiders cannot read ${query.kind}`);
+    assert.equal((await call(POST, tokens.alice, scoped)).status, 200, `members read ${query.kind}`);
+  }
+  assert.equal((await call(POST, tokens.alice, { ...graphRead, query: { kind: "scope", id: "../etc", page: 0, filters } })).status, 400, "scope ids are validated");
   for (const view of ["coverage", "maintenance"]) {
     const details = { action: "view-details", workspace: repo.id, view };
     assert.equal((await call(POST, tokens.mallory, details)).status, 404);

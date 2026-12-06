@@ -145,12 +145,10 @@ export function KindSkeleton({ detail, ...mode }: Mode & { detail?: boolean }) {
  */
 export function GraphSkeleton({ stage = "Retrieving architecture map", ...mode }: Mode & { stage?: string }) {
   return <Skeleton label={stage} className="graph-frame" {...mode}>
-    <div className="graph-toolbar" aria-hidden="true">
-      <div className="graph-controls"><Bone w={96} h={28} className="control" /><Bone w={120} h={28} className="control" /><Bone w={88} h={28} className="control" /></div>
-      <Bone w={200} h={28} className="control" />
-    </div>
-    <div className="graph-canvas graph-pending"><Activity quiet>{stage}…</Activity></div>
-    <div className="graph-caption" aria-hidden="true"><Bone w={220} h={9} /></div>
+    <div className="x-toolbar" aria-hidden="true"><Bone w={60} h={28} className="control" /><Bone w={330} h={28} className="control" />
+      <Bone w={240} h={28} className="control" /></div>
+    <div className="x-context" aria-hidden="true"><Bone w={180} h={10} /></div>
+    <div className="x-body"><div className="graph-pending"><Activity quiet>{stage}…</Activity></div></div>
   </Skeleton>;
 }
 

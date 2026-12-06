@@ -10,7 +10,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, C
   Database, Download, Link2, MessageSquare, FileCheck2, Focus, FolderGit2, GitBranch, Github, GitPullRequest, LayoutGrid, LockKeyhole, LogOut,
   Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, Waypoints, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import type { GraphMapOverview } from "../core/graph-delivery.ts";
+import type { InitialGraph } from "./graph.tsx";
 import type { ReactNode } from "react";
 import type { Team, User } from "../core/accounts.ts";
 import type { CaptureProposal, WorkRecord } from "../core/capture.ts";
@@ -71,18 +71,18 @@ function NavigationPending({ active = false }: { active?: boolean }) {
 const Graph = dynamic(() => import("./graph.tsx"), { loading: () => <GraphSkeleton stage="Preparing the map renderer" immediate /> });
 
 function RepositoryGraph({ workspace, version, initialFocus }: { workspace: string; version: number; initialFocus?: string }) {
-  const [overview, setOverview] = useState<GraphMapOverview>();
+  const [overview, setOverview] = useState<InitialGraph>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void request<{ data: GraphMapOverview }>({ action: "graph-read", workspace, query: { kind: "overview" } }, controller.signal)
+    void request<{ data: InitialGraph }>({ action: "graph-read", workspace, query: { kind: "overview" } }, controller.signal)
       .then(result => { if (!controller.signal.aborted) { setOverview(result.data); setError(""); } })
       .catch(failure => { if (!controller.signal.aborted) setError(String(failure.message)); });
     return () => controller.abort();
   }, [workspace, version, attempt]);
   // A newer map version keeps the previous graph on screen until its overview arrives.
-  if (error && !overview) return <div className="graph-frame"><div className="graph-canvas graph-pending">
+  if (error && !overview) return <div className="graph-frame"><div className="graph-pending">
     <Problem title="The architecture map could not load" onRetry={() => { setError(""); setAttempt(value => value + 1); }}>{error}</Problem></div></div>;
   if (!overview) return <GraphSkeleton immediate />;
   return <Graph overview={overview} workspace={workspace} initialFocus={initialFocus} request={request} />;
