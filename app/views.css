@@ -454,6 +454,8 @@ button.x-crumb:hover { background: var(--hover); color: var(--text); }
 .x-node.v-inferred { border-style: dashed; }
 .x-node.external { border-style: dashed; background: var(--page); }
 .x-node.external .x-title svg { color: var(--faint); }
+/* The title sits a little lower, closer to its "Outside" line, so the pair reads as one label. */
+.x-node.external .x-title { transform: translateY(2px); }
 .x-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.2; }
 .x-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x-node:is(.area, .section, .block) .x-name { font-weight: 600; }
