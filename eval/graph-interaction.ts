@@ -7,8 +7,9 @@
  * writes a DevTools performance trace (open it in the Performance panel). Tracing adds overhead, so take timings from a
  * run without --trace and use the traced run for attribution.
  *
- * Scenarios: idle, the same drag over the caption (input and harness cost without a camera), mouse drag pans (out, back,
- * repeated), trackpad pan, smooth pinch zoom, a stress zoom across every semantic level in under a second, and selection.
+ * Scenarios: idle, the same drag over the scope bar (input and harness cost without a camera), mouse drag pans (out, back,
+ * repeated), trackpad pan, smooth pinch zoom, a stress zoom from fit to the maximum and back in under a second, selection,
+ * opening a scope, history back, and search feedback.
  * Input is paced at 60 Hz; each dispatch's round trip is reported so harness overhead is visible rather than folded into the
  * frame numbers. Scenarios drop user-timing marks (sema:start:<name>) so traces can be windowed.
  * Experiments: --css "<rules>" injects a stylesheet after load, --only a,b runs the scenarios whose names contain a or b,
@@ -102,16 +103,17 @@ const probe = `window.__graphProbe ??= (() => {
       scripts: e.scripts.map(s => ({ name: (s.sourceFunctionName || "anonymous") + " " + (s.invoker || "") + " " + (s.sourceURL || "").split("/").pop(),
         duration: s.duration, forced: s.forcedStyleAndLayoutDuration })) }); }).observe({ type: "long-animation-frame" });
   } catch {}
-  const viewport = document.querySelector(".react-flow__viewport");
-  new MutationObserver(records => { if (state.running) state.mutations += records.filter(r => r.target !== viewport).length; })
-    .observe(viewport, { subtree: true, childList: true, attributes: true, characterData: true });
+  // The camera writes only the world's transform and its moving flag; anything else that changes in the graph is a render.
+  const frame = document.querySelector(".x-viewport");
+  new MutationObserver(records => { if (state.running) state.mutations += records.filter(r => !r.target.classList?.contains("x-world")).length; })
+    .observe(frame, { subtree: true, childList: true, attributes: true, characterData: true });
   new MutationObserver(() => { if (state.running) state.levels++; })
-    .observe(document.querySelector(".graph-level"), { subtree: true, childList: true, characterData: true });
+    .observe(document.querySelector(".x-context"), { subtree: true, childList: true, characterData: true });
   return {
     start() { cancelAnimationFrame(state.frameId); Object.assign(state, { frames: [], loaf: [], mutations: 0, levels: 0, running: true }); state.frameId = requestAnimationFrame(tick); },
     stop() { state.running = false; cancelAnimationFrame(state.frameId); return { frames: state.frames, loaf: state.loaf, mutations: state.mutations, levels: state.levels,
-      level: document.querySelector(".graph-level")?.textContent, nodes: document.querySelectorAll(".react-flow__node").length,
-      edges: document.querySelectorAll(".react-flow__edge").length, elements: document.getElementsByTagName("*").length }; },
+      level: document.querySelector(".x-crumb.is-current")?.textContent, nodes: document.querySelectorAll(".x-world .x-node").length,
+      edges: document.querySelectorAll(".x-world .x-edge").length, elements: document.getElementsByTagName("*").length }; },
   };
 })(); true`;
 
@@ -161,7 +163,7 @@ try {
   const loadStarted = performance.now();
   await client.send("Page.navigate", { url });
   for (let attempt = 0; attempt < 600; attempt++) {
-    if (await evaluate<boolean>("Boolean(document.querySelector('.react-flow__node') && document.querySelector('.react-flow__viewport'))")) break;
+    if (await evaluate<boolean>("Boolean(document.querySelector('.x-world .x-node'))")) break;
     await delay(100);
   }
   const firstNode = performance.now() - loadStarted;
@@ -169,9 +171,10 @@ try {
   if (injectedCss) await evaluate(`(() => { const style = document.createElement('style'); style.textContent = ${JSON.stringify(injectedCss)}; document.head.append(style); return true; })()`);
   await evaluate(probe);
   const canvas = await evaluate<{ x: number; y: number; width: number; height: number }>(
-    "(() => { const r = document.querySelector('.graph-canvas').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()");
+    "(() => { const r = document.querySelector('.x-viewport').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()");
+  // The empty right half of the scope bar: no camera and no control under the pointer.
   const caption = await evaluate<{ x: number; y: number; width: number }>(
-    "(() => { const r = document.querySelector('.graph-caption').getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, width: r.width }; })()");
+    "(() => { const r = document.querySelector('.x-context').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width / 2 - 200 }; })()");
   const centre = { x: canvas.x + canvas.width * 0.45, y: canvas.y + canvas.height * 0.5 };
 
   const metrics = async () => Object.fromEntries((await client.send<{ metrics: { name: string; value: number }[] }>("Performance.getMetrics")).metrics
@@ -199,9 +202,9 @@ try {
     writeFileSync(join(screenDir, `${label}-${name.replace(/[^a-z0-9]+/gi, "-")}.png`), Buffer.from(shot.data, "base64"));
   };
   /** Back to the fitted map, so a scenario never starts with the content panned out of view by an earlier one. */
-  const refit = new Set(["pan drag", "trackpad pan", "smooth zoom (pinch)", "zoom across levels", "select"]);
+  const refit = new Set(["pan drag", "trackpad pan", "smooth zoom (pinch)", "zoom across levels", "select", "open scope"]);
   const resetCamera = async () => {
-    await evaluate("document.querySelector('.graph-zoom button[aria-label=\"Fit view\"]')?.click(); true");
+    await evaluate("document.querySelector('.x-controls button[aria-label=\"Fit view\"]')?.click(); true");
     await delay(600);
   };
   const measure = async (name: string, run: () => Promise<number[] | void>) => {
@@ -269,14 +272,14 @@ try {
   }));
   // The pan layer hint must be gone once the camera rests, or Chrome keeps a stale raster scale and softens text.
   await delay(400);
-  results.rest = await evaluate("(() => { const c = document.querySelector('.graph-canvas'), v = document.querySelector('.react-flow__viewport'); return { panning: c.dataset.panning ?? null, willChange: getComputedStyle(v).willChange }; })()");
+  results.rest = await evaluate("(() => { const v = document.querySelector('.x-world'); return { moving: v.dataset.moving ?? null, willChange: getComputedStyle(v).willChange }; })()");
   await capture("rest");
   await measure("select", async () => {
     const target = await evaluate<{ x: number; y: number } | null>(`(() => {
-      const canvas = document.querySelector('.graph-canvas').getBoundingClientRect();
-      for (const node of document.querySelectorAll('.react-flow__node')) {
+      const canvas = document.querySelector('.x-viewport').getBoundingClientRect();
+      for (const node of document.querySelectorAll('.x-world .x-node')) {
         const r = node.getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 24), y = r.y + Math.min(r.height / 2, 16);
-        if (x > canvas.x + 60 && x < canvas.right - 260 && y > canvas.y + 40 && y < canvas.bottom - 160 && document.elementFromPoint(x, y)?.closest('.react-flow__node') === node) return { x, y };
+        if (x > canvas.x + 60 && x < canvas.right - 20 && y > canvas.y + 20 && y < canvas.bottom - 20 && document.elementFromPoint(x, y)?.closest('.x-node') === node) return { x, y };
       }
       return null; })()`);
     if (!target) return;
@@ -284,9 +287,58 @@ try {
     await mouse("mouseMoved", target.x, target.y, 0);
     await mouse("mousePressed", target.x, target.y);
     await mouse("mouseReleased", target.x, target.y, 0);
-    results.selectionMs = await evaluate<number>(`new Promise(resolve => { const check = () => document.querySelector('.graph-inspector')
+    results.selectionMs = await evaluate<number>(`new Promise(resolve => { const check = () => document.querySelector('.x-world .x-node.is-selected')
       ? requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round(performance.now() - window.__selectStart)))) : requestAnimationFrame(check); check(); })`);
+    // The inspector names the selection once its details arrive (a concept is read from the server; a container is local).
+    results.inspectorMs = await evaluate<number>(`new Promise(resolve => { const started = performance.now(); const check = () => {
+      const name = document.querySelector('.x-node.is-selected .x-name')?.textContent, heading = document.querySelector('.x-inspector .x-heading')?.textContent;
+      if (name && heading === name) resolve(Math.round(performance.now() - window.__selectStart)); else if (performance.now() - started > 5000) resolve(-1); else requestAnimationFrame(check); }; check(); })`);
   });
+  // Opening a container: double-click until the new scope is drawn (its crumb is current and its nodes are in the DOM).
+  const waitFor = (condition: string, start: string) => evaluate<number>(`new Promise(resolve => { const began = performance.now(); const check = () =>
+    (${condition}) ? requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round(performance.now() - ${start})))) : performance.now() - began > 15000 ? resolve(-1) : requestAnimationFrame(check); check(); })`);
+  const scopeTimes: number[] = [], backTimes: number[] = [], searchTimes: number[] = [], feedbackTimes: number[] = [];
+  await measure("open scope", async () => {
+    for (let round = 0; round < 4; round++) {
+      const target = await evaluate<{ x: number; y: number; name: string } | null>(`(() => {
+        const canvas = document.querySelector('.x-viewport').getBoundingClientRect();
+        const nodes = [...document.querySelectorAll('.x-world .x-node:is(.area, .section, .block)')];
+        for (const node of nodes.slice(${round})) { const r = node.getBoundingClientRect(), x = r.x + Math.min(r.width / 2, 24), y = r.y + Math.min(r.height / 2, 14);
+          if (x > canvas.x && x < canvas.right && y > canvas.y && y < canvas.bottom && document.elementFromPoint(x, y)?.closest('.x-node') === node) return { x, y, name: node.querySelector('.x-name').textContent }; }
+        return null; })()`);
+      if (!target) break;
+      await evaluate("window.__openStart = 0; document.addEventListener('pointerdown', () => { window.__openStart = performance.now(); }, { once: true, capture: true }); true");
+      await mouse("mouseMoved", target.x, target.y, 0);
+      for (const count of [1, 2]) {
+        await client.send("Input.dispatchMouseEvent", { type: "mousePressed", x: target.x, y: target.y, button: "left", buttons: 1, clickCount: count });
+        await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: target.x, y: target.y, button: "left", buttons: 0, clickCount: count });
+      }
+      scopeTimes.push(await waitFor(`document.querySelector('.x-crumb.is-current')?.textContent === ${JSON.stringify(target.name)} && !document.querySelector('.x-viewport.is-loading') && document.querySelector('.x-world .x-node')`, "window.__openStart"));
+      await delay(300);
+      const before = await evaluate<string>("document.querySelector('.x-crumb.is-current')?.textContent ?? ''");
+      await evaluate("window.__backStart = performance.now(); true");
+      await client.send("Input.dispatchKeyEvent", { type: "keyDown", key: "[", text: "[" });
+      await client.send("Input.dispatchKeyEvent", { type: "keyUp", key: "[" });
+      backTimes.push(await waitFor(`document.querySelector('.x-crumb.is-current')?.textContent !== ${JSON.stringify(before)} && document.querySelector('.x-world .x-node')`, "window.__backStart"));
+      await delay(300);
+    }
+  });
+  results.openScopeMs = scopeTimes;
+  results.backMs = backTimes;
+  await measure("search", async () => {
+    for (const text of ["cor", "acc", "pay", "ses", "inv"]) {
+      await evaluate("(() => { const i = document.querySelector('.x-find input'); i.focus(); i.select(); return true; })()");
+      await evaluate("window.__searchStart = performance.now(); true");
+      await client.send("Input.insertText", { text });
+      feedbackTimes.push(await waitFor("document.querySelector('#x-results [role=option], .x-search-status')", "window.__searchStart"));
+      searchTimes.push(await waitFor("document.querySelector('#x-results [role=option]') || (document.querySelector('.x-search-status') && !document.querySelector('.x-search-status .x-loading'))", "window.__searchStart"));
+      await client.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await client.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await delay(200);
+    }
+  });
+  results.searchFeedbackMs = feedbackTimes;
+  results.searchResultsMs = searchTimes;
 
   let traceFile: string | undefined;
   if (args.includes("--trace")) {

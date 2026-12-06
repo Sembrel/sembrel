@@ -88,7 +88,7 @@ try {
       if (await session.evaluate<boolean>(`(() => {
         const main = document.querySelector("main");
         return main?.dataset.view === ${JSON.stringify(view)} && !main.getAttribute("aria-busy") && !main.querySelector(":scope > [data-route-skeleton]")
-          && (${JSON.stringify(view)} !== "graph" || Boolean(document.querySelector(".graph-canvas:not(.graph-pending)")));
+          && (${JSON.stringify(view)} !== "graph" || Boolean(document.querySelector(".x-viewport, .x-panel")));
       })()`)) return;
       await wait(25);
     }

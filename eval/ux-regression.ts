@@ -236,7 +236,7 @@ try {
   // 10. Leaving Graph releases its work: no animation frames or map requests continue afterwards.
   await open(home);
   await click(`.lens-nav a[href*="v=graph"]`);
-  await until(`Boolean(document.querySelector(".graph-canvas:not(.graph-pending)"))`, 20000);
+  await until(`Boolean(document.querySelector(".x-viewport, .x-panel"))`, 20000);
   await wait(400);
   await click(`.navigation a[href*="v=members"]`);
   await idle();
