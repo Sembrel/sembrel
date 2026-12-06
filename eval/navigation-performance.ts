@@ -11,7 +11,7 @@ if (server.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes
 }
 
 type Sample = {
-  feedback: number | null; shell: number; complete: number; longestTask: number; heapMiB: number;
+  feedback: number | null; loading: number | null; shell: number; complete: number; longestTask: number; heapMiB: number;
   details: number | null; pendingDetails: boolean;
   transport: { request: number; ttfb: number; transfer: number; body: number; wire: number } | null;
 };
@@ -33,14 +33,18 @@ try {
       const start = performance.now();
       const target = state.target;
       if (!target) return;
-      let feedback = null, shell = null;
+      let feedback = null, loading = null, shell = null;
       const frame = () => {
         const now = performance.now();
         const spinner = document.querySelector(".navigation-pending .spinner, [data-navigation-pending]");
         if (feedback === null && spinner?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) feedback = now;
-        if (document.querySelector("main")?.dataset.view === target) {
+        const main = document.querySelector("main");
+        // A route skeleton stands in for the destination; it is a loading state, not the destination itself.
+        const skeleton = main?.querySelector(":scope > [data-route-skeleton]");
+        if (loading === null && (main?.getAttribute("aria-busy") === "true" || skeleton)) loading = now;
+        if (main?.dataset.view === target && !skeleton) {
           shell ??= now;
-          if (target !== "graph" || document.querySelector(".graph-canvas")) {
+          if (target !== "graph" || document.querySelector(".graph-canvas:not(.graph-pending)")) {
             requestAnimationFrame(() => {
               const round = Math.round;
               const request = performance.getEntriesByType("resource").find(item => {
@@ -49,7 +53,7 @@ try {
                 return url.pathname === "/" && (url.searchParams.get("v") ?? "overview") === target;
               });
               state.result = {
-                feedback: round((feedback ?? shell) - start), shell: round(shell - start), complete: round(performance.now() - start),
+                feedback: round((feedback ?? shell) - start), loading: loading === null ? null : round(loading - start), shell: round(shell - start), complete: round(performance.now() - start),
                 longestTask: round(Math.max(0, ...state.tasks.filter(task => task.startTime >= start).map(task => task.duration))),
                 heapMiB: round((performance.memory?.usedJSHeapSize ?? 0) / 1048576),
                 details: null, pendingDetails: false,
