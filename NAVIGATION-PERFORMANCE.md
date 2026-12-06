@@ -127,6 +127,39 @@ These measurements include distinct slices, so the shorter final write does not 
   with no horizontal page overflow. Sampled heading contrast was at least 16.85:1. Only Fieldnotes
   screenshots were retained for sharing.
 
+## Loading experience pass
+
+The loading pass added immediate acknowledgement (pending link, top-bar progress, busy main region),
+destination skeletons after a 140 ms threshold, a startup screen, recoverable error states and a background
+activity menu. The harness now also records `loading` (first busy state or route skeleton), waits for the
+shell to drop its route skeleton, and counts Graph as complete only once its canvas leaves the pending state.
+
+Both builds ran with that same harness on copies of the Fieldnotes database, four rounds each, 1440×900,
+milliseconds, median complete (feedback median in brackets):
+
+| View | Before (e1f46b2) | First pass | After provider split (1c1f841), two sets |
+|---|---|---|---|
+| Change review | 62 (6–13) | 111 | 92 · 58 (11) |
+| Coverage | 57 | 86 | 71 · 58 (8–9) |
+| Understanding | 46 | 60 | 59 · 55 (7–8) |
+| Task context | 60 | 61 | 68 · 50 (6–7) |
+| Product atlas | 98 | 122 | 108 · 117 (7–10) |
+| Graph | 106 | 157 | 219 · 194 (12) |
+| Connections | 84 | 101 | 90 · 76 (21–49) |
+| Members | 47 | 72 | 60 · 50 (8) |
+| Settings | 60 | 77 | 69 · 57 (10) |
+
+The first pass kept pending navigation in the workspace component, so every optimistic update re-rendered
+the whole shell; that cost 20–50 ms per click. Moving it into a small provider returned most views to the
+baseline within run-to-run noise. Product atlas stays about 10–20 ms slower. Graph is not like-for-like:
+the old build counted any canvas as complete, the new one waits until the map is drawn. Feedback stayed
+under 15 ms medians apart from Connections after Graph, which still shows the 115–277 ms outlier recorded
+before this pass (the Graph unmount). The new build recorded no long tasks during these clicks; JS heap stayed at 9–15 MiB.
+
+With RSC responses delayed by 1.5 s, the clicked link, progress bar and busy region appear within 60 ms,
+the destination skeleton by about 260 ms, and a project switch replaces the old project's content, counts
+and activity at once while the switcher reads "Opening…".
+
 ## Remaining work
 
 Cold Graph still builds the whole structural map in its worker. Warm Graph, Settings and Workspace members
