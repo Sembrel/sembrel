@@ -76,10 +76,10 @@ The launcher starts the loopback web service, file watcher, and indexing worker 
 - **Trace the impact of a change.** See mapped dependents, linked requirements, architectural decisions, and tests. Review stale evidence and potential intent drift as distinct signals.
 - **Keep agent discoveries reviewable.** Agents can propose decisions and relationships or record work with attribution and source references. Approved knowledge changes through human review.
 
-<a href="design/graph/synthetic-dark-3-blocks.png">
+<a href="design/graph/synthetic-dark-1-overview.png">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="design/graph/synthetic-dark-3-blocks.png">
-  <img src="design/graph/synthetic-light-3-blocks.png" alt="Sembrel Graph showing grouped areas and connections in a synthetic 10,000-concept workspace" width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="design/graph/synthetic-dark-1-overview.png">
+  <img src="design/graph/synthetic-light-1-overview.png" alt="Sembrel Graph showing grouped areas and connections in a synthetic 10,000-concept workspace" width="960">
 </picture>
 </a>
 
