@@ -11,7 +11,7 @@ if (server.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes
 }
 
 type Sample = {
-  feedback: number | null; loading: number | null; shell: number; complete: number; longestTask: number; heapMiB: number;
+  feedback: number | null; acknowledged: boolean; paint: number; loading: number | null; shell: number; complete: number; longestTask: number; heapMiB: number;
   details: number | null; pendingDetails: boolean;
   transport: { request: number; ttfb: number; transfer: number; body: number; wire: number } | null;
 };
@@ -29,8 +29,13 @@ try {
       for (const task of list.getEntries()) state.tasks.push(task.toJSON());
       if (state.tasks.length > 500) state.tasks.splice(0, state.tasks.length - 500);
     }).observe({ type: "longtask" });
-    document.addEventListener("click", () => {
+    // Event Timing: from the click's input to the next frame painted after its handlers. Clicks under 16 ms are not reported.
+    state.events = [];
+    new PerformanceObserver(list => { for (const entry of list.getEntries()) if (entry.name === "click") state.events.push(entry.toJSON()); })
+      .observe({ type: "event", durationThreshold: 16 });
+    document.addEventListener("click", click => {
       const start = performance.now();
+      const stamp = click.timeStamp;
       const target = state.target;
       if (!target) return;
       let feedback = null, loading = null, shell = null;
@@ -53,7 +58,10 @@ try {
                 return url.pathname === "/" && (url.searchParams.get("v") ?? "overview") === target;
               });
               state.result = {
-                feedback: round((feedback ?? shell) - start), loading: loading === null ? null : round(loading - start), shell: round(shell - start), complete: round(performance.now() - start),
+                feedback: round((feedback ?? shell) - start), acknowledged: feedback !== null,
+                // Matched by the click's own timestamp; an unreported click painted within 16 ms of its input.
+                paint: (() => { const event = state.events.find(item => Math.abs(item.startTime - stamp) < 1); return event ? round(event.duration) : 16; })(),
+                loading: loading === null ? null : round(loading - start), shell: round(shell - start), complete: round(performance.now() - start),
                 longestTask: round(Math.max(0, ...state.tasks.filter(task => task.startTime >= start).map(task => task.duration))),
                 heapMiB: round((performance.memory?.usedJSHeapSize ?? 0) / 1048576),
                 details: null, pendingDetails: false,
@@ -122,6 +130,7 @@ try {
       return { median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.ceil(sorted.length * 0.95) - 1], worst: sorted.at(-1) };
     };
     console.log(JSON.stringify({ view, runs: items.length, feedback: stats(items.flatMap(item => item.feedback ?? [])),
+      paint: stats(items.map(item => item.paint)), unacknowledged: items.filter(item => !item.acknowledged).length,
       complete: stats(items.map(item => item.complete)) }));
   }
   if (api) {

@@ -34,6 +34,7 @@
     "eval": "node eval/run.ts",
     "eval:agent": "node eval/agent.ts",
     "eval:cold": "node eval/cold-start.ts",
+    "eval:ux": "node eval/ux-regression.ts",
     "audit:deps": "npm audit --omit=dev"
   },
   "dependencies": {

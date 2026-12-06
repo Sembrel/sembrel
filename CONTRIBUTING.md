@@ -7,6 +7,8 @@ Use synthetic repositories and a scratch `SEMBREL_DB`. Reproduce the workflow wi
 change run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`. Retrieval changes also need
 `npm run eval -- --out REPORT.md`; preserve the existing holdout tasks and report the mode, budget, and model used.
 Run `npm run eval:agent -- --check` for the offline agent harness.
+Interaction changes (navigation, pending actions, review errors) also need `npm run eval:ux -- <origin> <repository ID>`
+against a production build on a disposable database; queue its review proposals with `eval/review-fixture.ts`.
 
 Describe the user-facing behavior, verification you ran, and any skipped checks in the pull request. Use only
 synthetic or public data in artifacts. Report security issues privately as described in [SECURITY.md](SECURITY.md).

@@ -80,13 +80,16 @@ export async function waitForDebugPort(profile: string) {
   throw new Error("Chrome did not open a debugging port.");
 }
 
-export async function launch(options: { headed?: boolean; width: number; height: number; mobile?: boolean }): Promise<Session> {
-  const profile = mkdtempSync(join(tmpdir(), "sembrel-eval-"));
+/** `profile` reuses a browser profile directory (and its GPU shader cache) across runs instead of a throwaway one. */
+export async function launch(options: { headed?: boolean; width: number; height: number; mobile?: boolean; profile?: string }): Promise<Session> {
+  const profile = options.profile ?? mkdtempSync(join(tmpdir(), "sembrel-eval-"));
+  // A reused profile still holds the previous browser's port file.
+  if (options.profile) rmSync(join(profile, "DevToolsActivePort"), { force: true });
   const browser: ChildProcess = spawn(findChrome(), [...options.headed ? [] : ["--headless=new"], "--remote-debugging-port=0",
     `--user-data-dir=${profile}`, `--window-size=${options.width},${options.height}`, "--no-first-run", "--no-default-browser-check",
     "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
   let client: Cdp | undefined;
-  const close = () => { client?.close(); browser.kill(); try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* still in use */ } };
+  const close = () => { client?.close(); browser.kill(); if (!options.profile) try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* still in use */ } };
   try {
     const port = await waitForDebugPort(profile);
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
