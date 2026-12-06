@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { beginAction } from "./pending.ts";
 import type { CurationItem } from "../core/curation.ts";
 import { claimCategories, concernLabels, concerns, confidenceLabels, kinds, sourceRevisionLabel } from "../core/model.ts";
 import type { Entity, Source } from "../core/model.ts";
@@ -109,6 +110,8 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
   }
   async function decide(operation: "save" | "accept" | "dismiss") {
     if (operation === "dismiss" && editing?.dirty && !window.confirm("Dismiss this proposal and discard unsaved edits?")) return;
+    // The control that started the decision shows it is working; the others wait without losing their place.
+    const settle = beginAction();
     setPending(true); setError(""); setNotice("");
     try {
       const result = await request<ReviewRecord>({ action: "curate-proposal", workspace, fields: {
@@ -120,7 +123,7 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
       setNotice(operation === "save" ? "Draft saved." : operation === "accept" ? "Proposal accepted." : "Proposal dismissed.");
       router.refresh();
     } catch (failure) { setError((failure as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); settle(); }
   }
   const firstField = Object.keys(values).find(key => key !== "kind" || item.type === "entity");
   function control(key: string) {
@@ -175,12 +178,13 @@ export function ProposalCuration({ item, entities, workspace, canWrite, disabled
     </form> : <div className="action-row curation-actions">
       <button className="button" ref={editButton} disabled={pending} onClick={async () => {
         setError(""); setNotice(""); setPending(true);
+        const settle = beginAction();
         try {
           const lease = await request<string>({ action: "lease-review", workspace, id: item.id, kind: item.kind });
           setEditing({ version: record?.version ?? 0, editVersion, lease, values: { ...values }, dirty: false });
           requestAnimationFrame(() => document.getElementById(fieldId + firstField)?.focus());
         } catch (failure) { setError((failure as Error).message); }
-        finally { setPending(false); }
+        finally { setPending(false); settle(); }
       }}>{record ? "Edit draft" : "Edit"}</button>
       <button className="button" disabled={pending} onClick={() => void decide("dismiss")}>Dismiss</button>
       <button className="button primary" disabled={pending || disabled || item.staleEvidence} onClick={() => void decide("accept")}>

@@ -21,7 +21,7 @@ import type { localStatus } from "../core/local-watch.ts";
 import type { milestones } from "../core/milestones.ts";
 import type { RemoteCredential } from "../core/mcp-access.ts";
 import { kinds, searchKnowledge, sourceModeLabel, sourceRevisionLabel } from "../core/model.ts";
-import type { Entity, Kind, Proposal, Workspace, WorkspaceData } from "../core/model.ts";
+import type { Entity, Kind, Workspace, WorkspaceData } from "../core/model.ts";
 import type { SemanticClaim } from "../core/semantic.ts";
 import type { Store } from "../core/store.ts";
 import type { usageSummary } from "../core/usage.ts";
@@ -56,7 +56,7 @@ import { Dialog, Empty, hrefFor, KindIcon, kindUi, Lockup, Logo } from "./ui.tsx
 import { ActivityMenu } from "./activity.tsx";
 import { GraphSkeleton, Problem } from "./loading-ui.tsx";
 import { NavigationProvider, RouteMain, useNavigate, WhilePending } from "./navigation.tsx";
-import { markPending } from "./pending.ts";
+import { beginAction, trackActivations } from "./pending.ts";
 
 /**
  * A link's own pending state, or the shell's tracked destination when the navigation was routed through it.
@@ -443,7 +443,15 @@ function Settings({ props, busy, mutate }: { props: AppProps; busy: boolean; mut
 }
 
 /** `scope` names one item (a review proposal); the mutation then leaves the rest of the screen usable. */
-export type Mutate = <T>(body: Record<string, unknown>, done?: (value: T) => string | void, options?: { scope?: string }) => Promise<boolean>;
+export type MutateOptions = {
+  /** Blocks only repeats on this item (one review proposal) instead of every other mutation. */
+  scope?: string;
+  /** The control that started the action, when it was not started by the click or submission being handled. */
+  control?: HTMLElement | null;
+  /** Receives the failure instead of the page-level error, for actions that report it beside their item. */
+  onError?: (error: unknown) => void;
+};
+export type Mutate = <T>(body: Record<string, unknown>, done?: (value: T) => string | void, options?: MutateOptions) => Promise<boolean>;
 
 /** Navigation state lives above the shell so a pending navigation re-renders only its indicators, not the view. */
 export function WorkspaceApp(props: AppProps) {
@@ -517,15 +525,18 @@ function WorkspaceShell(props: AppProps) {
     return () => window.removeEventListener("keydown", shortcuts);
   }, [show, signedIn, navigate, href, workspace]);
 
+  // Pending controls follow the click or submission that started an action, not browser focus.
+  useEffect(() => trackActivations(), []);
 
   const [scoped, setScoped] = useState<string[]>([]);
   const mutate: Mutate = async (body, done, options) => {
     const scope = options?.scope;
     // A scoped mutation (one review item) blocks only a repeat on that item; everything else blocks other mutations.
     if (scope ? busy || scoped.includes(scope) : busy) return false;
-    const settle = markPending();
+    const settle = beginAction({ control: options?.control });
     if (scope) setScoped(list => [...list, scope]); else setBusy(true);
-    setError(""); setNotice("");
+    if (!options?.onError) setError("");
+    setNotice("");
     try {
       const value = await request<Parameters<NonNullable<typeof done>>[0]>(body);
       const message = done?.(value);
@@ -533,7 +544,8 @@ function WorkspaceShell(props: AppProps) {
       router.refresh();
       return true;
     } catch (error) {
-      setError((error as Error).message);
+      // An action that owns its failure (one review item) reports it in place; others report at the top of the page.
+      if (options?.onError) options.onError(error); else setError((error as Error).message);
       return false;
     } finally {
       if (scope) setScoped(list => list.filter(item => item !== scope)); else setBusy(false);
@@ -547,8 +559,6 @@ function WorkspaceShell(props: AppProps) {
   const onSync = () => void mutate<{ changed?: number; job?: string }>({ action: "sync", workspace: workspace?.id }, result =>
     result.job ? "Index update queued. Your current atlas remains available." : result.changed
       ? `Indexed ${result.changed} changed ${result.changed === 1 ? "file" : "files"}.` : "No eligible files changed.");
-  const onReview = (proposal: Proposal, status: "accepted" | "dismissed") => void mutate<Proposal>(
-    { action: "review", workspace: workspace?.id, id: proposal.id, editVersion: proposal.editVersion, status }, () => `Proposal ${status}.`, { scope: proposal.id });
   const onLogout = () => void mutate({ action: "logout" }, () => { navigate("/", { replace: true, guard: false }); });
   const pageError = !modal ? error : "";
   const needsRepo = active.repo || kind;
@@ -735,11 +745,9 @@ function WorkspaceShell(props: AppProps) {
            remoteUrl={props.remoteMcp} credentials={props.agentCredentials} asOf={asOf} mode={mode} role={team?.role ?? "viewer"}
            firstContext={Boolean(props.milestones["agent.first_context"])} />}
          {data && active.id === "changes" && <Changes key={data.workspace.id} data={data} remote={github.connection} jobs={github.jobs} busy={busy}
-           captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
+           captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} onSync={onSync} request={request} asOf={asOf}
            mutate={mutate} maintenance={props.maintenance && <Maintenance workspace={data.workspace.id} revision={asOf} details={props.maintenance}
-             canWrite={canWrite} busy={busy} error={error} mutate={mutate} />}
-          onSchedule={(id, defer) => void mutate({ action: "schedule-proposal", workspace: workspace?.id, id, defer },
-            () => defer ? "Deferred for 24 hours." : "Returned to inbox.", { scope: id })} />}
+             canWrite={canWrite} busy={busy} error={error} mutate={mutate} />} />}
         {data && kind && (entityId && !entity ? <Empty title="Entity not found"><Link className="text-button" href={href(kind)}>Browse {kindUi[kind].label.toLowerCase()} <ArrowUpRight size={13} /></Link></Empty>
            : <Explorer key={`${data.workspace.id}:${kind}:${entityId ?? ""}`} data={data} kind={kind} entity={entity} busy={busy} request={request}
              canWrite={canWrite} interpretations={props.interpretations} analysis={props.analysis} work={props.work}

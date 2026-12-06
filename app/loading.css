@@ -101,6 +101,10 @@ a[data-navigating] { cursor: progress; }
   margin: -6px 0 0 -6px; border: 1.5px solid color-mix(in srgb, var(--pending-ink, var(--text)) 25%, transparent);
   border-top-color: var(--pending-ink, var(--text)); border-radius: 50%; animation: sema-spin 700ms linear infinite; }
 .button.primary[data-pending] { --pending-ink: var(--invert-ink); }
+/* Like the shared spinner, a pending control keeps a slow turn under reduced motion: it is the only sign the action is running. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.button, .icon-button, .text-button)[data-pending]::before { animation: sema-spin 1.4s linear infinite !important; }
+}
 .button.destructive[data-pending] { --pending-ink: #fff; }
 /* An item whose decision is being applied: the rest of the list stays readable and usable. */
 [data-pending-scope] { opacity: .6; transition: opacity var(--fast) var(--ease); cursor: progress; }

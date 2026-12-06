@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, CircleAlert, CircleCheck, Clock3, GitCommitHorizontal, Link2, ScanLine } from "lucide-react";
 import type { CaptureProposal } from "../core/capture.ts";
 import { concernLabels, evidenceOnly, possibleDiscrepancy, sourceRevisionLabel } from "../core/model.ts";
@@ -18,13 +19,18 @@ import type { pendingReviewCounts } from "../core/review-records.ts";
 import { KnowledgeActivity } from "./knowledge-activity.tsx";
 import { ProposalCuration, ReviewComparison } from "./proposal-curation.tsx";
 import type { Mutate } from "./workspace.tsx";
+import { Problem } from "./loading-ui.tsx";
+import { describeFailure } from "./interaction-rules.ts";
+import type { Failure } from "./interaction-rules.ts";
+import { useLeaveGuard } from "./navigation.tsx";
 
-export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule, request, asOf, captures, claimQueue, curation, pendingCounts, canWrite, canAdmin, mutate, maintenance }: {
+/** A failed action on one review item, shown beside it. `retry` repeats the same request when that is safe. */
+type ItemFailure = Failure & { title: string; again?: () => void };
+
+export function Changes({ data, remote, jobs, busy, onSync, request, asOf, captures, claimQueue, curation, pendingCounts, canWrite, canAdmin, mutate, maintenance }: {
   data: WorkspaceData; remote: Connection | null; jobs: JobSummary[]; busy: boolean; onSync: () => void;
   captures: CaptureProposal[]; claimQueue: SemanticClaim[]; curation: CurationItem[]; canWrite: boolean; canAdmin: boolean;
   pendingCounts: ReturnType<typeof pendingReviewCounts> | null;
-  onReview: (proposal: Proposal, status: "accepted" | "dismissed") => void;
-  onSchedule: (id: string, defer: boolean) => void;
   request: Request; asOf: number;
   mutate: Mutate; maintenance?: ReactNode;
 }) {
@@ -34,25 +40,36 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
   const markDirty = useCallback((id: string, active: boolean) => {
     setDirty(previous => active ? (previous.includes(id) ? previous : [...previous, id]) : previous.filter(value => value !== id));
   }, []);
-  useEffect(() => {
-    if (!dirty.length) return;
-    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    const guardLink = (event: MouseEvent) => {
-      const link = (event.target as Element).closest?.("a[href]");
-      if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && link.getAttribute("target") !== "_blank" &&
-        !window.confirm("Leave Change review and discard unsaved edits?")) {
-        event.preventDefault(); event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", beforeUnload);
-    document.addEventListener("click", guardLink, true);
-    return () => {
-      window.removeEventListener("beforeunload", beforeUnload);
-      document.removeEventListener("click", guardLink, true);
-    };
-  }, [dirty.length]);
+  useLeaveGuard(dirty.length > 0, "Leave Change review and discard unsaved edits?");
+  const router = useRouter();
   const [selected, setSelected] = useState<string[]>([]);
-  const [bulkErrors, setBulkErrors] = useState<string[]>([]);
+  // Failures that belong to one item stay beside it; items not on screen are listed above the queue.
+  const [failures, setFailures] = useState<Record<string, ItemFailure>>({});
+  const clear = (ids: string[]) => setFailures(previous => {
+    if (!ids.some(id => id in previous)) return previous;
+    const next = { ...previous };
+    for (const id of ids) delete next[id];
+    return next;
+  });
+  /** Runs one item's action; a failure keeps the item, its draft and its controls, and is reported beside it. */
+  function act<T>(id: string, title: string, body: Record<string, unknown>, done: (value: T) => string | void) {
+    void mutate<T>(body, value => { clear([id]); return done(value); }, {
+      scope: id,
+      onError: error => setFailures(previous => ({ ...previous, [id]: { ...describeFailure(error), title, again: () => act(id, title, body, done) } })),
+    });
+  }
+  const review = (proposal: Proposal, status: "accepted" | "dismissed") => act<Proposal>(proposal.id,
+    status === "accepted" ? "This update was not accepted" : "This update was not dismissed",
+    { action: "review", workspace: workspace.id, id: proposal.id, editVersion: proposal.editVersion, status }, () => `Proposal ${status}.`);
+  const schedule = (id: string, defer: boolean) => act(id, defer ? "This update was not deferred" : "This update was not returned to the inbox",
+    { action: "schedule-proposal", workspace: workspace.id, id, defer }, () => defer ? "Deferred for 24 hours." : "Returned to inbox.");
+  const failure = (id: string) => {
+    const item = failures[id];
+    return item && <Problem compact title={item.title} onRetry={item.retry ? item.again : undefined} retryLabel="Try again" actions={<>
+      {item.refresh && <button type="button" className="button" onClick={() => { clear([id]); router.refresh(); }}>Refresh inbox</button>}
+      <button type="button" className="text-button" onClick={() => clear([id])}>Dismiss message</button></>}>
+      {item.message}</Problem>;
+  };
   const evidence = useEvidence(request);
   const pending = proposals.filter(proposal => proposal.status === "pending" && (!proposal.deferredUntil || proposal.deferredUntil <= asOf));
   const deferred = proposals.filter(proposal => proposal.status === "pending" && (proposal.deferredUntil ?? 0) > asOf);
@@ -124,14 +141,15 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
             <code>{source.path}:{source.line} · {source.blob.slice(0, 8)}</code><ArrowUpRight size={12} /></button>) : "None"}</div>)}
       </div></div>}
       {proposal.origin === "agent" && editor("update", proposal.id, proposal.editVersion, stale)}
+      {failure(proposal.id)}
       <footer><span>{stale ? "Based on an older revision" : tab === "Deferred" && proposal.deferredUntil
         ? `Until ${dateLabel(new Date(proposal.deferredUntil).toISOString())}` : dateLabel(proposal.createdAt)}</span>
          {canWrite && <div className="action-row">
           {proposal.origin === "repository" && select(proposal.id, entity.name)}
-          <button className="button" disabled={busy || dirty.includes("update:" + proposal.id)} onClick={() => onSchedule(proposal.id, tab !== "Deferred")}><Clock3 size={14} />{tab === "Deferred" ? "Return" : "Defer"}</button>
+          <button className="button" disabled={busy || dirty.includes("update:" + proposal.id)} onClick={() => schedule(proposal.id, tab !== "Deferred")}><Clock3 size={14} />{tab === "Deferred" ? "Return" : "Defer"}</button>
           {proposal.origin === "repository" && <>
-            <button className="button" disabled={busy} onClick={() => onReview(proposal, "dismissed")}>Dismiss</button>
-            <button className="button primary" disabled={busy} onClick={() => onReview(proposal, "accepted")}><CircleCheck size={15} /> Accept update</button>
+            <button className="button" disabled={busy} onClick={() => review(proposal, "dismissed")}>Dismiss</button>
+            <button className="button primary" disabled={busy} onClick={() => review(proposal, "accepted")}><CircleCheck size={15} /> Accept update</button>
           </>}</div>}</footer>
     </article>;
   }
@@ -156,6 +174,7 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
           {entityPayload.links.map(edge => <span key={edge.target}>{edge.label} {lookup.get(edge.target)?.name}</span>)}</div>}
       </>}
       {editor("capture", item.id)}
+      {failure(item.id)}
       <footer><span>{dateLabel(new Date(item.createdAt).toISOString())} ? New concepts start unverified</span></footer>
     </article>;
   }
@@ -173,12 +192,22 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
      return entity && evidenceOnly(proposal, entity);
    });
    const count = selectedProposals.length;
+   /** Bulk reviews apply each item in its own transaction: applied items stay applied and each failure stays with its item. */
+   function reportBulk(failed: { id: string; error: string }[], title: string) {
+     setFailures(previous => {
+       const next = { ...previous };
+       for (const item of failed) next[item.id] = { message: item.error, retry: false, refresh: true, title };
+       return next;
+     });
+   }
+   const shown = new Set([...pending, ...deferred].map(item => item.id).concat(agentQueue.map(item => item.id)));
+   const elsewhere = Object.entries(failures).filter(([id]) => !shown.has(id));
    const evidenceBulk = () => {
      if (!window.confirm(`Accept ${Math.min(200, evidenceUpdates.length)} evidence-only updates? Each will be checked again before it is applied.`)) return;
      void mutate<ReturnType<typeof bulkReview>>({ action: "accept-evidence-updates", workspace: workspace.id,
        items: evidenceUpdates.slice(0, 200).map(({ id, editVersion }) => ({ id, editVersion })) }, result => {
-         setBulkErrors(result.failed.map(item => item.error));
-         return `${result.applied} evidence updates accepted.`;
+         reportBulk(result.failed, "This evidence update was not accepted");
+         return `${result.applied} evidence updates accepted${result.failed.length ? ` · ${result.failed.length} need attention` : ""}.`;
        });
    };
    function decide(accept: boolean) {
@@ -187,7 +216,7 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
        proposals: selectedProposals.map(({ id, editVersion }) => ({ id, editVersion })), accept,
      } }, result => {
        setSelected(result.failed.map(item => item.id));
-       setBulkErrors(result.failed.map(item => item.error));
+       reportBulk(result.failed, accept ? "This update was not accepted" : "This update was not dismissed");
        return `${result.applied} ${accept ? "accepted" : "dismissed"}${result.failed.length ? ` · ${result.failed.length} need attention` : ""}.`;
      });
    }
@@ -207,7 +236,9 @@ export function Changes({ data, remote, jobs, busy, onSync, onReview, onSchedule
          <button className="button" disabled={busy} onClick={() => decide(false)}>Dismiss selected</button>
          <button className="button primary" disabled={busy} onClick={() => decide(true)}>Accept selected</button>
        </div></div>}
-       {tab === "Inbox" && bulkErrors.length > 0 && <ul className="error message" role="alert">{bulkErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+       {tab === "Inbox" && elsewhere.length > 0 && <Problem compact title={`${elsewhere.length} ${elsewhere.length === 1 ? "item needs" : "items need"} attention`}
+         actions={<button type="button" className="text-button" onClick={() => clear(elsewhere.map(([id]) => id))}>Dismiss messages</button>}>
+         <ul>{elsewhere.map(([id, item]) => <li key={id}>{item.message}</li>)}</ul></Problem>}
        {tab === "Inbox" && [...agentGroups].map(([run, items]) => <div key={run ?? "ungrouped"} className="proposal-list capture-list">
          <h3 className="queue-heading">{run ? `Enrichment run ${run.slice(0, 8)}` : "New knowledge"} · {items.length}</h3>{items.map(renderCapture)}</div>)}
       {tab === "Inbox" && queuedClaims.length > 0 && <div className="proposal-list capture-list"><h3 className="queue-heading">Interpretations · {queuedClaims.length}</h3>
