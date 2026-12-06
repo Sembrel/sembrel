@@ -158,7 +158,7 @@ export function ImpactSkeleton(mode: Mode) {
   return <Skeleton label="Loading task context" {...mode}>
     <TitleBones />
     <div className="impact-form" aria-hidden="true"><Bone w={170} h={11} />
-      <div className="skeleton-inline"><Bone h={30} w="100%" className="control" /><Bone w={140} h={28} className="control" /></div>
+      <div className="skeleton-inline"><Bone h={30} className="control grow" /><Bone w={140} h={28} className="control" /></div>
       <Bone w={210} h={10} /></div>
   </Skeleton>;
 }

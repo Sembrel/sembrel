@@ -12,6 +12,7 @@
 .bone.title { border-radius: var(--r-xs); background: var(--active); }
 .bone.control { border-radius: var(--radius); }
 .bone.glyph, .bone.chip { border-radius: var(--r-xs); }
+.bone.grow { flex: 1 1 auto; min-width: 0; }
 .bone-text { display: grid; gap: 8px; width: 100%; }
 .skeleton-region { animation: sema-fade var(--med) var(--ease-out) var(--reveal) both; }
 .skeleton-region[data-immediate] { animation-delay: 0ms; }
