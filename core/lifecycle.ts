@@ -191,7 +191,7 @@ export function archiveEntity(store: Store, workspace: string, id: string, actor
 }
 
 export function archived(store: Store, workspace: string) {
-  return store.entities(workspace, true).filter(entity => entity.archivedAt).slice(0, 200);
+  return store.archivedEntities(workspace);
 }
 
 export const bulkInput = z.object({

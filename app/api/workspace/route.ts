@@ -3,11 +3,10 @@ import { protectKnowledge } from "../../../core/knowledge-protection.ts";
 import { enrichmentRuns } from "../../../core/enrichment.ts";
 import { pendingReviewCounts } from "../../../core/review-records.ts";
 import { acceptEvidenceUpdates, curateInput, curateProposal, leaseProposalEdit, readProposalEvidence } from "../../../core/curation.ts";
-import { workspaceInvestigationRequest, workspaceKnowledgeCoverage } from "../../../core/coverage.ts";
 import { briefingBudgetInput } from "../../../core/briefing.ts";
 import { inspectSource, inspectSourceInput } from "../../../core/knowledge-inspection.ts";
 import { controlIntelligence } from "../../../core/intelligence-state.ts";
-import { briefingWithIntelligence, inspectIntelligence, intelligenceInput } from "../../../core/intelligence-synthesis.ts";
+import { briefingWithIntelligence, intelligenceInput } from "../../../core/intelligence-synthesis.ts";
 import { handoffStatus, sessionContext, sessionReadInput } from "../../../core/session-input.ts";
 import { deleteHandoff, deleteSession, updateHandoff } from "../../../core/sessions.ts";
 import { cachedProjectIcons, projectIconDetails } from "../../../core/project-icons.ts";
@@ -17,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { graphTileLimit } from "../../../core/graph-delivery.ts";
+import { readInWorker } from "../../../core/web-read-worker.ts";
 import { kinds } from "../../../core/model.ts";
 import { acceptInvitation, AccessError, audit, authorizeRepository, authorizeTeam, createSession, createTeam, deleteAccount, deleteTeam,
   endSession, invite, localOperatorId, removeMember, renameTeam, revokeInvitation, roles, sessionUser, setRole, teamName } from "../../../core/accounts.ts";
@@ -37,8 +37,7 @@ import { databasePath, Store, withStore } from "../../../core/store.ts";
 import { semanticQuery } from "../../../core/embeddings.ts";
 const semanticModelIds = ["bge-small-en-v1.5", "all-minilm-l6-v2", "jina-embeddings-v2-base-code"] as const;
 import type { SemanticQuery } from "../../../core/embeddings.ts";
-import { budgetInput, taskInput, workspaceTaskContext } from "../../../core/task-context.ts";
-import { changeImpact } from "../../../core/change-impact.ts";
+import { budgetInput, taskInput } from "../../../core/task-context.ts";
 import { closeEnrichment } from "../../../core/enrichment.ts";
 import { archiveEntity, bulkInput, bulkReview, mergeEntities } from "../../../core/lifecycle.ts";
 import { connectLinear, disconnectLinear, issueContext, issueKnowledge, Linear, linearCredential, linearKey, linkIssue,
@@ -65,6 +64,7 @@ const graphKind = z.enum(["all", ...kinds]);
 const graphOrigin = z.enum(["observed", "manual"]);
 const graphFilters = z.object({ kind: graphKind, label: z.string().max(60).nullable(), origin: z.union([z.literal("all"), graphOrigin]) });
 const graphQuery = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("overview") }),
   z.object({ kind: z.literal("tiles"), tiles: z.array(z.object({ a: z.number().int().min(0).max(100_000),
     x: z.number().int().min(0).max(100_000), y: z.number().int().min(0).max(100_000) })).min(1).max(graphTileLimit) }),
   z.object({ kind: z.literal("area"), id: z.string().min(1).max(300), page: z.number().int().min(0).max(20_000), filter: graphKind }),
@@ -77,6 +77,7 @@ const graphQuery = z.discriminatedUnion("kind", [
 ]);
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("knowledge-coverage"), workspace, focus: idInput.optional() }),
+  z.object({ action: z.literal("view-details"), workspace, view: z.enum(["coverage", "maintenance"]) }),
   z.object({ action: z.literal("project-briefing"), workspace, budget: briefingBudgetInput.optional() }),
   z.object({ action: z.literal("code-intelligence-control"), workspace, operation: z.enum(["pause", "resume", "cancel", "retry"]) }),
   z.object({ action: z.literal("code-intelligence-source"), workspace, query: inspectSourceInput }),
@@ -130,7 +131,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("task"), workspace, task: taskInput, budget: budgetInput.optional(), explain: z.boolean().optional(), sibling: workspace.optional() }),
   z.object({ action: z.literal("change-impact"), workspace, value: z.string().trim().min(1).max(2048), type: z.enum(["path", "entity"]) }),
   z.object({ action: z.literal("knowledge-find"), workspace, query: z.string().max(200) }),
-  z.object({ action: z.literal("graph-read"), workspace, version: z.number().int().nonnegative(), query: graphQuery }),
+  z.object({ action: z.literal("graph-read"), workspace, version: z.number().int().nonnegative().optional(), query: graphQuery })
+    .refine(body => body.query.kind === "overview" || body.version !== undefined, "A graph version is required."),
   z.object({ action: z.literal("mcp-diagnostic"), workspace, readOnly: z.boolean(), client: z.enum(localClients).optional() }),
   z.object({ action: z.literal("project-icons"), workspace }),
   z.object({ action: z.literal("rescan-project-icons"), workspace }),
@@ -187,7 +189,7 @@ const repositoryRole: Partial<Record<Body["action"], Role>> = {
   "knowledge-coverage": "viewer", "project-briefing": "viewer", "code-intelligence": "viewer", "code-intelligence-control": "admin", "code-intelligence-source": "viewer", "session-context": "viewer", "handoff-status": "member", "session-delete": "admin", "handoff-delete": "admin",
   sync: "member", "enable-live": "admin", "local-status": "viewer", "pause-local": "admin",
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",
-  "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer",
+  "knowledge-find": "viewer", "graph-read": "viewer", "change-impact": "viewer", "view-details": "viewer",
   create: "member", edit: "member", verify: "member", link: "member", review: "member",
   "schedule-proposal": "member", "edit-proposal": "member", "curate-proposal": "member", "lease-review": "member", "delegated-history": "viewer", "delegated-status": "viewer",
   "protect-concept": "admin", "undo-delegated": "admin", "proposal-evidence": "viewer", "accept-evidence-updates": "member", "review-capture": "member", evidence: "viewer", semantic: "member",
@@ -435,19 +437,22 @@ async function handle(body: Body, principal: User, token: string | undefined) {
     } finally { store.close(); }
   }
   // Semantic retrieval embeds the task locally before the synchronous transaction; it is skipped when unavailable.
-  let semantic: SemanticQuery | null = null;
   if (body.action === "task") {
+    let semantic: SemanticQuery | null;
     const store = new Store(databasePath());
     try {
       authorizeRepository(store, principal, body.workspace, "viewer");
       semantic = await semanticQuery(store, body.workspace, body.task);
     } finally { store.close(); }
+    return ok(await readInWorker({ ...body, principal, semantic }));
+  }
+  if (body.action === "graph-read" || body.action === "change-impact" || body.action === "code-intelligence" ||
+    body.action === "view-details" || body.action === "knowledge-coverage") {
+    return ok(await readInWorker({ ...body, principal }));
   }
   return ok(withStore(store => {
     const actor = principal.login;
     switch (body.action) {
-      case "knowledge-coverage": return body.focus ? workspaceInvestigationRequest(store, body.workspace, body.focus)
-        : workspaceKnowledgeCoverage(store, body.workspace);
       case "project-briefing": return briefingWithIntelligence(store, body.workspace, { budget: body.budget });
       case "code-intelligence-source": {
         if (body.query.operation !== "ranges" || body.query.ranges.some(range => !range.blob)) throw new Error("An indexed source range and blob are required.");
@@ -460,10 +465,6 @@ async function handle(body: Body, principal: User, token: string | undefined) {
         authorizeRepository(store, principal, body.workspace, "admin");
         return controlIntelligence(store, body.workspace, body.operation);
       });
-      case "code-intelligence": return store.transaction(() => {
-        authorizeRepository(store, principal, body.workspace, "viewer");
-        return inspectIntelligence(store, body.workspace, body.query);
-      }, false);
       case "session-context": return sessionContext(store, body.workspace, body.query);
       case "handoff-status": return updateHandoff(store, { workspaceId: body.workspace, handoffId: body.id, actorId: actor,
         status: body.status, expectedVersion: body.version });
@@ -575,31 +576,7 @@ async function handle(body: Body, principal: User, token: string | undefined) {
         return result;
       }
       case "semantic-review": return reviewInterpretation(store, body.workspace, body.id, body.claim, body.status);
-      case "change-impact": return store.transaction(() => {
-        authorizeRepository(store, principal, body.workspace, "viewer");
-        return changeImpact(store, body.workspace, body.value, body.type);
-      }, false);
-      case "task": return store.transaction(() => {
-        authorizeRepository(store, principal, body.workspace, "viewer");
-        if (body.sibling) authorizeRepository(store, principal, body.sibling, "viewer");
-        return workspaceTaskContext(store, body.workspace, body.task, { budget: body.budget, explain: body.explain, semantic }, body.sibling);
-      }, false);
       case "knowledge-find": return store.conceptsPage(body.workspace, body.query, 0, 10);
-      case "graph-read": return store.transaction(() => {
-        authorizeRepository(store, principal, body.workspace, "viewer");
-        const graph = store.graphMap(body.workspace, body.version);
-        if (!graph) return { stale: true };
-        const query = body.query;
-        switch (query.kind) {
-          case "tiles": return { data: graph.tiles(query.tiles) };
-          case "area": return { data: graph.area(query.id, query.page, query.filter) };
-          case "bundles": return { data: graph.bundles(query.filters) };
-          case "concept": return { data: graph.concept(query.id, query.filters) };
-          case "focus": return { data: graph.focus(query.id, query.hops, query.direction, query.expanded, query.filters) };
-          case "path": return { data: graph.path(query.from, query.to, query.filters) };
-          case "relationship": return { data: graph.relationship(query.edge) };
-        }
-      }, false);
       case "issue-mcp-credential": {
         if (!remoteMcpUrl()) throw new Error("Remote MCP is disabled on this Sembrel installation.");
         const { role } = authorizeRepository(store, principal, body.workspace, body.scope === "propose" ? "member" : "viewer");

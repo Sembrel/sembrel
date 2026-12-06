@@ -177,6 +177,53 @@ export class Store {
     return row && toEntity(row);
   }
 
+  conceptReferences(workspace: string, ids: string[]) {
+    if (!ids.length) return [];
+    return this.all(`SELECT id, name, kind FROM entities
+      WHERE workspace_id=? AND archived_at IS NULL AND id IN (SELECT value FROM json_each(?))`,
+    workspace, JSON.stringify([...new Set(ids)])) as Pick<Entity, "id" | "name" | "kind">[];
+  }
+
+  /** The repository-only review inbox needs the touched concepts and their visible dependent previews. */
+  repositoryReviewData(workspace: Workspace, proposals: Proposal[], includeRequirements: boolean): WorkspaceData {
+    const ids = [...new Set(proposals.map(item => item.entityId))];
+    const targets = JSON.stringify(ids);
+    const relationships = this.all(`SELECT related.value AS entry FROM json_each(?) target
+      JOIN json_each((SELECT json_group_array(json_object('from', source_id, 'to', target_id, 'label', label, 'origin', origin))
+        FROM (SELECT edge.source_id, edge.target_id, edge.label, min(edge.origin) AS origin
+          FROM relationships edge JOIN entities e ON e.workspace_id=edge.workspace_id AND e.id=edge.source_id
+          WHERE edge.workspace_id=? AND edge.target_id=target.value AND e.archived_at IS NULL
+          GROUP BY edge.source_id ORDER BY origin,edge.source_id LIMIT 5))) related`, targets, workspace.id)
+      .map(row => JSON.parse(String(row.entry)) as Relationship);
+    const requirements = !ids.length || !includeRequirements ? [] : this.all(`WITH targets(id) AS (SELECT value FROM json_each(?))
+      SELECT requirement.id, NULL AS 'from', NULL AS 'to', NULL AS label FROM targets
+      JOIN entities requirement ON requirement.workspace_id=? AND requirement.parent_id=targets.id
+      WHERE requirement.kind='requirement' AND requirement.verification='verified' AND requirement.archived_at IS NULL
+      UNION ALL
+      SELECT requirement.id, edge.source_id, edge.target_id, edge.label FROM targets
+      JOIN relationships edge ON edge.workspace_id=? AND edge.source_id=targets.id AND edge.origin='manual'
+      JOIN entities requirement ON requirement.workspace_id=edge.workspace_id AND requirement.id=edge.target_id
+      WHERE requirement.kind='requirement' AND requirement.verification='verified' AND requirement.archived_at IS NULL
+      UNION ALL
+      SELECT requirement.id, edge.source_id, edge.target_id, edge.label FROM targets
+      JOIN relationships edge ON edge.workspace_id=? AND edge.target_id=targets.id AND edge.origin='manual'
+      JOIN entities requirement ON requirement.workspace_id=edge.workspace_id AND requirement.id=edge.source_id
+      WHERE requirement.kind='requirement' AND requirement.verification='verified' AND requirement.archived_at IS NULL`,
+    targets, workspace.id, workspace.id, workspace.id);
+    const displayed = JSON.stringify([...new Set([...ids, ...relationships.map(edge => edge.from), ...requirements.map(item => String(item.id))])]);
+    const entities = this.all(`${entityQuery} WHERE workspace_id=? AND archived_at IS NULL
+      AND id IN (SELECT value FROM json_each(?)) ORDER BY name COLLATE NOCASE, id`, workspace.id, displayed).map(toEntity);
+    relationships.push(...requirements.flatMap(item => item.from === null ? [] : [
+      { from: String(item.from), to: String(item.to), label: String(item.label), origin: "manual" as const },
+    ]));
+    return { workspace, entities, relationships, proposals, syncs: this.syncRuns(workspace.id), revisions: [] };
+  }
+
+  archivedEntities(workspace: string) {
+    return this.all(`${entityQuery} WHERE workspace_id=? AND archived_at IS NOT NULL
+      ORDER BY name COLLATE NOCASE, id LIMIT 200`, workspace).map(toEntity);
+  }
+
   pendingObservation(workspace: string, id: string) {
     const row = this.get(`${proposalQuery} WHERE workspace_id=? AND entity_id=? AND origin='repository' AND status='pending' ORDER BY rowid DESC LIMIT 1`,
       workspace, id);
@@ -241,10 +288,14 @@ export class Store {
         `SELECT entity_id AS entityId, version, reason, created_at AS createdAt, snapshot FROM revisions
         WHERE workspace_id=? AND entity_id=? ORDER BY version DESC`, workspace, entityId
       ).map(row => ({ ...row, snapshot: JSON.parse(String(row.snapshot)) }) as Revision),
-      syncs: this.all(`SELECT CASE WHEN content_snapshot=0 THEN revision_id END AS 'commit',
-        CASE WHEN content_snapshot=1 THEN revision_id END AS snapshot, changed, indexed, created_at AS createdAt FROM sync_runs
-        WHERE workspace_id=? ORDER BY id DESC LIMIT 20`, workspace) as unknown as SyncRun[],
+      syncs: this.syncRuns(workspace),
     }), false);
+  }
+
+  syncRuns(workspace: string) {
+    return this.all(`SELECT CASE WHEN content_snapshot=0 THEN revision_id END AS 'commit',
+        CASE WHEN content_snapshot=1 THEN revision_id END AS snapshot, changed, indexed, created_at AS createdAt FROM sync_runs
+        WHERE workspace_id=? ORDER BY id DESC LIMIT 20`, workspace) as unknown as SyncRun[];
   }
 
   graphData(workspace: string): WorkspaceData {

@@ -261,13 +261,16 @@ function ingest(store: Store, workspace: string, source: VerificationSource, act
 }
 
 export function verificationRecords(store: Store, workspace: string, requirement?: string, limit = 400): VerificationRecord[] {
+  const rows = store.all(`SELECT id, requirement_id AS requirement, level, outcome, test, commit_id AS 'commit', run_url AS runUrl, source, actor,
+    note, fingerprint, recorded_at AS recordedAt FROM verification_records WHERE workspace_id=? ${requirement ? "AND requirement_id=?" : ""}
+    ORDER BY recorded_at DESC, rowid DESC LIMIT ?`, ...(requirement ? [workspace, requirement, limit] : [workspace, limit]));
+  if (!rows.length) return [];
   const blobs = indexedBlobs(store, workspace);
   const indexed = indexedRevision(store, workspace);
-  const intent = new Map(store.all("SELECT id, expected FROM entities WHERE workspace_id=?", workspace)
+  const ids = JSON.stringify([...new Set(rows.map(row => row.requirement))]);
+  const intent = new Map(store.all(`SELECT id, expected FROM entities WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))`, workspace, ids)
     .map(row => [String(row.id), intentDigest(String(row.expected))]));
-  return store.all(`SELECT id, requirement_id AS requirement, level, outcome, test, commit_id AS 'commit', run_url AS runUrl, source, actor,
-    note, fingerprint, recorded_at AS recordedAt FROM verification_records WHERE workspace_id=? ${requirement ? "AND requirement_id=?" : ""}
-    ORDER BY recorded_at DESC, rowid DESC LIMIT ?`, ...(requirement ? [workspace, requirement, limit] : [workspace, limit])).map(row => {
+  return rows.map(row => {
     const { "\0intent": expected, "\0unindexed": unindexed, "\0scope": scope, "\0explicit": explicit,
       "\0snapshot": contentSnapshot, ...print } = JSON.parse(String(row.fingerprint)) as Record<string, string>;
     const changed = Object.entries(print).filter(([path, blob]) => blobs.get(path) !== blob).map(([path]) => path);

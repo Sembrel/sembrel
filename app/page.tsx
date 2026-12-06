@@ -16,7 +16,7 @@ import { githubIdentity, identityCookie } from "../core/github/oauth.ts";
 import { defaultIndexSettings, indexActivity, indexHardware, indexJob, projectIndexSettings } from "../core/index-jobs.ts";
 import { connection, jobHistory } from "../core/github/repositories.ts";
 import { enrichmentRuns } from "../core/enrichment.ts";
-import { archived, completeness, conflicts, duplicates } from "../core/lifecycle.ts";
+import { archived, completeness } from "../core/lifecycle.ts";
 import { linearConnection, linearIssues } from "../core/linear.ts";
 import { localStatus } from "../core/local-watch.ts";
 import { milestones } from "../core/milestones.ts";
@@ -53,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const id = one(params.id);
   const view = one(params.v) ?? "overview";
   const invite = one(params.invite);
-  const loaded = withStore(store => {
+  const loaded = withStore(store => store.transaction(() => {
     const principal = sessionUser(store, token);
     if (!principal) return null;
     const teams = teamsFor(store, principal.id);
@@ -69,15 +69,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     const pageNumber = Number(one(params.p));
     const largeAtlas = large ? store.largeAtlas(workspace.id, one(params.q)?.slice(0, 200) ?? "",
       Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 20_000) : 0) : null;
-    const metadataView = ["understanding", "project-context", "integrations", "github", "linear", "members", "settings", "account"].includes(view);
-    const data = !workspace ? null : largeAtlas || metadataView ? { workspace, entities: [], relationships: [], proposals: [], revisions: [], syncs: [] }
-      : view === "graph" ? store.graphData(workspace.id) : store.data(workspace.id, id);
+    const captures = workspace && view === "changes" ? captureProposals(store, workspace.id) : [];
+    const claimQueue = workspace && view === "changes" ? semanticClaims(store, workspace.id) : [];
+    const reviewProposals = workspace && view === "changes" ? store.proposals(workspace.id, 200) : [];
+    const hasReviewCandidates = workspace && view === "changes" && store.get(`SELECT 1 FROM entities
+      WHERE workspace_id=? AND archived_at IS NULL AND (extractor_key IS NULL OR kind IN ('decision','requirement')) LIMIT 1`, workspace.id);
+    const repositoryReview = workspace && view === "changes" && !captures.length && !claimQueue.length &&
+      reviewProposals.every(item => item.origin === "repository");
+    const metadataView = ["understanding", "project-context", "impact", "coverage", "graph", "integrations", "github", "linear", "members", "settings", "account"].includes(view);
+    const data = !workspace ? null : largeAtlas || metadataView ? { workspace, entities: [], relationships: [], proposals: [], revisions: [],
+      syncs: view === "changes" ? store.syncRuns(workspace.id) : [] }
+      : repositoryReview ? store.repositoryReviewData(workspace, reviewProposals, Boolean(hasReviewCandidates)) : store.data(workspace.id, id);
+    const graph = workspace && view === "graph" ? {
+      version: Number(store.get("SELECT graph_version FROM workspaces WHERE id=?", workspace.id)?.graph_version),
+      counts: store.all("SELECT kind, count(*) AS total FROM entities WHERE workspace_id=? AND archived_at IS NULL GROUP BY kind", workspace.id)
+        .map(row => ({ kind: String(row.kind), total: Number(row.total) })),
+    } : null;
     const remote = workspace ? connection(store, workspace.id) ?? null : null;
     const entity = data && id && data.entities.some(item => item.id === id) ? id : undefined;
     const canAdmin = team ? atLeast(team.role, "admin") : false;
-    const coverage = workspace && !largeAtlas && (["coverage", "changes", "overview"].includes(view) || entity) ? requirementCoverage(store, workspace.id) : null;
-    const captures = workspace && view === "changes" ? captureProposals(store, workspace.id) : [];
-    const claimQueue = workspace && view === "changes" ? semanticClaims(store, workspace.id) : [];
+    const coverage = workspace && !largeAtlas && (view === "overview" || entity)
+      ? requirementCoverage(store, workspace.id) : null;
+    const initialTask = workspace && view === "impact" && id ? store.conceptReferences(workspace.id, [id])[0]?.name : undefined;
     const current = data?.entities.find(item => item.id === entity);
     return {
       principal, teams, team, largeAtlas, repositories: hosted ? repositories.map(repo => ({ ...repo, repo: null })) : repositories,
@@ -93,14 +106,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       delegatedConcept: current && workspace ? delegatedRevision(store, workspace.id, current.id, current.version) : null,
       knowledgeProtected: Boolean(entity && workspace &&
         store.get("SELECT 1 FROM knowledge_protection WHERE workspace_id=? AND entity_id=?", workspace.id, entity)),
-      captures, claimQueue, pendingCounts: workspace ? pendingReviewCounts(store, workspace.id) : null,
-      curation: data && view === "changes" ? curationItems(store, data.workspace.id, captures, data.proposals, claimQueue, data.entities) : [],
-      coverage,
+      captures, claimQueue, pendingCounts: workspace ? pendingReviewCounts(store, workspace.id) : null, repositoryReview: Boolean(repositoryReview),
+      curation: data && view === "changes" && !repositoryReview ? curationItems(store, data.workspace.id, captures, data.proposals, claimQueue, data.entities) : [],
+      coverage, initialTask, graph,
       checklist: current && data && coverage ? completeness(current, data.entities, data.relationships, coverage.requirements) : null,
-      maintenance: data && view === "changes" ? {
-        runs: enrichmentRuns(store, data.workspace.id), duplicates: duplicates(data.entities),
-        conflicts: conflicts(data.entities, coverage?.requirements ?? []), archived: archived(store, data.workspace.id),
-      } : null,
+      maintenance: data && view === "changes" ? (() => {
+        const archive = archived(store, data.workspace.id);
+        return {
+          runs: enrichmentRuns(store, data.workspace.id), analyze: Boolean(hasReviewCandidates), archived: archive,
+          mergeTargets: store.conceptReferences(data.workspace.id, archive.flatMap(item => item.mergedInto ? [item.mergedInto] : [])),
+        };
+      })() : null,
       milestones: workspace && (view === "integrations" || view === "overview") ? milestones(store, workspace.id) : {},
       linear: team && view === "linear" ? { connection: linearConnection(store, team.id) ?? null, issues: linearIssues(store, team.id) } : null,
       feedback: canAdmin && team && view === "settings" ? store.all(
@@ -111,7 +127,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       usage: team && ["settings", "members"].includes(view) ? usageSummary(store, team.id) : null,
       asOf: Number(store.get("SELECT unixepoch('subsec')*1000 AS now")?.now ?? 0),
     };
-  });
+  }, false));
   if (!loaded && hosted) {
     const available = githubAvailable();
     const signIn = one(params.signin);
@@ -127,6 +143,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     indexDefaults: defaultIndexSettings(), indexing: loaded?.indexing ?? [],
     indexHardware: hosted ? null : indexHardware(), indexPreferences: loaded?.indexPreferences ?? null,
     largeAtlas: loaded?.largeAtlas ?? null,
+    initialTask: loaded?.initialTask,
+    graph: loaded?.graph ?? null,
+    repositoryReview: loaded?.repositoryReview ?? false,
     nativePicker: Boolean(loaded) && !hosted && process.platform === "win32",
     localStatus: loaded?.localStatus ?? null,
     mode: mode(), signedIn: Boolean(loaded), user: loaded?.principal ?? null, teams: loaded?.teams ?? [], team: loaded?.team ?? null,

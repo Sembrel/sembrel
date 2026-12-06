@@ -107,6 +107,15 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   const graphRead = { action: "graph-read", workspace: repo.id, version: graphVersion,
     query: { kind: "concept", id: entity.id, filters: { kind: "all", label: null, origin: "all" } } };
   assert.equal((await call(POST, tokens.mallory, graphRead)).status, 404);
+  const graphOverview = { action: "graph-read", workspace: repo.id, query: { kind: "overview" } };
+  assert.equal((await call(POST, tokens.mallory, graphOverview)).status, 404);
+  assert.equal((await call(POST, tokens.alice, graphOverview)).status, 200);
+  assert.equal((await call(POST, tokens.alice, graphRead)).status, 200);
+  for (const view of ["coverage", "maintenance"]) {
+    const details = { action: "view-details", workspace: repo.id, view };
+    assert.equal((await call(POST, tokens.mallory, details)).status, 404);
+    assert.equal((await call(POST, tokens.alice, details)).status, 200);
+  }
   assert.equal((await call(POST, tokens.mallory, { action: "demo", team: acme.id })).status, 404);
   assert.equal((await call(POST, tokens.alice, { action: "import", team: acme.id, path: process.cwd() })).status, 403, "hosted cannot read server paths");
   assert.equal((await call(POST, tokens.mallory, { action: "enable-live", workspace: repo.id })).status, 404);

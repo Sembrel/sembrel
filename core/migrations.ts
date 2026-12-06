@@ -532,4 +532,11 @@ CREATE TABLE intel_links (
 INSERT INTO intel_links SELECT workspace_id,path,linked,targets FROM intel_files;
 CREATE INDEX intel_links_queue ON intel_links(workspace_id,linked,path);
 DROP INDEX intel_files_link_queue;
+`, `
+-- Status and evidence joins need only the published identity of a file.
+CREATE INDEX file_index_blob_lookup ON file_index(workspace_id,path,blob);
+`, `
+CREATE INDEX review_maintenance_candidates ON entities(workspace_id) WHERE archived_at IS NULL
+  AND (extractor_key IS NULL OR kind IN ('decision','requirement'));
+CREATE INDEX archived_entity_browse ON entities(workspace_id,name COLLATE NOCASE,id) WHERE archived_at IS NOT NULL;
 `];

@@ -30,21 +30,25 @@ const fingerprint = (...values: unknown[]) => createHash("sha256").update(JSON.s
 const sameSource = (left: Source, right: Source) => left.blob === right.blob && left.path === right.path;
 
 export function semanticClaims(store: Store, workspace: string, entityId?: string) {
-  const entities = entityId ? [store.entity(workspace, entityId)] : store.entities(workspace, true);
-  const entitiesById = new Map(entities.map(entity => [entity.id, entity]));
-  const indexed = store.all("SELECT path,blob FROM file_index WHERE workspace_id=?", workspace);
-  const byPath = new Map(indexed.map(row => [String(row.path), String(row.blob)]));
-  const canonical = store.workspace(workspace);
-  return store.all(`SELECT id, entity_id AS entityId, origin, model, actor, category, claim, confidence, source, evidence,
+  const entity = entityId ? store.entity(workspace, entityId) : undefined;
+  const claims = store.all(`SELECT id, entity_id AS entityId, origin, model, actor, category, claim, confidence, source, evidence,
     state, created_at AS createdAt FROM semantic_claims WHERE workspace_id=? ${entityId ? "AND entity_id=?" : ""}
     ORDER BY state='pending' DESC, created_at DESC, id`, workspace, ...(entityId ? [entityId] : []))
-    .map(row => {
-      const source = JSON.parse(String(row.source)) as Source;
-      // With a file index, a claim is current while its cited blob is still the indexed version of that path.
-      const stale = canonical.snapshot || (canonical.commit && byPath.size) ? byPath.get(source.path) !== source.blob
-        : !entitiesById.get(String(row.entityId))?.sources.some(item => sameSource(item, source));
-      return { ...row, source, stale } as SemanticClaim;
-    });
+    .map(row => ({ ...row, source: JSON.parse(String(row.source)) as Source }) as Omit<SemanticClaim, "stale">);
+  if (!claims.length) return [];
+  const canonical = store.workspace(workspace);
+  const useIndex = canonical.snapshot || (canonical.commit && store.get("SELECT 1 FROM file_index WHERE workspace_id=? LIMIT 1", workspace));
+  if (useIndex) {
+    const paths = JSON.stringify([...new Set(claims.map(claim => claim.source.path))]);
+    const indexed = store.all("SELECT path,blob FROM file_index WHERE workspace_id=? AND path IN (SELECT value FROM json_each(?))", workspace, paths);
+    const byPath = new Map(indexed.map(row => [String(row.path), String(row.blob)]));
+    return claims.map(claim => ({ ...claim, stale: byPath.get(claim.source.path) !== claim.source.blob }));
+  }
+  const ids = JSON.stringify([...new Set(claims.map(claim => claim.entityId))]);
+  const sources = entity ? new Map([[entity.id, entity.sources]]) : new Map(store.all(
+    "SELECT id,sources FROM entities WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))", workspace, ids)
+    .map(row => [String(row.id), JSON.parse(String(row.sources)) as Source[]]));
+  return claims.map(claim => ({ ...claim, stale: !sources.get(claim.entityId)?.some(item => sameSource(item, claim.source)) }));
 }
 
 export function recordClaim(store: Store, workspace: string, entityId: string, source: Source, claim: Claim,

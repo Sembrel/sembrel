@@ -30,8 +30,18 @@ export const isTestEntity = (entity: Entity) => entity.sources.length > 0 && ent
 /** Coverage for every requirement. Callers that already hold the repository's rows can pass them to avoid reloading. */
 export function requirementCoverage(store: Store, workspace: string, loaded?: { entities: Entity[]; relationships: Relationship[];
   proposals: Proposal[]; indexed: Map<string, string> }) {
-  const entities = loaded?.entities ?? store.entities(workspace);
-  const relationships = loaded?.relationships ?? store.relationships(workspace);
+  const requirements = loaded ? undefined : store.all(`SELECT ${entityColumns} FROM entities WHERE workspace_id=?
+    AND kind='requirement' AND archived_at IS NULL ORDER BY name COLLATE NOCASE, id`, workspace).map(storedEntity);
+  if (requirements && !requirements.length) {
+    return computeCoverage([], [], [], new Map(), []);
+  }
+  const ids = requirements?.length ? JSON.stringify(requirements.map(item => item.id)) : null;
+  const standalone = requirements && !requirements.some(item => item.parentId) && !store.get(`SELECT 1 FROM relationships
+    WHERE workspace_id=? AND source_id IN (SELECT value FROM json_each(?))
+    UNION ALL SELECT 1 FROM relationships WHERE workspace_id=? AND target_id IN (SELECT value FROM json_each(?)) LIMIT 1`,
+  workspace, ids, workspace, ids);
+  const entities = loaded?.entities ?? (standalone ? requirements : store.entities(workspace));
+  const relationships = loaded?.relationships ?? (standalone ? [] : store.relationships(workspace));
   const proposals = loaded?.proposals ?? store.proposals(workspace).filter(item => item.status === "pending" && item.origin === "repository");
   const indexed = loaded?.indexed ?? new Map(store.all("SELECT path, blob FROM file_index WHERE workspace_id=?", workspace).map(row => [String(row.path), String(row.blob)]));
   const discrepancyClaims = store.all(`SELECT entity_id, claim, state FROM semantic_claims WHERE workspace_id=? AND category='discrepancy'

@@ -400,17 +400,20 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
   const supported = indexed.filter(path => /\.[cm]?[jt]sx?$/i.test(path) && !/\.d\.[cm]?ts$/i.test(path)).length;
   const job = intelligenceState(store, workspace);
   const ready = synthesizing || job.status === "ready";
+  // A current job reaches linking only after every file matches the published revision.
+  const currentFiles = job.phase === "linking" || job.phase === "synthesis";
+  const published = currentFiles ? "" : `JOIN file_index f INDEXED BY file_index_blob_lookup
+    ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob`;
   const files = store.get(`SELECT count(*) AS processed,
-    coalesce(sum(i.unavailable),0) AS unavailable, coalesce(sum(i.symbol_count),0) AS symbols,
-    coalesce(sum(l.linked=1),0) AS linked FROM intel_files i INDEXED BY intel_files_progress
-    JOIN intel_links l USING(workspace_id,path) JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
+    coalesce(sum(i.unavailable),0) AS unavailable, coalesce(sum(i.symbol_count),0) AS symbols
+    FROM intel_files i INDEXED BY intel_files_progress ${published}
     WHERE i.workspace_id=? AND i.analyzer=?`, workspace, analyzerVersion);
+  const linked = currentFiles ? Number(store.get("SELECT count(*) AS total FROM intel_links WHERE workspace_id=? AND linked=1", workspace)?.total) : 0;
   const processed = Number(files?.processed ?? 0), unavailable = Number(files?.unavailable ?? 0);
   const group = (sql: string) => Object.fromEntries(store.all(sql, workspace).map(item => [String(item.name), Number(item.total)]));
   const stats = row ? JSON.parse(String(row.stats)) as { frameworks: string[] } : { frameworks: [] };
   const sampleSymbols = ready || !processed ? [] : store.all(`SELECT s.name,s.path,s.line,i.blob FROM intel_symbols s
-    JOIN intel_files i USING(workspace_id,path)
-    JOIN file_index f ON f.workspace_id=i.workspace_id AND f.path=i.path AND f.blob=i.blob
+    JOIN intel_files i INDEXED BY intel_files_progress USING(workspace_id,path) ${published}
     WHERE s.workspace_id=? AND i.analyzer=? AND s.exported=1 AND s.kind<>'module'
     ORDER BY s.path,s.name LIMIT 5`, workspace, analyzerVersion).map(symbol => ({
       name: String(symbol.name), source: { path: String(symbol.path), line: Number(symbol.line), blob: String(symbol.blob) },
@@ -420,7 +423,7 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
     sourceRevision: job.sourceRevision, freshness: job.freshness, status: job.status, phase: job.phase,
     updatedAt: ready && row ? new Date(Number(row.updatedAt)).toISOString() : null,
     files: { indexed: indexed.length, supportedLanguage: supported, analysed: processed - unavailable, pending: supported - processed,
-      contentUnavailable: unavailable, linked: job.phase === "analysis" ? 0 : Number(files?.linked ?? 0) },
+      contentUnavailable: unavailable, linked },
     symbols: Number(files?.symbols ?? 0), sampleSymbols,
     relationships: ready ? group("SELECT resolution AS name,count(*) AS total FROM intel_edges WHERE workspace_id=? GROUP BY resolution") : null,
     entryPoints: ready ? group("SELECT type AS name,count(*) AS total FROM intel_entries WHERE workspace_id=? GROUP BY type") : null,

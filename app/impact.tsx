@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { CircleAlert, FlaskConical, GitFork, Network, Search, Terminal } from "lucide-react";
-import { useState } from "react";
-import type { Workspace, WorkspaceData } from "../core/model.ts";
+import { useMemo, useState } from "react";
+import type { Entity, Workspace } from "../core/model.ts";
 import type { changeImpact } from "../core/change-impact.ts";
 import type { ContextItem, workspaceTaskContext } from "../core/task-context.ts";
 import type { Request } from "./evidence.tsx";
@@ -11,8 +11,10 @@ import { Empty, hrefFor, KindIcon } from "./ui.tsx";
 
 const budgets = [800, 1_800, 4_000];
 
-export function Impact({ data, request, repositories, initialTask }: { data: WorkspaceData; request: Request; repositories: Workspace[]; initialTask?: string }) {
-  const [result, setResult] = useState<ReturnType<typeof workspaceTaskContext> | null>(null);
+type TaskResponse = ReturnType<typeof workspaceTaskContext> & { references: Pick<Entity, "id" | "name" | "kind">[] };
+
+export function Impact({ workspace, request, repositories, initialTask }: { workspace: Workspace; request: Request; repositories: Workspace[]; initialTask?: string }) {
+  const [result, setResult] = useState<TaskResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [budget, setBudget] = useState(1_800);
@@ -21,11 +23,10 @@ export function Impact({ data, request, repositories, initialTask }: { data: Wor
   const [change, setChange] = useState<ReturnType<typeof changeImpact> | null>(null);
   const [tracing, setTracing] = useState(false);
   const [traceError, setTraceError] = useState("");
-  const { workspace } = data;
-  const byId = new Map(data.entities.map(entity => [entity.id, entity]));
+  const byId = useMemo(() => new Map(result?.references.map(entity => [entity.id, entity])), [result]);
   const link = (id: string) => { const entity = byId.get(id); return entity ? hrefFor(workspace.id, entity.kind, entity.id) : "#"; };
   const item = (entry: ContextItem & { coverage?: { status: string; tests: number } }) => <article key={entry.id} className="impact-item">
-    <div className="impact-heading"><Link href={link(entry.id)}><KindIcon kind={entry.type} /><strong>{entry.name}</strong></Link>
+    <div className="impact-heading"><Link href={hrefFor(workspace.id, entry.type, entry.id)}><KindIcon kind={entry.type} /><strong>{entry.name}</strong></Link>
       <span className={`basis ${entry.basis}`}>{entry.basis}</span></div>
     <div className="impact-why">{entry.why?.map(reason => <span key={reason}>{reason}</span>)}
       {entry.freshness !== "current" && <span className="impact-review">{entry.freshness}</span>}
@@ -42,7 +43,7 @@ export function Impact({ data, request, repositories, initialTask }: { data: Wor
       const fields = new FormData(event.currentTarget);
       const task = fields.get("task");
       const sibling = fields.get("sibling") || undefined;
-      setBusy(true); setError(""); setResult(null);
+      setBusy(true); setError("");
       try { setResult(await request({ action: "task", workspace: workspace.id, sibling, task, budget, explain })); }
       catch (error) { setError((error as Error).message); }
       finally { setBusy(false); }

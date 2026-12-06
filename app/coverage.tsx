@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { CircleAlert, CircleCheck, CircleDashed, Clock3, FlaskConical } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { CoverageStatus, requirementCoverage } from "../core/coverage.ts";
-import type { WorkspaceData } from "../core/model.ts";
+import type { Entity } from "../core/model.ts";
 import { Empty, hrefFor } from "./ui.tsx";
+import { useViewDetails, ViewDetailsStatus } from "./view-details.tsx";
 import { resultLabels } from "./verification.tsx";
 
 type Coverage = ReturnType<typeof requirementCoverage>;
@@ -16,7 +17,20 @@ export const statusUi: Record<CoverageStatus, { label: string; icon: typeof Circ
   evidence: { label: "Source linked", icon: CircleCheck, className: "ok" },
 };
 
-export function CoverageView({ data, coverage }: { data: WorkspaceData; coverage: Coverage }) {
+export function CoverageView({ workspace, revision }: { workspace: string; revision: number }) {
+  const report = useViewDetails<{ references: Pick<Entity, "id" | "kind">[]; coverage: Coverage }>(workspace, "coverage", revision);
+  return <>
+    <div className="title-block"><h1>Coverage</h1>
+      <p>Trace each requirement to its implementation, associated tests, and recorded outcomes.</p></div>
+    <div data-coverage-view aria-busy={!report.result && !report.error}>
+      <ViewDetailsStatus report={report} label="Loading requirement coverage…" />
+      {report.result && <CoverageTable workspace={workspace} {...report.result} />}
+    </div>
+  </>;
+}
+
+function CoverageTable({ workspace, references, coverage }: { workspace: string; references: Pick<Entity, "id" | "kind">[]; coverage: Coverage }) {
+  const kinds = useMemo(() => new Map(references.map(item => [item.id, item.kind])), [references]);
   const [feature, setFeature] = useState<string>("all");
   const [status, setStatus] = useState<CoverageStatus | "all">("all");
   const [approvedOnly, setApprovedOnly] = useState(false);
@@ -24,8 +38,6 @@ export function CoverageView({ data, coverage }: { data: WorkspaceData; coverage
   const rows = coverage.requirements.filter(item => (feature === "all" || (item.feature?.id ?? "") === feature) &&
     (status === "all" || item.status === status) && (!approvedOnly || item.approved));
   return <>
-    <div className="title-block"><h1>Coverage</h1>
-      <p>Trace each requirement to its implementation, associated tests, and recorded outcomes.</p></div>
     {!summary.total ? <Empty title="No requirements yet">Write a requirement for behavior that must stay true, or accept one proposed by an agent.</Empty> : <>
       <div className="list-toolbar">
         <div className="list-controls">
@@ -43,13 +55,13 @@ export function CoverageView({ data, coverage }: { data: WorkspaceData; coverage
           {rows.map(item => {
             const ui = statusUi[item.status];
             return <div key={item.id} className="coverage-row" role="row">
-              <span role="cell"><Link href={hrefFor(data.workspace.id, "requirement", item.id)}><strong>{item.name}</strong></Link>
+              <span role="cell"><Link href={hrefFor(workspace, "requirement", item.id)}><strong>{item.name}</strong></Link>
                 <small>{item.feature ? item.feature.name : "No feature"}{item.approved ? " · approved" : " · not approved"}</small>
                 {item.signals.slice(0, 2).map(signal => <small key={signal} className="signal-text">{signal}</small>)}</span>
                <span role="cell" className="coverage-state-cell"><span className={`coverage-status ${ui.className}`}><ui.icon size={13} />{ui.label}</span>
                  <small>{resultLabels[item.verification.state]}</small></span>
               <span role="cell">{item.implementation.length ? [...new Map(item.implementation.map(impl => [impl.path ?? impl.id, impl])).values()].slice(0, 3).map(impl =>
-                <Link key={impl.id} href={hrefFor(data.workspace.id, data.entities.find(e => e.id === impl.id)?.kind, impl.id)} className="chip">{impl.path ?? impl.name}</Link>)
+                <Link key={impl.id} href={hrefFor(workspace, kinds.get(impl.id), impl.id)} className="chip">{impl.path ?? impl.name}</Link>)
                 : <span className="muted">—</span>}</span>
               <span role="cell">{item.tests.length ? item.tests.slice(0, 2).map(test => <span key={test.id} className="chip" title={test.basis === "imports"
                 ? "The test file imports cited implementation; this does not show it exercises this requirement." : "Linked by a person or accepted proposal."}>

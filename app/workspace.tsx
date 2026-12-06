@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CircleCheck, Command, CornerDownLeft,
   Database, Download, Link2, MessageSquare, FileCheck2, Focus, FolderGit2, GitBranch, Github, GitPullRequest, LayoutGrid, LockKeyhole, LogOut,
   Network, PanelLeftClose, PanelLeftOpen, Plug2, Plus, Search, Settings2, SunMoon, Trash2, UserRound, Users, Waypoints, X } from "lucide-react";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, useTransition } from "react";
+import type { GraphMapOverview } from "../core/graph-delivery.ts";
 import type { ReactNode } from "react";
 import type { Team, User } from "../core/accounts.ts";
 import type { CaptureProposal, WorkRecord } from "../core/capture.ts";
@@ -60,6 +61,24 @@ function NavigationPending() {
 
 const Graph = dynamic(() => import("./graph.tsx"), { loading: () => <div className="route-loading" role="status"><span className="spinner" /> Loading graph…</div> });
 
+function RepositoryGraph({ workspace, version, initialFocus }: { workspace: string; version: number; initialFocus?: string }) {
+  const [overview, setOverview] = useState<GraphMapOverview>();
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<{ data: GraphMapOverview }>({ action: "graph-read", workspace, query: { kind: "overview" } }, controller.signal)
+      .then(result => { if (!controller.signal.aborted) { setOverview(result.data); setError(""); } })
+      .catch(failure => { if (!controller.signal.aborted) setError(String(failure.message)); });
+    return () => controller.abort();
+  }, [workspace, version, attempt]);
+  return <>
+    {error && <div className="route-loading" role="alert">{error}<button className="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry</button></div>}
+    {!overview && !error && <div className="route-loading" role="status"><span className="spinner" /> Loading graph…</div>}
+    {overview && <Graph overview={overview} workspace={workspace} initialFocus={initialFocus} request={request} />}
+  </>;
+}
+
 type NavItem = { id: string; label: string; icon: typeof LayoutGrid; repo: boolean; key?: string };
 const sections: { heading: string | null; items: NavItem[] }[] = [
   { heading: "Explore", items: [{ id: "overview", label: "Product atlas", icon: BookOpen, repo: true, key: "o" },
@@ -91,6 +110,9 @@ export interface AppProps {
   indexHardware: ReturnType<typeof indexHardware> | null;
   indexing: ReturnType<typeof indexActivity>;
   largeAtlas: ReturnType<Store["largeAtlas"]> | null;
+  initialTask?: string;
+  graph: { version: number; counts: { kind: string; total: number }[] } | null;
+  repositoryReview: boolean;
   nativePicker: boolean;
   localStatus: ReturnType<typeof localStatus> | null;
   mode: "local" | "hosted"; signedIn: boolean; user: User | null; teams: Team[]; team: Team | null; repositories: Workspace[];
@@ -418,7 +440,10 @@ export function WorkspaceApp(props: AppProps) {
   const data = props.data;
   const router = useRouter();
   const workspace = data?.workspace;
-  const watchStatus = props.localStatus;
+  const [navigating, startNavigation] = useTransition();
+  const navigate = useCallback((target: string) => startNavigation(() => router.push(target)), [router]);
+  const [observed, setObserved] = useState<{ workspace: string; status: NonNullable<AppProps["localStatus"]> }>();
+  const watchStatus = observed?.workspace === workspace?.id ? observed?.status ?? props.localStatus : props.localStatus;
   const kind = isKind(view) ? view : null;
   const active = navItems.find(item => item.id === view) ?? navItems[0];
   const section = sections.find(group => group.items.some(item => item.id === active.id));
@@ -437,20 +462,26 @@ export function WorkspaceApp(props: AppProps) {
   }, [workspace?.id, team?.id]);
 
   useEffect(() => {
-    if (!workspace?.id || !watchStatus || mode !== "local") return;
-    let stopped = false;
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
-      try {
-        const status = await request<NonNullable<AppProps["localStatus"]>>({ action: "local-status", workspace: workspace.id });
-        if (!stopped && (status.snapshot !== watchStatus.snapshot || status.running !== watchStatus.running ||
-          status.paused !== watchStatus.paused || status.error !== watchStatus.error ||
-          status.job?.id !== watchStatus.job?.id || status.job?.status !== watchStatus.job?.status ||
-          (view === "settings" && status.checkedAt !== watchStatus.checkedAt))) router.refresh();
-      } catch { /* Refresh will recheck access when the user returns to the page. */ }
-    }, 5000);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [mode, router, view, watchStatus, workspace?.id]);
+    const id = workspace?.id;
+    if (!id || !props.localStatus || mode !== "local") return;
+    const controller = new AbortController();
+    let published = props.localStatus.snapshot;
+    let last = JSON.stringify(props.localStatus);
+    let timer = setTimeout(poll, 5000);
+    async function poll() {
+      if (!document.hidden) {
+        try {
+          const status = await request<NonNullable<AppProps["localStatus"]>>({ action: "local-status", workspace: id }, controller.signal);
+          if (controller.signal.aborted) return;
+          const signature = JSON.stringify(status);
+          if (signature !== last) { last = signature; setObserved({ workspace: id!, status }); }
+          if (status.snapshot !== published) { published = status.snapshot; router.refresh(); }
+        } catch { /* The next poll rechecks access and retries. */ }
+      }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
+    }
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [mode, router, props.localStatus, workspace?.id]);
 
   useEffect(() => {
     let leader = 0;
@@ -463,13 +494,13 @@ export function WorkspaceApp(props: AppProps) {
       if (event.key.toLowerCase() === "g" && Date.now() - leader >= 1_200) { leader = Date.now(); return; }
       if (Date.now() - leader < 1_200) {
         const target = navItems.find(item => item.key === event.key.toLowerCase());
-        if (target && (!target.repo || workspace)) { event.preventDefault(); router.push(href(target.id)); }
+        if (target && (!target.repo || workspace)) { event.preventDefault(); navigate(href(target.id)); }
         leader = 0;
       }
     }
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [show, signedIn, router, href, workspace]);
+  }, [show, signedIn, navigate, href, workspace]);
 
   const mutate: Mutate = async (body, done) => {
     if (busy) return false;
@@ -487,7 +518,7 @@ export function WorkspaceApp(props: AppProps) {
       setBusy(false);
     }
   };
-  const go = (target: string) => { show(null); setMenu(null); setMobileOpen(false); router.push(target); };
+  const go = (target: string) => { show(null); setMenu(null); setMobileOpen(false); navigate(target); };
   const onImport = () => { setMobileOpen(false); setMenu(null); show("import"); };
   const onCreate = () => show("create");
   const onDemo = () => void mutate<Workspace>({ action: "demo", team: team?.id }, result => { go(hrefFor(result.id)); });
@@ -604,6 +635,7 @@ export function WorkspaceApp(props: AppProps) {
             <strong>{entity.name}</strong></> : <strong>{title}</strong>}
         </div>
          <div className="top-actions">
+          {navigating && <span role="status" data-navigation-pending><span className="spinner" /><span className="sr-only">Loading view</span></span>}
           {watchStatus?.job && <Link className="text-button index-activity-link" href={`/?index=${watchStatus.job.id}`}
             aria-label={`Indexing activity: ${watchStatus.job.status}`}><Database size={14} />
             <span>{watchStatus.job.status === "running" || watchStatus.job.status === "queued" ? "Updating index" : "Indexing activity"}</span></Link>}
@@ -620,7 +652,7 @@ export function WorkspaceApp(props: AppProps) {
             {item.id === "overview" ? "Reader" : item.id === "changes" ? "Inbox" : item.label}<NavigationPending />
              {isKind(item.id) && data && <span className="lens-count">{props.largeAtlas
               ? props.largeAtlas.counts.find(entry => entry.kind === item.id)?.total ?? 0
-              : data.graphOverview ? data.graphOverview.groups.reduce((total, group) => total + group.counts[item.id as Kind], 0)
+              : props.graph ? props.graph.counts.find(entry => entry.kind === item.id)?.total ?? 0
                 : data.entities.filter(entry => entry.kind === item.id).length}</span>}</Link>)}
         </nav>}
         {pageError && signedIn && <div className="error message" role="alert"><CircleAlert size={14} /><span>{pageError}</span></div>}
@@ -640,17 +672,17 @@ export function WorkspaceApp(props: AppProps) {
         {signedIn && view === "account" && user && <Account user={user} teams={teams} mode={mode} busy={busy} mutate={mutate} onLogout={onLogout} />}
         {signedIn && view === "members" && team && props.teamDetails && <Members team={team} user={user!} details={props.teamDetails} mode={mode}
           busy={busy} mutate={mutate} asOf={asOf} />}
-        {signedIn && view === "settings" && <Settings props={props} busy={busy} mutate={mutate} />}
+        {signedIn && view === "settings" && <Settings props={{ ...props, localStatus: watchStatus }} busy={busy} mutate={mutate} />}
            {data && active.id === "overview" && (props.largeAtlas
              ? <LargeAtlas workspace={data.workspace} data={props.largeAtlas} busy={busy} canWrite={canWrite} onSync={onSync} />
              : <Atlas key={workspace?.id} data={data} focus={entityId} remote={github.connection} jobs={github.jobs} busy={busy}
                request={request} canWrite={canWrite} onSync={onSync} onCreate={onCreate} />)}
-        {data?.graphOverview && active.id === "graph" && <Graph key={`${data.workspace.id}:${entityId ?? ""}`}
-          overview={data.graphOverview} workspace={data.workspace.id} initialFocus={entityId} request={request} />}
-          {data && active.id === "impact" && <Impact key={`${data.workspace.id}:${entityId ?? ""}`} initialTask={data.entities.find(item => item.id === entityId)?.name} data={data} request={request} repositories={repositories} />}
+        {workspace && props.graph && active.id === "graph" && <RepositoryGraph key={`${workspace.id}:${entityId ?? ""}`}
+          workspace={workspace.id} version={props.graph.version} initialFocus={entityId} />}
+          {workspace && active.id === "impact" && <Impact key={`${workspace.id}:${entityId ?? ""}`} initialTask={props.initialTask} workspace={workspace} request={request} repositories={repositories} />}
         {workspace && active.id === "project-context" && <ProjectContext key={workspace.id} workspace={workspace.id} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} />}
         {data && active.id === "coverage" && <>
-          {props.coverage && <CoverageView data={data} coverage={props.coverage} />}
+          <CoverageView key={data.workspace.id} workspace={data.workspace.id} revision={asOf} />
           <KnowledgeCoverage key={data.workspace.id} workspace={data.workspace.id} />
         </>}
         {data && active.id === "understanding" && <CodeUnderstanding key={data.workspace.id} workspace={data.workspace.id} canAdmin={team?.role === "owner" || team?.role === "admin"} />}
@@ -659,7 +691,7 @@ export function WorkspaceApp(props: AppProps) {
            firstContext={Boolean(props.milestones["agent.first_context"])} />}
          {data && active.id === "changes" && <Changes key={data.workspace.id} data={data} remote={github.connection} jobs={github.jobs} busy={busy}
            captures={props.captures} claimQueue={props.claimQueue} curation={props.curation} pendingCounts={props.pendingCounts} canWrite={canWrite} canAdmin={team?.role === "owner" || team?.role === "admin"} onSync={onSync} onReview={onReview} request={request} asOf={asOf}
-           mutate={mutate} maintenance={props.maintenance && <Maintenance data={data} details={props.maintenance}
+           mutate={mutate} maintenance={props.maintenance && <Maintenance workspace={data.workspace.id} revision={asOf} details={props.maintenance}
              canWrite={canWrite} busy={busy} error={error} mutate={mutate} />}
           onSchedule={(id, defer) => void mutate({ action: "schedule-proposal", workspace: workspace?.id, id, defer },
             () => defer ? "Deferred for 24 hours." : "Returned to inbox.")} />}
@@ -682,7 +714,7 @@ export function WorkspaceApp(props: AppProps) {
               () => remove ? "Relationship removed." : "Relationship added.")} />)}
       </main>
     </div>
-      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || data?.graphOverview || (data && !data.entities.length))} onClose={() => show(null)} />}
+      {modal === "palette" && <Palette items={paletteItems} data={data} large={Boolean(props.largeAtlas || props.graph || props.repositoryReview || (data && !data.entities.length))} onClose={() => show(null)} />}
      {modal === "feedback" && team && <Dialog title="Send feedback" onClose={() => { if (!busy) show(null); }}>
        <form className="dialog-form" onSubmit={event => {
          event.preventDefault();
@@ -723,7 +755,7 @@ export function WorkspaceApp(props: AppProps) {
       onClose={() => show(null)} onIndex={id => go(`/?index=${id}`)} onOpen={id => { go(hrefFor(id)); router.refresh(); }} />}
     {(modal === "create" || modal === "edit") && data && <Dialog title={modal === "edit" ? "Edit entity" : "New knowledge entity"} onClose={() => show(null)}>
       {error && <p role="alert" className="error dialog-error">{error}</p>}
-      <EntityForm entity={modal === "edit" ? entity : undefined} defaultKind={kind ?? "feature"} entities={data.entities} workspace={data.workspace.id} busy={busy}
+      <EntityForm entity={modal === "edit" ? entity : undefined} defaultKind={kind ?? "feature"} entities={props.repositoryReview ? [] : data.entities} workspace={data.workspace.id} busy={busy}
         onSubmit={fields => void mutate<Entity>({ action: modal, workspace: data.workspace.id, id: entity?.id, fields }, result => {
           go(hrefFor(data.workspace.id, result.kind, result.id)); return modal === "edit" ? "Revision saved." : "Entity created.";
         })} />
