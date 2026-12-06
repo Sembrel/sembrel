@@ -1,13 +1,14 @@
 /**
  * Browser regression checks for navigation feedback, pending actions, localized failures, project switching, Graph
- * resource release, reduced motion and the knowledge-gaps layout, against a local production installation.
+ * resource release, reduced motion, the knowledge-gaps layout and the project icon, against a local production installation.
  *
  *   node eval/ux-regression.ts <local origin> <repository ID> [other repository ID]
  *
  * The repository needs at least three pending repository proposals (see eval/review-fixture.ts). Use a disposable
- * database: the checks defer, dismiss and accept proposals. Responses are delayed or failed in the browser through the
+ * database: the checks defer, dismiss and accept proposals, and give the repository a custom icon. Responses are delayed or failed in the browser through the
  * DevTools Fetch domain; the server is never modified. Prints one line per check and exits non-zero on any failure.
  */
+import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { launch } from "./cdp.ts";
 
@@ -25,7 +26,7 @@ function check(name: string, ok: boolean, detail: unknown = "") {
 const session = await launch({ width: 1440, height: 900 });
 const { client, evaluate } = session;
 // Request policy: delay navigation payloads, hold chosen workspace actions until a check releases or fails them.
-const policy = { rscDelay: 0, hold: new Set<string>(), held: [] as { id: string; action: string }[], seen: new Map<string, number>() };
+const policy = { rscDelay: 0, iconDelay: 0, hold: new Set<string>(), held: [] as { id: string; action: string }[], seen: new Map<string, number>() };
 const resume = (id: string) => client.send("Fetch.continueRequest", { requestId: id }).catch(() => {});
 const respond = (id: string, status: number, error: string) => client.send("Fetch.fulfillRequest", { requestId: id, responseCode: status,
   responseHeaders: [{ name: "content-type", value: "application/json" }], body: Buffer.from(JSON.stringify({ error })).toString("base64") }).catch(() => {});
@@ -33,6 +34,7 @@ client.on("Fetch.requestPaused", params => {
   const { requestId, request } = params as unknown as Paused;
   const rsc = Object.keys(request.headers).some(name => name.toLowerCase() === "rsc");
   if (rsc && policy.rscDelay) { setTimeout(() => void resume(requestId), policy.rscDelay); return; }
+  if (policy.iconDelay && request.url.includes("/api/workspace/icon")) { setTimeout(() => void resume(requestId), policy.iconDelay); return; }
   if (request.method === "POST" && request.url.endsWith("/api/workspace") && request.postData) {
     let action = "";
     try { action = String(JSON.parse(request.postData).action); } catch { /* not JSON */ }
@@ -282,6 +284,70 @@ try {
     check(`knowledge gaps at ${width}px: aligned with the page content`, Math.abs(layout.gaps[0] - layout.table[0]) <= 1 && Math.abs(layout.gaps[1] - layout.table[1]) <= 1, layout);
     check(`knowledge gaps at ${width}px: no horizontal overflow`, layout.overflow <= 0, layout);
   }
+
+  // 13. The sidebar project icon stays drawn through same-project navigation, including when its URL changes (a new
+  // version, scan or sync), and switching projects never shows the previous project's icon under the new name.
+  await client.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  const image = readFileSync(new URL("../public/brand/sembrel-app-icon-192.png", import.meta.url)).toString("base64");
+  const setIcon = () => evaluate<boolean>(`fetch("/api/workspace", { method: "POST", headers: { "content-type": "application/json" },
+    body: ${JSON.stringify(JSON.stringify({ action: "project-appearance", workspace, iconMode: "image", displayName: "", image }))} }).then(response => response.ok)`);
+  check("project icon: custom icon saved", await setIcon());
+  await open(home);
+  const drawn = `[...document.querySelectorAll(".switch-button.repository .project-glyph img")].find(img => getComputedStyle(img).visibility === "visible" && img.complete && img.naturalWidth > 0)`;
+  await until(`Boolean(${drawn})`);
+  const watchIcon = () => evaluate(`(() => {
+    const log = window.iconWatch = { frames: 0, missing: 0, other: 0, moved: 0, removedFirst: 0, versions: [] };
+    const glyph = () => document.querySelector(".switch-button.repository .project-glyph");
+    let box = "";
+    const frame = () => {
+      const element = glyph();
+      if (element) {
+        log.frames++;
+        const shown = ${drawn};
+        const owner = shown && new URL(shown.src).searchParams.get("workspace");
+        const current = new URLSearchParams(location.search).get("w");
+        const name = document.querySelector(".switch-button.repository .switch-text small")?.textContent;
+        if (!shown && name !== "Opening…") log.missing++;
+        if (shown && owner !== current && name !== "Opening…") log.other++;
+        if (shown && name === "Opening…" && owner === ${JSON.stringify(workspace)} && current !== owner) log.other++;
+        const version = shown && new URL(shown.src).searchParams.get("v");
+        if (version && version !== log.versions.at(-1)) log.versions.push(version);
+        const r = element.getBoundingClientRect(); const now = [r.x, r.y, r.width, r.height].join();
+        if (box && now !== box) log.moved++; box = now;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    // An image removed while no other drawn image remains is a flash of the fallback.
+    new MutationObserver(list => { for (const m of list) for (const node of m.removedNodes) if (node.nodeName === "IMG" && !(${drawn})) log.removedFirst++; })
+      .observe(document.querySelector(".switch-button.repository"), { childList: true, subtree: true });
+  })()`);
+  await watchIcon();
+  policy.rscDelay = 300; policy.iconDelay = 700;
+  const views = ["graph", "project-context", "changes", "understanding", "coverage", "github", "members", "settings", "overview"];
+  for (let round = 0; round < 2; round++) {
+    // Saving the icon again gives it a new version, so the next page carries a new icon URL.
+    await setIcon();
+    for (const view of views) {
+      await evaluate(`[...document.querySelectorAll("a[href]")].find(a => { const url = new URL(a.href); return url.searchParams.get("w") === ${JSON.stringify(workspace)}
+        && (url.searchParams.get("v") ?? "overview") === ${JSON.stringify(view)} && !url.searchParams.has("id"); })?.click()`);
+      await wait(150);
+    }
+  }
+  await wait(1500); await idle();
+  const icon = await evaluate<{ frames: number; missing: number; other: number; moved: number; removedFirst: number; versions: string[] }>(`window.iconWatch`);
+  check("project icon: drawn in every frame of rapid same-project navigation, slow pages and icons", icon.frames > 100 && icon.missing === 0 && icon.removedFirst === 0, icon);
+  check("project icon: same size and position throughout", icon.moved === 0, icon);
+  check("project icon: a new icon URL replaces the shown icon once loaded", icon.versions.length >= 2, icon);
+  if (other) {
+    await watchIcon();
+    await evaluate(`(() => { const a = document.createElement("a"); a.href = "/?w=${other}"; document.body.appendChild(a); a.click(); a.remove(); })()`);
+    await until(`new URLSearchParams(location.search).get("w") === ${JSON.stringify(other)} && !document.querySelector("main")?.getAttribute("aria-busy")`, 15000);
+    await wait(1200);
+    const switched = await evaluate<{ other: number }>(`window.iconWatch`);
+    check("project icon: switching projects never shows the previous project's icon", switched.other === 0, switched);
+  }
+  policy.rscDelay = 0; policy.iconDelay = 0;
 } finally {
   session.close();
 }
