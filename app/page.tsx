@@ -3,6 +3,8 @@ import { curationItems } from "../core/curation.ts";
 import { pendingReviewCounts } from "../core/review-records.ts";
 import { setting } from "../core/env.ts";
 import { cookies, headers } from "next/headers";
+import { Suspense } from "react";
+import { Startup } from "./startup.tsx";
 import { notFound } from "next/navigation";
 import { resolve } from "node:path";
 import { AccessError, atLeast, auditLog, authorizeTeam, invitations, localOperatorId, members, sessionUser, teamsFor } from "../core/accounts.ts";
@@ -32,9 +34,21 @@ import type { AppProps } from "./workspace.tsx";
 type Params = Record<"w" | "t" | "v" | "id" | "index" | "q" | "p" | "github" | "invite" | "signin", string | string[] | undefined>;
 const one = (value: string | string[] | undefined) => typeof value === "string" ? value : undefined;
 
+/**
+ * The host check runs before anything streams, so a refused host still receives a real 404. The workspace render
+ * then streams behind the startup screen: the first visit shows Sembrel at once instead of a blank page while
+ * the database is read. Client navigations are transitions, which keep the current screen in place instead.
+ */
 export default async function Page({ searchParams }: { searchParams: Promise<Params> }) {
-  const [params, jar, requestHeaders] = await Promise.all([searchParams, cookies(), headers()]);
+  const requestHeaders = await headers();
   if (!hostAllowed(requestHeaders.get("host"))) notFound();
+  return <Suspense fallback={<Startup />}><Workspace searchParams={searchParams} /></Suspense>;
+}
+
+async function Workspace({ searchParams }: { searchParams: Promise<Params> }) {
+  const [params, jar] = await Promise.all([searchParams, cookies()]);
+  // Database reads below are synchronous. Yield once so the startup screen can flush before they begin.
+  await new Promise(resolve => setImmediate(resolve));
   const hosted = mode() === "hosted";
   const token = jar.get(sessionCookie)?.value;
   const activeIndex = one(params.index);
