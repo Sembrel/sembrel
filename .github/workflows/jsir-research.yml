@@ -1,0 +1,86 @@
+name: JSIR research probe
+# Builds google/jsir at a pinned revision on a hosted Linux runner and runs its static passes on the committed
+# adversarial fixtures and the pinned public upstream files of the Checkpoint 4 manifests. No secrets, no Sembrel
+# database and no private repository content reach this job. Dynamic passes (dynconstprop) are excluded.
+on:
+  workflow_call:
+    inputs:
+      source_revision:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jsir-research
+  cancel-in-progress: false
+
+env:
+  JSIR_REPOSITORY: google/jsir
+  JSIR_REVISION: ece7d59e4450f2d16a3d80abe180eb6aa5cbcbb6
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: '[[ "${{ inputs.source_revision }}" == "$GITHUB_SHA" ]]'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Prepare pinned inputs
+        run: node eval/frontends/jsir-inputs.ts --out "$RUNNER_TEMP/jsir/inputs"
+      - name: Check out JSIR
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/jsir/src"
+          cd "$RUNNER_TEMP/jsir/src"
+          git fetch -q --depth 1 "https://github.com/$JSIR_REPOSITORY" "$JSIR_REVISION"
+          git checkout -q FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$JSIR_REVISION" ]]
+          mkdir -p "$RUNNER_TEMP/jsir/out"
+          cp LICENSE "$RUNNER_TEMP/jsir/out/LICENSE" || true
+          { echo "revision=$(git rev-parse HEAD)"; echo "bazelversion=$(cat .bazelversion 2>/dev/null || echo none)"; } > "$RUNNER_TEMP/jsir/out/source.txt"
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+        with:
+          bazelisk-cache: true
+          disk-cache: jsir-${{ env.JSIR_REVISION }}
+          repository-cache: true
+      - name: Build jsir_gen
+        working-directory: ${{ runner.temp }}/jsir/src
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          bazel build -c opt //maldoca/js/ir:jsir_gen 2>&1 | tail -n 200 | tee "$RUNNER_TEMP/jsir/out/build.log"
+          echo "build_seconds=$(( $(date +%s) - start ))" >> "$RUNNER_TEMP/jsir/out/source.txt"
+          cp bazel-bin/maldoca/js/ir/jsir_gen "$RUNNER_TEMP/jsir/jsir_gen"
+          sha256sum "$RUNNER_TEMP/jsir/jsir_gen" >> "$RUNNER_TEMP/jsir/out/source.txt"
+      - name: Run static passes
+        working-directory: ${{ runner.temp }}/jsir
+        run: |
+          set -uo pipefail
+          [[ -x /usr/bin/time ]] || sudo apt-get install -y -q time
+          ./jsir_gen --help > out/help.txt 2>&1 || true
+          for input in inputs/*.js; do
+            id=$(basename "$input" .js)
+            for passes in source2ast,ast2jsir source2ast,ast2jsir,movenamedfuncs source2ast,ast2jsir,jsir2ast,ast2source; do
+              tag=${passes//,/-}
+              start=$(date +%s%N)
+              /usr/bin/time -f '%M' -o "out/$id.$tag.rss" timeout 60 ./jsir_gen --input_file="$input" --passes="$passes" --output_type=ir \
+                --output_file="out/$id.$tag.out" > "out/$id.$tag.log" 2>&1
+              echo "{\"id\":\"$id\",\"passes\":\"$passes\",\"exit\":$?,\"ms\":$(( ($(date +%s%N) - start) / 1000000 )),\"maxRssKiB\":$(cat "out/$id.$tag.rss" 2>/dev/null || echo null)}" >> out/runs.jsonl
+            done
+          done
+          cp inputs/inputs.json out/inputs.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: jsir-probe
+          path: ${{ runner.temp }}/jsir/out
+          retention-days: 14
+          if-no-files-found: error

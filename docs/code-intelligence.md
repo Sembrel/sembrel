@@ -117,6 +117,11 @@ derived concepts, open proof obligations and cited facts. Without `--explain`, i
 On MCP use `inspect_intelligence` with `{"query":{"operation":"concepts","from":"src/cache.ts#load","includeFacts":true}}`.
 The web `code-intelligence` action accepts the same query for an authorized repository viewer.
 
+The default `ecma262-2025` knowledge profile includes acquired Map and WeakMap operations. To compare against
+Map-only knowledge, use `--knowledge baseline` or send `"knowledge":"baseline"` in the query. Results include the
+active pack hash, contract applications, and modeled exceptions. The `--explain` output ties applied contracts to
+reviewed specification clauses and immutable source evidence. [Knowledge profiles](semantic-acquisition.md)
+
 The analysis recognizes bounded guarded module mutation, property assignment attempts through parameter aliases,
 and stored-value reuse over private Maps and null-prototype dictionaries. It distinguishes a contradictory
 alternative from incomplete coverage. Each model identifies its assumptions and stop sites.

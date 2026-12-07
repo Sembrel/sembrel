@@ -7,7 +7,7 @@ on:
       cognition_profile:
         description: Research-branch Cognition run
         type: choice
-        options: [smoke, symbolic-baseline]
+        options: [smoke, symbolic-baseline, jsir-probe]
         default: smoke
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - run: npm run eval
       - run: npm run eval:agent -- --check
   cognition-smoke:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/research/cognition-actions'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/research/cognition-actions' && inputs.cognition_profile != 'jsir-probe'
     uses: ./.github/workflows/cognition-evaluation.yml
     with:
       source_revision: ${{ github.sha }}
@@ -52,3 +52,8 @@ jobs:
       tasks: ${{ inputs.cognition_profile == 'symbolic-baseline' && 'h22,h23,h24,h25,h26,h27,h28,h29,h30' || 'd1,d3' }}
       task_shards: ${{ inputs.cognition_profile == 'symbolic-baseline' && '3' || '2' }}
       expanded: ${{ inputs.cognition_profile == 'symbolic-baseline' }}
+  jsir-probe:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/research/cognition-actions' && inputs.cognition_profile == 'jsir-probe'
+    uses: ./.github/workflows/jsir-research.yml
+    with:
+      source_revision: ${{ github.sha }}

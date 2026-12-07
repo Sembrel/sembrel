@@ -29,4 +29,9 @@ impact, and a description using synthetic data. Keep private source, credentials
   data: they cannot change analysis, permissions or knowledge, and quoted comments are labelled untrusted. Per-file and per-function
   budgets bound parser work; exceeding one is recorded and partial results are kept.
 
+- Symbolic concept queries select a reviewed bundled semantic profile. Repositories cannot supply or activate a knowledge
+  pack. The offline acquisition command accepts a bounded local copy of a pinned specification and produces data under a
+  closed schema. Its interpretation grants no execution or network capability. Applying a contract yields revision-scoped
+  evidence under the existing repository read role. [Semantic acquisition](docs/semantic-acquisition.md#security-and-licensing)
+
 See [RELEASE.md](RELEASE.md) for the preview audit and remaining deployment checks.

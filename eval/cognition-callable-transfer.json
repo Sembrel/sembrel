@@ -1,0 +1,38 @@
+[
+  {
+    "repository": "reduxjs/redux",
+    "commit": "50b010210df25c470386f7e39a9389a4a77b3842",
+    "path": "src/bindActionCreators.ts",
+    "file": "redux.ts",
+    "sha256": "9a7a1ef3d6877f49d8afa74ec926f1b4fb604bf5b88cec04187bd33398eb88e9",
+    "entry": "bindActionCreator",
+    "returnedLine": 9,
+    "captures": ["actionCreator", "dispatch"],
+    "targetLine": 10,
+    "question": "Does the returned wrapper pass the action creator result to the captured dispatch function?"
+  },
+  {
+    "repository": "ReactiveX/rxjs",
+    "commit": "e5351d02e225e275ac0e497c7b66eaa5f0c88791",
+    "path": "src/internal/operators/map.ts",
+    "file": "rxjs.ts",
+    "sha256": "e77ac02ea85fd9dd0483051e7182df474445217768a41cea6e49232b6e49a096",
+    "entry": "map",
+    "returnedLine": null,
+    "captures": [],
+    "targetLine": 57,
+    "question": "Does the delivered callback advance the per-subscription index and forward the projection result?"
+  },
+  {
+    "repository": "d3/d3-scale",
+    "commit": "83555bd759c7314420bd4240642beda5e258db9e",
+    "path": "src/identity.js",
+    "file": "d3.js",
+    "sha256": "f8c17ac1438127e719d5480a93d539824543e0fd81266e162301ca31179dae53",
+    "entry": "identity",
+    "returnedLine": null,
+    "captures": [],
+    "targetLine": 8,
+    "question": "Can the configured scale return the captured unknown value for a nullish input?"
+  }
+]

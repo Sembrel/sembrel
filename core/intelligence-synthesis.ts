@@ -12,6 +12,7 @@ import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
 import { tokens } from "./model.ts";
 import { semanticFacts } from "./semantic-facts.ts";
+import { baselineSemanticPack, bundledSemanticPack, semanticProfiles } from "./semantic-contracts.ts";
 import type { Store } from "./store.ts";
 
 /**
@@ -459,7 +460,8 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
     includeOutcomes: z.boolean().optional(), includeEffects: z.boolean().optional(), effectDepth: z.number().int().min(1).max(4).optional() }),
   z.object({ operation: z.literal("outcomes"), from: text }),
   z.object({ operation: z.literal("effects"), from: text, depth: z.number().int().min(1).max(4).optional() }),
-  z.object({ operation: z.literal("concepts"), from: text, includeFacts: z.boolean().default(false) }),
+  z.object({ operation: z.literal("concepts"), from: text, includeFacts: z.boolean().default(false),
+    knowledge: z.enum(semanticProfiles).default("ecma262-2025") }),
   z.object({ operation: z.literal("subsystems"), query: text.optional(), ...page }),
   z.object({ operation: z.literal("subsystem"), key: text }),
   z.object({ operation: z.literal("features"), limit: z.number().int().min(1).max(30).default(8), offset: page.offset }),
@@ -675,14 +677,18 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
         if (!info) throw new Error("No analysed symbol has that id.");
         const source = intel.evidence(start.ref.path, info.line);
         const body = intel.publishedText(start.ref.path);
-        const facts = body === undefined ? { facts: [], paths: 0, assumptions: [],
+        const pack = input.knowledge === "baseline" ? baselineSemanticPack : bundledSemanticPack;
+        const facts = body === undefined ? { facts: [], paths: 0, assumptions: [], applications: [], exceptions: [],
           gaps: [{ reason: "The analyzed source bytes are unavailable or exceed the semantic analysis budget.", source }] }
-          : semanticFacts(source, start.ref.name, body);
+          : semanticFacts(source, start.ref.name, body, pack);
         const interpreted = interpretConcepts(facts);
         return tool({ ...interpreted, concepts: [evaluateConcept(composeEffects(intel, start.ref, 3)), ...interpreted.concepts],
           ...(input.includeFacts ? { facts: facts.facts.slice(0, 80).map(fact => ({ ...fact, inference: "derived" })),
             totalFacts: facts.facts.length } : {}),
-          symbol: symbolId(start.ref), source, alternatives: start.alternatives, ...provenance, semanticVersion: 1 });
+          symbol: symbolId(start.ref), source, alternatives: start.alternatives, ...provenance, semanticVersion: 3,
+          knowledge: { profile: input.knowledge, runtime: pack.runtime, format: pack.format, ...pack.source,
+            packHash: createHash("sha256").update(JSON.stringify(pack)).digest("hex") }, applications: facts.applications,
+          exceptions: facts.exceptions });
       }
       case "subsystems": {
         const index = subsystemIndex(intel), groups = index.groups.filter(([key]) => !input.query || key.toLowerCase().includes(input.query.toLowerCase()));

@@ -196,6 +196,11 @@ and open proof obligations for guarded module mutation, property assignment atte
 The model-assisted research runner is [separately versioned](docs/cognition-evaluations.md) and operates outside
 product analysis.
 
+Phase III's [semantic acquisition adapter](docs/semantic-acquisition.md) derives bounded collection contracts from
+pinned ECMAScript source. The read-time interpreter evaluates a reviewed offline profile and cites source and
+contract evidence together. Contract acquisition does not modify published analysis, approved intent or repository
+permissions. Selecting the baseline profile removes the added contracts from that query.
+
 ## Context retrieval
 
 The graph is a presentation of the same authorized repository snapshot. Its design, layout evaluation and browser measurements

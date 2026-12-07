@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { coldWorkspace } from "./cold-start.ts";
 
 /** Coverage probes on pinned public source. The rubric is authored here and used for diagnosis. */
@@ -12,7 +13,9 @@ const cases = [
     symbol: "pMemoizeClear", question: "Can this be described as a stored-value reuse mechanism?", rule: "stored-value-reuse" },
 ] as const;
 
-const directory = process.argv[2];
+const { positionals: [directory], values } = parseArgs({ allowPositionals: true, options: {
+  "compare-knowledge": { type: "boolean" },
+} });
 if (!directory) throw new Error("Supply the directory with pinned public bare repositories.");
 for (const item of cases) {
   const repo = join(resolve(directory), item.repository + ".git");
@@ -23,9 +26,14 @@ for (const item of cases) {
   const blob = git(["rev-parse", object]).trim();
   const workspace = coldWorkspace({ [item.path]: git(["cat-file", "blob", object]) });
   try {
-    const result = workspace.ask({ operation: "concepts", from: `${item.path}#${item.symbol}` });
-    const concepts = result.concepts as { rule: string; findings: { verdict: string }[] }[];
-    const verdicts = concepts.find(concept => concept.rule === item.rule)?.findings.map(entry => entry.verdict) ?? [];
-    console.log(JSON.stringify({ ...item, blob, verdicts, gaps: result.gaps }));
+    const profile = (knowledge: "baseline" | "ecma262-2025") => {
+      const result = workspace.ask({ operation: "concepts", from: `${item.path}#${item.symbol}`, knowledge });
+      const concepts = result.concepts as { rule: string; findings: { verdict: string }[] }[];
+      const verdicts = concepts.find(concept => concept.rule === item.rule)?.findings.map(entry => entry.verdict) ?? [];
+      return { knowledge, verdicts, gaps: result.gaps, applications: result.applications };
+    };
+    const active = profile("ecma262-2025");
+    console.log(JSON.stringify(values["compare-knowledge"] ? { ...item, blob, profiles: [profile("baseline"), active] } :
+      { ...item, blob, verdicts: active.verdicts, gaps: active.gaps }));
   } finally { workspace.dispose(); }
 }

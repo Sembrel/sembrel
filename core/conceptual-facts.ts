@@ -1,4 +1,5 @@
 import type { Evidence } from "./intelligence.ts";
+import type { ContractCitation } from "./semantic-contracts.ts";
 
 export const relations = {
   write: ["path", "resource"], assumes: ["path", "input", "polarity"], opposes: ["path", "input", "polarity"],
@@ -18,4 +19,4 @@ type Tuple<Sorts extends readonly (keyof Columns)[]> = { [K in keyof Sorts]: Col
 export type Fact = { [K in Relation]: {
   relation: K; values: Tuple<(typeof relations)[K]>; evidence: Location[];
 } }[Relation];
-export interface Location extends Evidence { offset?: number; endLine?: number }
+export interface Location extends Evidence { offset?: number; endLine?: number; contract?: ContractCitation }

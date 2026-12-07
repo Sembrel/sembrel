@@ -85,3 +85,31 @@ Product research now focuses on whether source-grounded semantic facts and reusa
 The first source-only prototype supports and contradicts guarded module mutation with evidence, preserves an unresolved opposing call, and withdraws the finding when the callee no longer writes. A reachable-write rule uses the same predicates without evaluator changes. This supports feasibility on authored scenarios. Transfer to independent implementations, richer state and useful developer predictions remains unmeasured. [Prototype results](docs/conceptual-reasoning.md#first-implementation-results)
 
 The identity slice reuses one rule for Map and dictionary storage, composes a lookup alias with supported reuse, and revises a finding after a published key change. The three upstream probes stopped before a concept verdict. Expanding the semantic subset and evaluating on independently reviewed implementations remain necessary to establish transfer. [Typed identity results](docs/conceptual-reasoning.md#typed-identity-and-stored-value-reuse)
+
+## Phase III · Acquisition and transfer
+
+A version-pinned specification adapter acquired previously unsupported WeakMap behavior and made four additional
+authored cases answerable with the same interpreter. Nine independent Test262 expectations matched after translation,
+with three abstentions. Adding the contracts left all three existing upstream grounding gaps open. These results
+separate operation acquisition from the ability to resolve that operation in unfamiliar software.
+[Research matrix and reproduction](docs/semantic-acquisition.md) · [Recorded measurements](EVALUATION.md#phase-iii--specification-derived-semantic-knowledge)
+
+Checkpoint 2 reconstructed those failures and isolated them with evaluator-only interventions. A receiver-use
+audit recovered one acquired lookup in a diagnostic program. All four arms abstained on the three frozen
+transfer probes, where callable entry lowering and early control flow prevented reaching the target lookups.
+[Grounding research and diagnostic traces](docs/semantic-grounding.md) · [Transfer results](EVALUATION.md#phase-iii--semantic-grounding-and-knowledge-transfer)
+
+Checkpoint 3 compared TypeScript, Babel, Hermes and JSIR frontends and added an evaluator-only callable activation
+model. On the authored memoizer, the callable lane and acquired contracts were complementary. Only their combination
+derived the hit, miss and store relations. On three newly frozen upstream files, the lane established parameters,
+captures and returned closures. Each file then stopped at a different language boundary before its target. The next
+experiment should evaluate compiler IR adapters rather than further AST lowering.
+[Frontend research and results](docs/callable-perception.md) · [Recorded measurements](EVALUATION.md#phase-iii--callable-perception)
+
+Checkpoint 4 translated Hermes IR into a frontend-independent operational interface. It interpreted that interface
+path-sensitively with autonomous inquiry, while keeping the contracts and concept rules frozen. On a frozen holdout of
+nine upstream caches and eight mutants, only Hermes IR combined with acquired contracts reached conclusions. It made
+four correct complete conclusions, including graphql-js `memoize3` through three nested WeakMaps, and no incorrect
+ones. Source lowering, and Hermes without contracts, reached none. The remaining boundaries are contracts for callable
+built-ins, cross-module invocation (where Jelly gives candidate edges only), reentrant coercion and loop summaries.
+[Compiler research and results](docs/compiler-perception.md) · [Recorded measurements](EVALUATION.md#phase-iii--compiler-assisted-perception)

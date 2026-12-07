@@ -190,3 +190,9 @@ The [Phase II prototype](conceptual-reasoning.md) evaluates guarded mutation dec
 effect programs in source-only tests. Analyzer 6 remains historical research. Its completed validation and
 partial frozen holdout are tracked in [EVALUATION.md](../EVALUATION.md#analyzer-6-validation-before-phase-ii).
 Future reproductions use the [separately versioned shard runner](cognition-evaluations.md).
+
+## Phase III · Offline semantic acquisition
+
+A [versioned specification adapter](semantic-acquisition.md) supplies typed keyed operations to the same
+deterministic concept evaluator. The baseline profile lets callers withdraw the acquired contracts and compare
+conclusions on the same published source revision.

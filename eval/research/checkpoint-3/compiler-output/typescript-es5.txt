@@ -1,0 +1,25 @@
+function createMemoizer(compute, _a) {
+    var _b = _a === void 0 ? {} : _a, _c = _b.cache, cache = _c === void 0 ? new Map() : _c;
+    return function memoized(key) {
+        if (cache.has(key))
+            return cache.get(key);
+        var value = compute(key);
+        cache.set(key, value);
+        return value;
+    };
+}
+function createCounter(initial) {
+    if (initial === void 0) { initial = 0; }
+    var count = initial;
+    return function increment() { return ++count; };
+}
+function construct(_a) {
+    var _this = this;
+    var _b = _a === void 0 ? {} : _a, _c = _b.value, value = _c === void 0 ? 0 : _c;
+    var rest = [];
+    for (var _i = 1; _i < arguments.length; _i++) {
+        rest[_i - 1] = arguments[_i];
+    }
+    return function () { var _a, _b; return (_b = (_a = _this.store) === null || _a === void 0 ? void 0 : _a.get(rest[0])) !== null && _b !== void 0 ? _b : (value || rest[1]()); };
+}
+//# sourceMappingURL=authored-fixture.js.map

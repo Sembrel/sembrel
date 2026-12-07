@@ -1,0 +1,31 @@
+function createMemoizer(compute) {
+  let _ref = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+    _ref$cache = _ref.cache,
+    cache = _ref$cache === void 0 ? new Map() : _ref$cache;
+  return function memoized(key) {
+    if (cache.has(key)) return cache.get(key);
+    const value = compute(key);
+    cache.set(key, value);
+    return value;
+  };
+}
+function createCounter() {
+  let initial = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 0;
+  let count = initial;
+  return function increment() {
+    return ++count;
+  };
+}
+function construct() {
+  var _this = this;
+  let _ref2 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+    _ref2$value = _ref2.value,
+    value = _ref2$value === void 0 ? 0 : _ref2$value;
+  for (var _len = arguments.length, rest = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+    rest[_key - 1] = arguments[_key];
+  }
+  return function () {
+    var _this$store$get, _this$store;
+    return (_this$store$get = (_this$store = _this.store) === null || _this$store === void 0 ? void 0 : _this$store.get(rest[0])) !== null && _this$store$get !== void 0 ? _this$store$get : value || rest[1]();
+  };
+}

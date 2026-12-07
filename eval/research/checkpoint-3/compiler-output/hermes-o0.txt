@@ -1,0 +1,355 @@
+scope %VS0 []
+
+function global(): any 
+source location: [authored-fixture.js:1:1 ... authored-fixture.js:15:2)
+%BB0:
+; authored-fixture.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; authored-fixture.js:1:1
+       DeclareGlobalVarInst "createMemoizer": string
+; authored-fixture.js:1:1
+       DeclareGlobalVarInst "createCounter": string
+; authored-fixture.js:1:1
+       DeclareGlobalVarInst "construct": string
+; authored-fixture.js:1:1
+  %4 = CreateFunctionInst (:object) %0: environment, %VS0: any, %createMemoizer(): functionCode
+; authored-fixture.js:1:1
+       StorePropertyLooseInst %4: object, globalObject: object, "createMemoizer": string
+; authored-fixture.js:1:1
+  %6 = CreateFunctionInst (:object) %0: environment, %VS0: any, %createCounter(): functionCode
+; authored-fixture.js:1:1
+       StorePropertyLooseInst %6: object, globalObject: object, "createCounter": string
+; authored-fixture.js:1:1
+  %8 = CreateFunctionInst (:object) %0: environment, %VS0: any, %construct(): functionCode
+; authored-fixture.js:1:1
+       StorePropertyLooseInst %8: object, globalObject: object, "construct": string
+; authored-fixture.js:1:1
+  %10 = AllocStackInst (:any) $?anon_0_ret: any
+; authored-fixture.js:1:1
+        StoreStackInst undefined: undefined, %10: any
+; authored-fixture.js:1:1
+  %12 = LoadStackInst (:any) %10: any
+; authored-fixture.js:15:1
+        ReturnInst %12: any
+function_end
+
+scope %VS1 [compute: any, cache: any, memoized: any]
+
+function createMemoizer(compute: any, ?anon_0_param: any): any 
+source location: [authored-fixture.js:1:1 ... authored-fixture.js:8:2)
+%BB0:
+; authored-fixture.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; authored-fixture.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; authored-fixture.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.compute]: any
+; authored-fixture.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.cache]: any
+; authored-fixture.js:1:1
+  %4 = LoadParamInst (:any) %compute: any
+; authored-fixture.js:1:1
+       StoreFrameInst %1: environment, %4: any, [%VS1.compute]: any
+; authored-fixture.js:1:1
+  %6 = LoadParamInst (:any) %?anon_0_param: any
+; authored-fixture.js:1:1
+  %7 = BinaryStrictlyNotEqualInst (:any) %6: any, undefined: undefined
+; authored-fixture.js:1:1
+       CondBranchInst %7: any, %BB2, %BB1
+%BB1:
+; authored-fixture.js:1:58
+  %9 = AllocObjectLiteralInst (:object) empty: any
+; authored-fixture.js:1:1
+        BranchInst %BB2
+%BB2:
+; authored-fixture.js:1:1
+  %11 = PhiInst (:any) %6: any, %BB0, %9: object, %BB1
+; authored-fixture.js:1:1
+  %12 = LoadPropertyInst (:any) %11: any, "cache": string
+; authored-fixture.js:1:1
+  %13 = BinaryStrictlyNotEqualInst (:any) %12: any, undefined: undefined
+; authored-fixture.js:1:1
+        CondBranchInst %13: any, %BB4, %BB3
+%BB3:
+; authored-fixture.js:1:48
+  %15 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Map": string
+; authored-fixture.js:1:51
+  %16 = CreateThisInst (:any) %15: any, %15: any, empty: any
+; authored-fixture.js:1:51
+  %17 = CallInst (:any) %15: any, empty: any, false: boolean, empty: any, %15: any, %16: any
+; authored-fixture.js:1:51
+  %18 = GetConstructedObjectInst (:object) %16: any, %17: any
+; authored-fixture.js:1:1
+        BranchInst %BB4
+%BB4:
+; authored-fixture.js:1:1
+  %20 = PhiInst (:any) %12: any, %BB2, %18: object, %BB3
+; authored-fixture.js:1:1
+        StoreFrameInst %1: environment, %20: any, [%VS1.cache]: any
+; authored-fixture.js:2:10
+  %22 = CreateFunctionInst (:object) %1: environment, %VS1: any, %memoized(): functionCode
+; authored-fixture.js:2:10
+        StoreFrameInst %1: environment, %22: object, [%VS1.memoized]: any
+; authored-fixture.js:2:3
+        ReturnInst %22: object
+function_end
+
+scope %VS2 [initial: any, count: any, increment: any]
+
+function createCounter(initial: any): any 
+source location: [authored-fixture.js:9:1 ... authored-fixture.js:12:2)
+%BB0:
+; authored-fixture.js:9:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; authored-fixture.js:9:1
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; authored-fixture.js:9:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.initial]: any
+; authored-fixture.js:9:1
+  %3 = LoadParamInst (:any) %initial: any
+; authored-fixture.js:9:1
+  %4 = BinaryStrictlyNotEqualInst (:any) %3: any, undefined: undefined
+; authored-fixture.js:9:1
+       CondBranchInst %4: any, %BB2, %BB1
+%BB1:
+; authored-fixture.js:9:1
+       BranchInst %BB2
+%BB2:
+; authored-fixture.js:9:1
+  %7 = PhiInst (:any) %3: any, %BB0, 0: number, %BB1
+; authored-fixture.js:9:1
+       StoreFrameInst %1: environment, %7: any, [%VS2.initial]: any
+; authored-fixture.js:9:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.count]: any
+; authored-fixture.js:10:15
+  %10 = LoadFrameInst (:any) %1: environment, [%VS2.initial]: any
+; authored-fixture.js:10:13
+        StoreFrameInst %1: environment, %10: any, [%VS2.count]: any
+; authored-fixture.js:11:10
+  %12 = CreateFunctionInst (:object) %1: environment, %VS2: any, %increment(): functionCode
+; authored-fixture.js:11:10
+        StoreFrameInst %1: environment, %12: object, [%VS2.increment]: any
+; authored-fixture.js:11:3
+        ReturnInst %12: object
+function_end
+
+scope %VS3 [?anon_0_this: any, ?anon_1_new.target: undefined|object, value: any, rest: any]
+
+function construct(?anon_2_param: any): any 
+source location: [authored-fixture.js:13:1 ... authored-fixture.js:15:2)
+%BB0:
+; authored-fixture.js:13:1
+  %0 = LoadParamInst (:any) %<this>: any
+; authored-fixture.js:13:1
+  %1 = CoerceThisNSInst (:object) %0: any
+; authored-fixture.js:13:1
+  %2 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; authored-fixture.js:13:1
+  %3 = CreateScopeInst (:environment) %VS3: any, %2: environment
+; authored-fixture.js:13:1
+       StoreFrameInst %3: environment, %1: object, [%VS3.?anon_0_this]: any
+; authored-fixture.js:13:1
+  %5 = GetNewTargetInst (:undefined|object) %new.target: undefined|object
+; authored-fixture.js:13:1
+       StoreFrameInst %3: environment, %5: undefined|object, [%VS3.?anon_1_new.target]: undefined|object
+; authored-fixture.js:13:1
+       StoreFrameInst %3: environment, undefined: undefined, [%VS3.value]: any
+; authored-fixture.js:13:1
+       StoreFrameInst %3: environment, undefined: undefined, [%VS3.rest]: any
+; authored-fixture.js:13:1
+  %9 = LoadParamInst (:any) %?anon_2_param: any
+; authored-fixture.js:13:1
+  %10 = BinaryStrictlyNotEqualInst (:any) %9: any, undefined: undefined
+; authored-fixture.js:13:1
+        CondBranchInst %10: any, %BB2, %BB1
+%BB1:
+; authored-fixture.js:13:36
+  %12 = AllocObjectLiteralInst (:object) empty: any
+; authored-fixture.js:13:1
+        BranchInst %BB2
+%BB2:
+; authored-fixture.js:13:1
+  %14 = PhiInst (:any) %9: any, %BB0, %12: object, %BB1
+; authored-fixture.js:13:1
+  %15 = LoadPropertyInst (:any) %14: any, "value": string
+; authored-fixture.js:13:1
+  %16 = BinaryStrictlyNotEqualInst (:any) %15: any, undefined: undefined
+; authored-fixture.js:13:1
+        CondBranchInst %16: any, %BB4, %BB3
+%BB3:
+; authored-fixture.js:13:1
+        BranchInst %BB4
+%BB4:
+; authored-fixture.js:13:1
+  %19 = PhiInst (:any) %15: any, %BB2, 0: number, %BB3
+; authored-fixture.js:13:1
+        StoreFrameInst %3: environment, %19: any, [%VS3.value]: any
+; authored-fixture.js:13:1
+  %21 = CallBuiltinInst (:any) [HermesBuiltin.copyRestArgs]: number, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, 1: number
+; authored-fixture.js:13:1
+        StoreFrameInst %3: environment, %21: any, [%VS3.rest]: any
+; authored-fixture.js:14:10
+  %23 = CreateFunctionInst (:object) %3: environment, %VS3: any, %""(): functionCode
+; authored-fixture.js:14:3
+        ReturnInst %23: object
+function_end
+
+scope %VS4 [key: any, value: any]
+
+function memoized(key: any): any 
+source location: [authored-fixture.js:2:10 ... authored-fixture.js:7:4)
+%BB0:
+; authored-fixture.js:2:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; authored-fixture.js:2:10
+  %1 = CreateScopeInst (:environment) %VS4: any, %0: environment
+; authored-fixture.js:2:10
+  %2 = LoadParamInst (:any) %key: any
+; authored-fixture.js:2:10
+       StoreFrameInst %1: environment, %2: any, [%VS4.key]: any
+; authored-fixture.js:2:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS4.value]: any
+; authored-fixture.js:3:9
+  %5 = LoadFrameInst (:any) %0: environment, [%VS1.cache]: any
+; authored-fixture.js:3:18
+  %6 = LoadPropertyInst (:any) %5: any, "has": string
+; authored-fixture.js:3:19
+  %7 = LoadFrameInst (:any) %1: environment, [%VS4.key]: any
+; authored-fixture.js:3:18
+  %8 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, undefined: undefined, %5: any, %7: any
+; authored-fixture.js:3:5
+       CondBranchInst %8: any, %BB1, %BB2
+%BB1:
+; authored-fixture.js:3:32
+  %10 = LoadFrameInst (:any) %0: environment, [%VS1.cache]: any
+; authored-fixture.js:3:41
+  %11 = LoadPropertyInst (:any) %10: any, "get": string
+; authored-fixture.js:3:42
+  %12 = LoadFrameInst (:any) %1: environment, [%VS4.key]: any
+; authored-fixture.js:3:41
+  %13 = CallInst (:any) %11: any, empty: any, false: boolean, empty: any, undefined: undefined, %10: any, %12: any
+; authored-fixture.js:3:25
+        ReturnInst %13: any
+%BB2:
+; authored-fixture.js:3:5
+        BranchInst %BB3
+%BB3:
+; authored-fixture.js:4:19
+  %16 = LoadFrameInst (:any) %0: environment, [%VS1.compute]: any
+; authored-fixture.js:4:27
+  %17 = LoadFrameInst (:any) %1: environment, [%VS4.key]: any
+; authored-fixture.js:4:26
+  %18 = CallInst (:any) %16: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %17: any
+; authored-fixture.js:4:17
+        StoreFrameInst %1: environment, %18: any, [%VS4.value]: any
+; authored-fixture.js:5:5
+  %20 = LoadFrameInst (:any) %0: environment, [%VS1.cache]: any
+; authored-fixture.js:5:14
+  %21 = LoadPropertyInst (:any) %20: any, "set": string
+; authored-fixture.js:5:15
+  %22 = LoadFrameInst (:any) %1: environment, [%VS4.key]: any
+; authored-fixture.js:5:20
+  %23 = LoadFrameInst (:any) %1: environment, [%VS4.value]: any
+; authored-fixture.js:5:14
+  %24 = CallInst (:any) %21: any, empty: any, false: boolean, empty: any, undefined: undefined, %20: any, %22: any, %23: any
+; authored-fixture.js:6:12
+  %25 = LoadFrameInst (:any) %1: environment, [%VS4.value]: any
+; authored-fixture.js:6:5
+        ReturnInst %25: any
+function_end
+
+scope %VS5 []
+
+function increment(): any 
+source location: [authored-fixture.js:11:10 ... authored-fixture.js:11:50)
+%BB0:
+; authored-fixture.js:11:10
+  %0 = GetParentScopeInst (:environment) %VS2: any, %parentScope: environment
+; authored-fixture.js:11:10
+  %1 = CreateScopeInst (:environment) %VS5: any, %0: environment
+; authored-fixture.js:11:42
+  %2 = LoadFrameInst (:any) %0: environment, [%VS2.count]: any
+; authored-fixture.js:11:40
+  %3 = UnaryIncInst (:number|bigint) %2: any
+; authored-fixture.js:11:40
+       StoreFrameInst %0: environment, %3: number|bigint, [%VS2.count]: any
+; authored-fixture.js:11:33
+       ReturnInst %3: number|bigint
+function_end
+
+scope %VS6 []
+
+arrow ""(): any 
+source location: [authored-fixture.js:14:10 ... authored-fixture.js:14:64)
+%BB0:
+; authored-fixture.js:14:10
+  %0 = GetParentScopeInst (:environment) %VS3: any, %parentScope: environment
+; authored-fixture.js:14:10
+  %1 = CreateScopeInst (:environment) %VS6: any, %0: environment
+; authored-fixture.js:14:16
+  %2 = AllocStackInst (:any) $?anon_0_logical: any
+; authored-fixture.js:14:16
+  %3 = LoadFrameInst (:any) %0: environment, [%VS3.?anon_0_this]: any
+; authored-fixture.js:14:20
+  %4 = LoadPropertyInst (:any) %3: any, "store": string
+; authored-fixture.js:14:31
+  %5 = BinaryEqualInst (:any) %4: any, null: null
+; authored-fixture.js:14:31
+       CondBranchInst %5: any, %BB4, %BB5
+%BB1:
+; authored-fixture.js:14:45
+  %7 = AllocStackInst (:any) $?anon_1_logical: any
+; authored-fixture.js:14:45
+  %8 = LoadFrameInst (:any) %0: environment, [%VS3.value]: any
+; authored-fixture.js:14:45
+       StoreStackInst %8: any, %7: any
+; authored-fixture.js:14:45
+        CondBranchInst %8: any, %BB7, %BB6
+%BB2:
+; authored-fixture.js:14:16
+  %11 = LoadStackInst (:any) %2: any
+; authored-fixture.js:14:16
+        ReturnInst %11: any
+%BB3:
+; authored-fixture.js:14:31
+  %13 = PhiInst (:any) undefined: undefined, %BB4, %21: any, %BB5
+; authored-fixture.js:14:16
+        StoreStackInst %13: any, %2: any
+; authored-fixture.js:14:16
+  %15 = BinaryEqualInst (:any) %13: any, null: null
+; authored-fixture.js:14:16
+        CondBranchInst %15: any, %BB1, %BB2
+%BB4:
+; authored-fixture.js:14:31
+        BranchInst %BB3
+%BB5:
+; authored-fixture.js:14:31
+  %18 = LoadPropertyInst (:any) %4: any, "get": string
+; authored-fixture.js:14:32
+  %19 = LoadFrameInst (:any) %0: environment, [%VS3.rest]: any
+; authored-fixture.js:14:36
+  %20 = LoadPropertyInst (:any) %19: any, 0: number
+; authored-fixture.js:14:31
+  %21 = CallInst (:any) %18: any, empty: any, false: boolean, empty: any, undefined: undefined, %4: any, %20: any
+; authored-fixture.js:14:31
+        BranchInst %BB3
+%BB6:
+; authored-fixture.js:14:54
+  %23 = LoadFrameInst (:any) %0: environment, [%VS3.rest]: any
+; authored-fixture.js:14:61
+  %24 = LoadPropertyInst (:any) %23: any, 1: number
+; authored-fixture.js:14:61
+  %25 = CallInst (:any) %24: any, empty: any, false: boolean, empty: any, undefined: undefined, %23: any
+; authored-fixture.js:14:45
+        StoreStackInst %25: any, %7: any
+; authored-fixture.js:14:45
+        BranchInst %BB7
+%BB7:
+; authored-fixture.js:14:45
+  %28 = LoadStackInst (:any) %7: any
+; authored-fixture.js:14:16
+        StoreStackInst %28: any, %2: any
+; authored-fixture.js:14:16
+        BranchInst %BB2
+function_end
+

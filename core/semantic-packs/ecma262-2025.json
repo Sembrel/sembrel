@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "runtime": "ecma262-2025",
+  "source": {
+    "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+    "sha256": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321"
+  },
+  "collections": [
+    {
+      "constructor": "Map",
+      "clause": "sec-map-iterable",
+      "algorithm": "c49f0bec53c3bf824d0d1f4b5287419622fed92d3970a4048eea4506d16a9907",
+      "operations": [
+        {
+          "method": "get",
+          "clause": "sec-map.prototype.get",
+          "algorithm": "bc5d4ca77e6dd90faa8d603acaa9c0c380f82c6ed4edee9a8f0e3f4c81e8c4f0",
+          "key": "any",
+          "effect": "read-key",
+          "invalid": "impossible"
+        },
+        {
+          "method": "set",
+          "clause": "sec-map.prototype.set",
+          "algorithm": "76c812e1a026fbd0351d4d14766d4551e839087ba46dd242e8ff75aaa865dd52",
+          "key": "any",
+          "effect": "write-key",
+          "invalid": "impossible"
+        }
+      ]
+    },
+    {
+      "constructor": "WeakMap",
+      "clause": "sec-weakmap-iterable",
+      "algorithm": "999549f195fab41c4a0509a1d33d983f819664b8d0836465464c5a45db4fedb0",
+      "operations": [
+        {
+          "method": "get",
+          "clause": "sec-weakmap.prototype.get",
+          "algorithm": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+          "key": "weakly-held",
+          "effect": "read-key",
+          "invalid": "undefined"
+        },
+        {
+          "method": "set",
+          "clause": "sec-weakmap.prototype.set",
+          "algorithm": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+          "key": "weakly-held",
+          "effect": "write-key",
+          "invalid": "TypeError"
+        }
+      ]
+    }
+  ]
+}

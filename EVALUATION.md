@@ -456,6 +456,171 @@ contradictions, open obligations and revision-aware withdrawal. This slice chang
 analysis. Cold-start retained 6/6 routes and 17/17 calls. Retrieval held at 86% structural file recall and 100%
 recorded intent recall on the 12-task 1,800-token holdout.
 
+## Phase III · Specification-derived semantic knowledge
+
+The [acquisition experiment](docs/semantic-acquisition.md) reproduced the checked-in pack from ECMA-262 revision
+`84b38ad852ff426795fa29cebc06949027336c64` and source SHA-256
+`525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321`. Both runs used the same interpreter
+and source. The baseline included Map contracts and the extended profile also included acquired WeakMap
+contracts. The semantic interpreter file's normalized SHA-256 was
+`ea429e007d628adf963a6514f54f232ebdc3698923896a629a8921b763cf302b`. The harness records the other
+interpreter and fixture hashes. The pack is deterministic and revision-pinned.
+
+| Workload | Baseline | Extended profile |
+| --- | --- | --- |
+| Nine authored cases | One Map reuse finding, eight abstentions | Three reuse findings, two invalid-key outcomes, four abstentions |
+| Twelve translations of independently authored Test262 expectations | Twelve abstentions | Nine matches, three abstentions, zero incorrect definitive answers |
+| Three pinned upstream program probes | Three abstentions | Three abstentions |
+
+The authored case expectations and the original Phase II upstream rubric were kept separate. The Test262
+results cover the translated operation inputs. They are neither execution of Test262 nor evidence of better
+transfer to whole upstream programs. Pinned upstream runs stopped at the same closure/default-parameter,
+short-circuit expression, and receiver escape boundaries. The smallest next comparison should isolate
+improved receiver grounding from contract acquisition.
+
+### Read-time and index costs
+
+One Windows run on Node 26.13.0. The one-file acquisition harness spent 19.88 ms deriving the pack from
+2,915,584 bytes of specification input. The first measured concepts query took 3.77 ms. Over 20 repeat
+queries per profile, warm medians were 0.70 ms for baseline and 1.30 ms for the extended profile. The
+one-file index took 11 ms, intelligence took 16 ms, and a one-file change republished in 9.75 ms. Peak
+process RSS was approximately 160 MiB. Concept queries added zero SQLite pages. This is one small local
+run, and the profiles return different amounts of evidence.
+
+The established `node eval/intelligence-performance.ts` harness recorded these separate synthetic runs.
+The acquired contracts run on demand and are not part of these staging costs. No matched large-workload
+before/after or new browser performance measurements were made.
+
+| Files | Structural index | Intelligence | One-file index + intelligence | Peak RSS | SQLite |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 1,120 ms | 1,023 ms | 552 ms | 461 MiB | 11 MiB |
+| 2,500 | 4,047 ms | 4,441 ms | 1,216 ms | 469 MiB | 26 MiB |
+
+### Verification
+
+`npm test` passed 139 tests with one optional embedding test skipped. `npm run typecheck`,
+`npm run lint`, `npm run build`, `npm run eval`, `npm run eval:cold`, and
+`npm run eval:agent -- --check` passed. CLI and read-only MCP reproduced the same applications for an
+indexed temporary project, and tenant tests exercised the existing web read authorization. No browser
+surface changed. No hosted inference, model download, or hybrid retrieval was used. Cold-start retained
+6/6 routes, 17/17 calls, and the expected counterfactual. Structural holdout retrieval retained 86% file
+recall and 100% intent recall at 1,800 tokens. The offline harness checked seven tasks and five conditions.
+
+## Phase III · Semantic grounding and knowledge transfer
+
+[Checkpoint 2](docs/semantic-grounding.md) separates three original diagnostic probes from three newly frozen
+upstream source files. The four arms independently vary the reviewed contract profile and the receiver-use audit.
+The lookup metric requires a normal contract application at a fixed source line, and the concept verdict is
+recorded separately. Evaluator-only interventions have their own traces and are excluded from autonomous scores.
+
+| Outcome | Baseline | Acquisition only | Grounding only | Combined |
+| --- | ---: | ---: | ---: | ---: |
+| First contract application on original diagnostics | 0/3 | 0/3 | 0/3 | 1/3 |
+| Concept answer on original diagnostics | 0/3 | 0/3 | 0/3 | 0/3 |
+| Target lookup on frozen webpack, Vue and Reselect probes | 0/3 | 0/3 | 0/3 | 0/3 |
+
+The combined arm grounded the WeakMap receiver and function key in `p-memoize`. It emitted lookup and branch
+facts, then reached unsupported throw and destructuring. Earlier lowering gaps still prevented the target
+lookups on all three transfer probes. These are bounded correctness runs on pinned public source, with no
+hosted compute or model inference.
+
+On one Windows machine with Node 26.13.0, 30 timed queries per arm over the pinned `p-memoize` source
+gave median extraction times of 3.34 ms with isolated grounding and 3.66 ms with the receiver-use audit.
+Both used the extended pack. The process peak RSS across both arms was 207 MiB. This is a single-file
+query measurement. The audit runs at query time, and this checkpoint added no persisted per-file output.
+
+`npm test` passed 140 tests with one optional embedding test skipped. Typecheck, lint, build, the cold-start
+and retrieval evaluations, and the offline agent harness passed. Cold-start retained 6/6 routes, 17/17 calls,
+and the expected session-renewal counterfactual. Structural holdout retrieval retained 86% file recall and
+100% intent recall at 1,800 tokens. No UI changed.
+
+## Phase III · Callable perception
+
+[Checkpoint 3](docs/callable-perception.md#results) adds an evaluator-only callable lane. It models a factory activation,
+parameter binding, captured cells, returned closures, short-circuit selection and explicit throw exits. It feeds the
+unchanged contract interpreter and concept rules. The frozen manifest (SHA-256 `15c1270a…bf28de3`) pins three
+upstream files from redux, RxJS and d3-scale. They were selected before the lane was implemented and were not used to tune it.
+
+| Outcome | A · Checkpoint 1 | B · Checkpoint 2 | C · Callable, baseline pack | D · Callable, acquired pack |
+| --- | ---: | ---: | ---: | ---: |
+| Transfer callable identified with parameter bindings | 0/3 | 0/3 | 3/3 | 3/3 |
+| Expected capture links (redux) | 0/2 | 0/2 | 2/2 | 2/2 |
+| Expected returned closure (redux) | 0/1 | 0/1 | 1/1 | 1/1 |
+| Transfer target operation reached | 0/3 | 0/3 | 0/3 | 0/3 |
+| Transfer behavioral answer | 0/3 | 0/3 | 0/3 | 0/3 |
+| Development memoizer cases with a contract application | 0/3 | 0/3 | 0/3 | 3/3 |
+| Unsupported assertions | 0 | 0 | 0 | 0 |
+
+On the authored fixture, only arm D derived the memoizer's hit, miss, store and throw relations. With an opaque
+callback, it reports reuse as `unknown`. Supplied callback effects and call histories are evaluator assumptions,
+and those results are not counted as autonomous transfer. On the frozen probes, the lane added correct intermediate
+facts but stopped at a rest argument array, a closure handed to an imported higher-order function, and `var`/function
+hoisting. The next checkpoint should compare compiler IR adapters on those boundaries instead of adding more AST lowering rules.
+
+One Windows run on Node 26.13.0: warm query medians were 1.1–3.8 ms per arm. One-file cold index took 16–49 ms,
+intelligence took 27–57 ms, and incremental republish took 33–52 ms. Peak RSS was 320 MiB. The lane runs at query time only.
+The product `concepts` query path is unchanged, and Analyzer and extractor versions are unchanged.
+
+`npm test` passed 146 tests, with one optional embedding test skipped. Typecheck, lint, build and the offline agent
+harness passed. Cold-start retained 6/6 routes, 17/17 calls and the session-renewal counterfactual. Structural holdout
+retrieval retained 86% file recall and 100% intent recall at 1,800 tokens. No UI changed, and no hosted compute or model was used.
+
+## Phase III · Compiler-assisted perception
+
+[Checkpoint 4](docs/compiler-perception.md#results) adds an evaluator-only adapter from Hermes IR to a
+frontend-independent IR and a path-sensitive interpreter. The interpreter feeds the frozen concept rules. Autonomous
+inquiry discovers its own path conditions. The frozen holdout `ir-transfer-1` (SHA-256 `c742f0b5…cb643`) has nine
+upstream cases and eight mutants. Its labels were authored by the implementer before any adapter code and have not
+been reviewed externally. It was run once.
+
+| Arm | Correct complete | Correct abstention | Missed | Incorrect |
+| --- | ---: | ---: | ---: | ---: |
+| A · Checkpoint 3 source, acquired pack | 0 | 12 | 5 | 0 |
+| B · TypeScript ES5 lowering, acquired pack | 0 | 12 | 5 | 0 |
+| C · Hermes `-O0`, baseline pack | 0 | 12 | 5 | 0 |
+| C · Hermes `-O0`, acquired pack | 4 | 11 | 2 | 0 |
+| Co · Hermes `-O`, acquired pack | 4 | 11 | 2 | 0 |
+
+Arms C and Co supported reuse in:
+
+- emotion `weakMemoize`
+- graphql-js `memoize3`, through three nested WeakMaps
+- `memoize1`, only under its discovered condition "cache argument is undefined"
+
+They also contradicted the conditional-store mutant. They made no support claim on the four negatives or the other
+seven mutants. The two misses were:
+
+- emotion `memoize`: a null-prototype dictionary with no contract, expected when the case was frozen
+- swr `stableHash`: the loop iteration bound was reached
+
+No arm made an unsupported assertion.
+
+On the redux, RxJS and d3-scale diagnostics, the IR arms reached all three target lines, and A and B reached none.
+None answered:
+
+- redux and RxJS stop at `Function.prototype.apply`/`call`, which have no contract.
+- RxJS additionally needs cross-module invocation, for which Jelly supplies only candidate edges.
+- d3 stops at reentrant coercion.
+
+JSIR was not run, because the hosted probe awaits authorization.
+
+Costs on Windows, Node 26.13.0:
+
+- Hermes spawn: median 47.6 ms.
+- Compile per file: median 67 ms at `-O0` and 38 ms at `-O`.
+- Inquiry: median 1.3–2.1 ms.
+- Peak harness RSS: 229 MiB.
+
+The lane runs at query time only and persists nothing. The product query path, concept rules, Analyzer and extractor versions are unchanged.
+
+Verification:
+
+- `npm test` passed 152 tests, with one optional embedding test skipped.
+- Typecheck, lint (0 errors), build and the offline agent harness passed.
+- Cold-start retained 6/6 routes and 17/17 calls.
+- Structural holdout retrieval retained 86% file recall and 100% intent recall at 1,800 tokens.
+- No UI changed, and no model or hosted compute was used.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

@@ -1,0 +1,32 @@
+[
+  {
+    "repository": "webpack/webpack",
+    "commit": "a9fab9bdc674d00933609afaa0bfd1184886ad78",
+    "path": "lib/util/cleverMerge.js",
+    "file": "webpack.js",
+    "sha256": "05329856af86d82a366bc35dc96e19bb811e518835ba92832bb54563cb22290f",
+    "symbol": "cachedCleverMerge",
+    "lookupLine": 67,
+    "question": "Can the merge helper read the cache associated with its first input?"
+  },
+  {
+    "repository": "vuejs/core",
+    "commit": "5cef53d1a8de26cde91e4d2ee0ac26104875679e",
+    "path": "packages/reactivity/src/reactive.ts",
+    "file": "vue.ts",
+    "sha256": "47280cc495afb2392a8cb59ffd0b940cf9afd54977d961d08917fb57c624eec6",
+    "symbol": "createReactiveObject",
+    "lookupLine": 292,
+    "question": "Can reactive-object creation read a proxy previously stored for the target?"
+  },
+  {
+    "repository": "reduxjs/reselect",
+    "commit": "8911ef76eece985ba425c3234ac0bdc903b9b0e5",
+    "path": "src/weakMapMemoize.ts",
+    "file": "reselect.ts",
+    "sha256": "01e907eabf8b311c7c0e47c3a653081c8d35815e14ad5c471c9f5f89858059f4",
+    "symbol": "weakMapMemoize",
+    "lookupLine": 281,
+    "question": "Can the returned memoized function read a cache node for an object argument?"
+  }
+]
