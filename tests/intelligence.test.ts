@@ -11,12 +11,229 @@ import { nextIntelligenceWorkspace, runIntelligenceStep } from "../core/intellig
 import { controlIntelligence, intelligenceState } from "../core/intelligence-state.ts";
 import { refreshIntelligence } from "../core/intelligence.ts";
 import { createMcp } from "../core/mcp.ts";
-import { openLiveProject, syncRepo } from "../core/service.ts";
+import { openLiveProject, retainedEvidence, syncRepo } from "../core/service.ts";
 import { Store } from "../core/store.ts";
 import { harborline, truth } from "../eval/cold-start-fixture.ts";
 import { finishIntelligence, coldWorkspace, incremental, score, writeProject } from "../eval/cold-start.ts";
+import { evaluateOutcomes, outcomeSources } from "../eval/conditional-outcomes.ts";
+import { effectQuestions, effectSources, scoreEffects } from "../eval/composed-effects.ts";
+import type { composeEffects } from "../core/effect-composition.ts";
+import { depthFixture, pathologicalFixture } from "../eval/cognition-depth.ts";
 
 type Json = Record<string, unknown>;
+type Effects = ReturnType<typeof composeEffects>;
+
+test("summary reuse rebases evidence across call sites, and budgets and recursion stay labelled", () => {
+  const project = coldWorkspace(pathologicalFixture);
+  const ask = (from: string, depth = 2) => project.ask({ operation: "effects", from, depth }) as unknown as Effects;
+  try {
+    const fan = ask("shared.ts#fan");
+    assert.equal(fan.metrics.cacheHits, 11, "eleven of twelve identical helper calls replay one summary");
+    const vias = new Set(fan.scenarios[0].effects.map(effect => effect.via?.line));
+    assert.equal(vias.size, fan.scenarios[0].effects.length, "each replayed write cites its own caller site");
+    assert.ok(fan.scenarios[0].effects.every(effect => effect.callChain?.at(-1)?.line === effect.via?.line));
+    assert.ok(!fan.unknown.some(gap => gap.reason.includes("budget")));
+    assert.equal(fan.effects.find(effect => effect.target === "hits")?.certainty, "unconditional");
+    const chain = ask("chain.ts#level0", 4);
+    assert.ok(chain.metrics.forks <= 2, "input propagation keeps a branching chain linear");
+    assert.ok(chain.unknown.some(gap => gap.reason === "The call exceeds the composition depth."));
+    assert.equal(chain.effects.length, 0, "no write is claimed past the depth limit");
+    const cycle = ask("cycle.ts#ping", 3);
+    assert.ok(cycle.unknown.some(gap => gap.reason === "Recursive call revisits an active symbol."));
+    assert.ok(cycle.effects.every(effect => effect.certainty === "possible"), "a recursive cut blocks a definite claim");
+  } finally { project.dispose(); }
+});
+
+test("bounded depth recognizes a state guard, preserves feasibility and revises the recognition after edits", () => {
+  const project = coldWorkspace(depthFixture);
+  const ask = (name: string, depth = 3, path = "entry.ts") => project.ask({ operation: "effects", from: `${path}#${name}`, depth }) as unknown as Effects;
+  try {
+    assert.equal(ask("run", 1).mechanism, undefined);
+    const result = ask("run");
+    assert.equal(result.mechanism?.recognized, true);
+    assert.equal(result.mechanism?.investigation.parameter, "allowed");
+    assert.deepEqual(result.effects[0].callChain?.map(site => site.path), ["entry.ts", "relay.ts"]);
+    assert.equal(result.effects[0].source.path, "state.ts");
+    assert.ok(result.metrics.cacheHits > 0);
+    assert.ok(result.scenarios.every(scenario => scenario.feasibility === "proven-within-model"));
+    assert.deepEqual(ask("impossible").effects, []);
+    assert.ok(ask("impossible").infeasible.some(item => item.expression.includes("!allowed") && item.truthy));
+    assert.equal(ask("early").scenarios.find(item => item.inputs[0].truthy === false)?.effects.length, 0);
+    assert.equal(ask("early").scenarios.find(item => item.inputs[0].truthy === true)?.exit.returnTruthy, true);
+    const caught = ask("catches").scenarios[0];
+    assert.equal(caught.handledThrows[0].path, "state.ts");
+    assert.equal(caught.exit.returnTruthy, true, "finally overrides the handler return");
+    assert.deepEqual(caught.effects.map(effect => effect.target), ["audit"]);
+    assert.equal(ask("bypass").mechanism?.investigation.finding, "contradicted");
+    for (const name of ["defaults", "binding", "reset"]) assert.notEqual(ask(name).mechanism?.recognized, true);
+    assert.ok(ask("recursive", 4, "state.ts").unknown.some(gap => gap.reason.includes("Recursive")));
+    writeFileSync(join(project.root, "state.ts"), depthFixture["state.ts"].replace("if (yes) saved = true;", ""));
+    syncRepo(project.store, project.workspace);
+    assert.deepEqual(finishIntelligence(project.store, project.workspace).analyzed, ["state.ts"]);
+    assert.equal(ask("run").mechanism, undefined);
+  } finally { project.dispose(); }
+});
+
+test("one-boundary composition substitutes inputs, routes return values, and seeks a counterexample", () => {
+  const project = coldWorkspace(effectSources);
+  const ask = (symbol: string) => project.ask({ operation: "effects", from: `src/entry.ts#${symbol}` }) as unknown as Effects;
+  try {
+    const result = scoreEffects(project.ask);
+    assert.deepEqual(result.misses, []);
+    assert.deepEqual(result.counts, { correct: effectQuestions.length, wrong: 0, abstained: 0 });
+    const composed = ask("compose"), direct = ask("inline"), renamed = ask("alternate");
+    const meanings = (report: Effects) => report.effects.map(effect => [effect.kind, effect.target, effect.certainty, report.inquiry?.finding]);
+    assert.deepEqual(meanings(composed), meanings(direct));
+    assert.deepEqual(meanings(renamed), meanings(direct));
+    assert.equal(renamed.dependencies[0].symbol, "src/storage.ts#persistReport");
+    assert.equal(composed.effects[0].source.path, "src/storage.ts");
+    assert.equal(composed.effects[0].via?.path, "src/entry.ts");
+    assert.notEqual(composed.effects[0].source.blob, composed.effects[0].via?.blob);
+    assert.deepEqual(composed.scenarios.filter(scenario => scenario.effects.length).map(scenario => scenario.inputs),
+      [[{ parameter: "allowed", truthy: true }]]);
+    const resultBranch = ask("fromReturn").scenarios.find(scenario => scenario.effects.length)!;
+    assert.equal(resultBranch.conditions.at(-1)?.returnedFrom?.path, "src/storage.ts");
+    assert.deepEqual(resultBranch.inputs, [{ parameter: "rejected", truthy: false }]);
+    for (const scenario of ask("forwarded").scenarios) assert.equal(scenario.exit.returnTruthy, scenario.inputs[0].truthy);
+    const exception = ask("explicitThrow").scenarios.find(scenario => scenario.exit.kind === "throw")!;
+    assert.equal(exception.exit.source.path, "src/storage.ts");
+    assert.equal(exception.exit.via?.path, "src/entry.ts");
+    assert.deepEqual(exception.effects, [], "explicit callee throws cut the caller path before the write");
+    const opposed = ask("opposite"), counterexample = opposed.scenarios[opposed.inquiry!.opposingScenarios[0]];
+    assert.deepEqual(counterexample.inputs, [{ parameter: "allowed", truthy: false }]);
+    assert.equal(counterexample.effects[0].target, "outside.txt");
+    assert.deepEqual(ask("state").effects.map(effect => [effect.kind, effect.certainty]).sort(),
+      [["state-read", "unconditional"], ["state-write", "conditional"]]);
+  } finally { project.dispose(); }
+});
+
+test("mutable targets, unknown prefix effects and a remaining call level block universal conclusions", () => {
+  const project = coldWorkspace({
+    "src/legacy.cts": `import { writeFileSync } from "node:fs";
+      export function save() { writeFileSync("report.txt", "text"); }`,
+    "src/actions.js": `import { writeFileSync } from "node:fs";
+      export function save() { writeFileSync("report.txt", "text"); }
+      export function replace() { save = () => false; }
+      export const relay = () => queue();
+      function queue() { writeFileSync("report.txt", "text"); }`,
+    "src/run.js": `import { writeFileSync } from "node:fs";
+      import { save, relay } from "./actions";
+      export function run(flag) { if (flag) writeFileSync("report.txt", "text"); else save(); }
+      export function deep(flag) { if (flag) writeFileSync("report.txt", "text"); else relay(); }
+      export function prefixed(flag, action) { action.run(); if (flag) writeFileSync("report.txt", "text"); }
+      export function synthetic() { if (false) writeFileSync("dead.txt", "text"); }
+      export function split(a,b,c,d,e) {
+        if (a) {}; if (b) {}; if (c) {}; if (d) {}; if (e) {}; writeFileSync("report.txt", "text");
+      }`,
+  });
+  const ask = (symbol: string) => project.ask({ operation: "effects", from: `src/run.js#${symbol}` }) as unknown as Effects;
+  try {
+    for (const name of ["run", "deep", "prefixed"]) {
+      const result = ask(name);
+      assert.equal(result.effects[0].certainty, "possible");
+      assert.equal(result.inquiry?.finding, "inconclusive");
+      assert.ok(result.unknown.length);
+    }
+    assert.ok(ask("run").unknown.some(gap => gap.reason.includes("stable resolved")));
+    assert.ok(ask("deep").unknown.some(gap => gap.reason.includes("depth")));
+    assert.deepEqual(ask("synthetic").effects, []);
+    assert.ok(ask("split").scenarios.length <= 16);
+    assert.ok(ask("split").unknown.some(gap => gap.reason.includes("Scenario budget")));
+    const legacy = project.ask({ operation: "effects", from: "src/legacy.cts#save" }) as unknown as Effects;
+    assert.deepEqual(legacy.effects, []);
+    assert.equal(legacy.unknown[0].certainty, "unknown");
+  } finally { project.dispose(); }
+});
+
+test("a callee edit updates a published caller inquiry through current indexed dependencies", () => {
+  const project = coldWorkspace(effectSources);
+  const ask = () => project.ask({ operation: "effects", from: "src/entry.ts#compose" }) as unknown as Effects & Json;
+  try {
+    const before = ask();
+    const unrelated = project.ask({ operation: "effects", from: "src/entry.ts#inline" }).effects;
+    assert.equal(before.inquiry?.finding, "supported");
+    assert.deepEqual(before.dependencies.map(item => item.symbol), ["src/storage.ts#save"]);
+    writeFileSync(join(project.root, "src", "storage.ts"), effectSources["src/storage.ts"].replace('writeFileSync("report.txt", "contents");', ""));
+    syncRepo(project.store, project.workspace);
+    assert.ok(ask().incomplete);
+    const refreshed = finishIntelligence(project.store, project.workspace);
+    assert.deepEqual(refreshed.analyzed, ["src/storage.ts"]);
+    assert.equal(refreshed.fullRelink, false);
+    const after = ask();
+    assert.deepEqual(after.effects, []);
+    assert.equal(after.inquiry, undefined);
+    assert.equal(after.source.blob, before.source.blob);
+    assert.notEqual(after.dependencies[0].source.blob, before.dependencies[0].source.blob);
+    assert.equal(after.freshness, "current");
+    assert.deepEqual(project.ask({ operation: "effects", from: "src/entry.ts#inline" }).effects, unrelated);
+    assert.equal(project.store.all("SELECT 1 FROM entities WHERE workspace_id=? AND extractor_key IS NULL", project.workspace).length, 0);
+  } finally { project.dispose(); }
+});
+
+test("conditional outcome questions distinguish explicit exits, calls, unknowns and source variants", () => {
+  const result = evaluateOutcomes();
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(result.totals.outcomes, { correct: result.questions, wrong: 0, abstained: 0 });
+});
+
+test("conditional analysis bounds forks and preserves occurrence identity", () => {
+  const analysis = analyzeSource("src/reports.ts", `import { writeFileSync } from "node:fs";
+    function twoSites(a: boolean) { if (a) writeFileSync("a", "a"); else writeFileSync("b", "b"); }
+    function many(a: boolean) { ${"if (a) one(); else two(); ".repeat(12)}return; }
+    function unsupported(a: boolean) { if (a) return; using handle = acquire(); return; }
+    function long(a: boolean) { ${"work(); ".repeat(70)}if (a) return; }
+    function* generator(a: boolean) { if (a) return; yield 1; }
+    function quoted(a: boolean) { if (a) return { password: "fixture" }; }
+    function large(a: boolean) { if (a) return "${"x".repeat(4_096)}"; }
+  `);
+  const outcomes = (name: string) => analysis.symbols.find(symbol => symbol.name === name)?.conditionalOutcomes;
+  assert.deepEqual(outcomes("twoSites")?.map(path => path.calls.map(call => [call.expression, call.effects[0]?.type])),
+    [[['writeFileSync("a", "a")', "fs-write"]], [['writeFileSync("b", "b")', "fs-write"]]]);
+  assert.ok(outcomes("many")!.length <= 8);
+  assert.ok(outcomes("many")!.some(path => path.exit.reason?.includes("Branch budget")));
+  assert.ok(outcomes("unsupported")!.some(path => path.exit.kind === "unknown"));
+  assert.equal(outcomes("long")?.[0]?.callListingLimited, true);
+  assert.match(outcomes("long")![0].exit.reason!, /Statement or nesting budget/);
+  assert.equal(outcomes("generator"), undefined);
+  assert.equal(outcomes("quoted")?.[0].exit.expression, "{ password: [redacted credential] }");
+  assert.equal(outcomes("large")?.[0].exit.expression, "[expression exceeds excerpt limit]");
+  const malformed = analyzeSource("src/broken.ts", "function broken(a: boolean) { if (a) return ; else return ( }");
+  assert.equal(malformed.symbols.find(symbol => symbol.name === "broken")?.conditionalOutcomes, undefined);
+});
+
+test("conditional evidence refreshes atomically, stays readable by blob and survives restart", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sembrel-outcomes-")), database = join(directory, "outcomes.sqlite");
+  const project = coldWorkspace(outcomeSources, database);
+  const from = "src/copy.ts#copy", key = { operation: "outcomes", from } as const;
+  let closed = false;
+  try {
+    const previous = project.ask(key);
+    const other = project.ask({ operation: "outcomes", from: "src/renamed.ts#deliver" });
+    const priorSource = previous.source as { path: string; line: number; blob: string };
+    assert.ok(previous.sourceRevision);
+    assert.equal(previous.freshness, "current");
+    assert.deepEqual((project.ask({ operation: "path", from, includeOutcomes: true }).conditionalOutcomes as Json).outcomes, previous.outcomes);
+    writeFileSync(join(project.root, "src", "copy.ts"), outcomeSources["src/archive.ts"]);
+    syncRepo(project.store, project.workspace);
+    assert.equal(project.ask(key).outcomes, undefined, "queued generation exposes no conditional paths");
+    assert.deepEqual(finishIntelligence(project.store, project.workspace).analyzed, ["src/copy.ts"]);
+    const current = project.ask(key);
+    assert.notEqual(current.sourceRevision, previous.sourceRevision);
+    assert.notDeepEqual(current.outcomes, previous.outcomes);
+    assert.deepEqual(project.ask({ operation: "outcomes", from: "src/renamed.ts#deliver" }).outcomes, other.outcomes);
+    assert.equal(retainedEvidence(project.store, project.workspace, priorSource.blob), outcomeSources["src/copy.ts"]);
+    assert.equal(project.store.all("SELECT 1 FROM entities WHERE workspace_id=? AND extractor_key IS NULL", project.workspace).length, 0);
+    project.store.close();
+    closed = true;
+    const reopened = new Store(database);
+    try { assert.deepEqual(inspectIntelligence(reopened, project.workspace, key), current); }
+    finally { reopened.close(); }
+  } finally {
+    if (!closed) project.store.close();
+    rmSync(project.root, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test("SQL effects need a statement shape, not just a leading keyword", () => {
   assert.deepEqual(sqlEffects("INSERT OR REPLACE INTO jobs (id) SELECT id FROM queue"), [{ type: "db-write", target: "jobs" }, { type: "db-read", target: "queue" }]);
@@ -193,6 +410,12 @@ test("read-only MCP agents get intrinsic intelligence and no mutation tools", as
     assert.ok(JSON.stringify(overview).length < 12_000, "the compact overview stays small");
     const path = await call({ operation: "path", from: "POST /berths" });
     assert.ok((path.authorization as { detail: string }[]).some(item => item.detail.includes("requireRole")));
+    const outcomes = await call({ operation: "outcomes", from: "src/auth/sessions.ts#requireSession" });
+    assert.ok((outcomes.outcomes as unknown[]).length > 1);
+    assert.equal(outcomes.approved, false);
+    const effects = await call({ operation: "effects", from: "src/auth/sessions.ts#requireSession" });
+    assert.equal(effects.approved, false);
+    assert.equal(effects.scope, "function-and-one-resolved-call-depth");
     const invalid = await client.callTool({ name: "inspect_intelligence", arguments: { query: { operation: "path", from: "x", steps: 100_000 } } });
     assert.equal(invalid.isError, true, "budgets are validated");
     const briefing = JSON.parse(((await client.callTool({ name: "get_project_briefing", arguments: {} })).content as { text: string }[])[0].text) as Json;

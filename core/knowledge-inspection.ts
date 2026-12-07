@@ -10,6 +10,7 @@ import { evidenceOnly, kinds } from "./model.ts";
 import type { Entity, Source } from "./model.ts";
 import { reviewKinds, reviewRecord } from "./review-records.ts";
 import { evidenceSource, retainedEvidence } from "./service.ts";
+import { redactSource } from "./source-redaction.ts";
 import type { Store } from "./store.ts";
 
 const id = z.string().min(1).max(100);
@@ -100,10 +101,7 @@ function sourceText(store: Store, workspace: string, source: Source) {
     text = readBlobs(project.repo, [{ path, blob: source.blob, size }]).get(source.blob);
   }
   if (text == null || Buffer.byteLength(text) > maxSourceBytes) throw new Error("Published content is unavailable or exceeds the analysis limit.");
-  return text
-    .replace(/-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----/g, match => match.split("\n").map(() => "[redacted private key]").join("\n"))
-    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{24,}|github_pat_[A-Za-z0-9_]{24,}|AKIA[A-Z0-9]{16}|sembrel_[A-Za-z0-9_-]{36,})\b/g, "[redacted credential]")
-    .replace(/((?:api[_-]?key|client[_-]?secret|password|access[_-]?token)\s*[:=]\s*)(["'`])[^"'\r\n`]+\2/gi, "$1[redacted credential]");
+  return redactSource(text);
 }
 
 function currentSource(store: Store, workspace: string, path: string, line = 1) {

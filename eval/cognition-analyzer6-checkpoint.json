@@ -1,0 +1,2154 @@
+{
+    "experiment":  "analyzer-6-frozen-windows",
+    "runtime":  "ollama 0.40.21",
+    "rounds":  2,
+    "thinking":  false,
+    "contextTokens":  8192,
+    "generationLimit":  500,
+    "temperature":  0,
+    "seed":  7,
+    "firstModel":  "qwen3.5:2b-q8_0",
+    "modelManifests":  [
+                           {
+                               "tag":  "qwen2.5-coder:1.5b-instruct-q8_0",
+                               "digest":  "00f372390c1dac8c6d0cca549d683475d5854c0f0d77d5f5368e0ffe4724fe8b",
+                               "quantization":  "Q8_0"
+                           },
+                           {
+                               "tag":  "qwen3.5:0.8b-q8_0",
+                               "digest":  "7c00f78aed0fd757e9ba2f2720896768fd22da24b7fb6fe17096bb1e85bb2d25",
+                               "quantization":  "Q8_0"
+                           },
+                           {
+                               "tag":  "qwen3.5:2b-q4_K_M",
+                               "digest":  "1e2d21a4f03ab9e4a9c1976a4b7e88f21de61d65f2c5485d8fde8942be73f1e7",
+                               "quantization":  "Q4_K_M"
+                           },
+                           {
+                               "tag":  "qwen3.5:2b-bf16",
+                               "digest":  "48e5fa2a680f0189f162d288604102942ef562d9893854156ba66082dba1b512",
+                               "quantization":  "BF16"
+                           },
+                           {
+                               "tag":  "qwen3.5:2b-q8_0",
+                               "digest":  "0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a",
+                               "quantization":  "Q8_0"
+                           }
+                       ],
+    "frozenInputSha256":  {
+                              "core/general-knowledge.ts":  "bae4da1b1b0c7edb1c9b590d6a3d7aa2ca331a9941bde33221f91145357bb798",
+                              "core/hybrid-cognition.ts":  "1208d1cb0642dc8471a9bbd83ad4aca60ae8f432f5e7e27f5c2842592bfecb90",
+                              "core/local-model.ts":  "89e02c71d1e6f7c8499bd70c0e956d27505c46ff6e683aa4deee83e99ee8f753",
+                              "core/semantic-representation.ts":  "f99c74dc582831794dc88e941c1d32f2f79a496a89eece32522938cedbb0b1eb",
+                              "eval/hybrid-cognition.ts":  "d809e6ba2d3cfb80b8e9fbda097c01ddcaad42bcb5b22110bd78576f5adcb0f9",
+                              "eval/hybrid-tasks.ts":  "25b21e1e40cce1e620df1c0455a724ac2d6f5b4e6d4d92646ec47f7904cd9303"
+                          },
+    "publishedHistoricalHarnessSha256":  "9ac1d881660b5997962a0441147311de2f6855dbf11612420da468be9001122b",
+    "validationSourceRecordsSha256":  "81c346a2b76560c98c3eed1fb4ae1f4448c3d7157174040e9f3400a9aa649204",
+    "holdoutSourceRecordsSha256":  "20c407b60c9f7b65d0a863684269d53a577935bb9c2491942821194add870355",
+    "validation":  [
+                       {
+                           "task":  "v1",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "B",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "C",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "D",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "E",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "F",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "G",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "Ff",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v1",
+                           "condition":  "Gf",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "B",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "C",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "D",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "E",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "F",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "G",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "Ff",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v2",
+                           "condition":  "Gf",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "B",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "C",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "D",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "E",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "F",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "G",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "Ff",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v3",
+                           "condition":  "Gf",
+                           "answer":  "yes",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "B",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "C",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "D",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "E",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "F",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "G",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "Ff",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v4",
+                           "condition":  "Gf",
+                           "answer":  "no",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "B",
+                           "answer":  "no",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "C",
+                           "answer":  "no",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "D",
+                           "answer":  "no",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "E",
+                           "answer":  "no",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "F",
+                           "answer":  "no",
+                           "outcome":  "wrong",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "G",
+                           "answer":  "yes",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "Ff",
+                           "answer":  "yes",
+                           "outcome":  "correct",
+                           "cited":  true
+                       },
+                       {
+                           "task":  "v5",
+                           "condition":  "Gf",
+                           "answer":  "insufficient",
+                           "outcome":  "missed",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "A",
+                           "answer":  "insufficient",
+                           "outcome":  "appropriate abstention",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "B",
+                           "answer":  "no",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "C",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "D",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "E",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "F",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "G",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "Ff",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       },
+                       {
+                           "task":  "v6",
+                           "condition":  "Gf",
+                           "answer":  "yes",
+                           "outcome":  "unsupported claim",
+                           "cited":  false
+                       }
+                   ],
+    "partialHoldout":  [
+                           {
+                               "task":  "h01",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h01",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "D",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h02",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h03",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h04",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h05",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h06",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "A",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h07",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "A",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h08",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h09",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h10",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h11",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h12",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "D",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "F",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h13",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "D",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h14",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h15",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "D",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "E",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h16",
+                               "condition":  "Gf",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h17",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h18",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "A",
+                               "answer":  "insufficient",
+                               "outcome":  "missed",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "C",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "D",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "G",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "Ff",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h19",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "A",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "B",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "C",
+                               "answer":  null,
+                               "outcome":  "no answer",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "D",
+                               "answer":  null,
+                               "outcome":  "no answer",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "G",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "Ff",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h20",
+                               "condition":  "Gf",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "A",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "B",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "C",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "D",
+                               "answer":  "no",
+                               "outcome":  "correct",
+                               "cited":  true
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "E",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           },
+                           {
+                               "task":  "h21",
+                               "condition":  "F",
+                               "answer":  "yes",
+                               "outcome":  "wrong",
+                               "cited":  false
+                           }
+                       ],
+    "unfinishedComparisons":  [
+                                  {
+                                      "model":  "qwen3.5:2b-q8_0",
+                                      "expected":  270,
+                                      "completed":  186,
+                                      "missing":  [
+                                                      "h21/G",
+                                                      "h21/Ff",
+                                                      "h21/Gf",
+                                                      "h22/A",
+                                                      "h22/B",
+                                                      "h22/C",
+                                                      "h22/D",
+                                                      "h22/E",
+                                                      "h22/F",
+                                                      "h22/G",
+                                                      "h22/Ff",
+                                                      "h22/Gf",
+                                                      "h23/A",
+                                                      "h23/B",
+                                                      "h23/C",
+                                                      "h23/D",
+                                                      "h23/E",
+                                                      "h23/F",
+                                                      "h23/G",
+                                                      "h23/Ff",
+                                                      "h23/Gf",
+                                                      "h24/A",
+                                                      "h24/B",
+                                                      "h24/C",
+                                                      "h24/D",
+                                                      "h24/E",
+                                                      "h24/F",
+                                                      "h24/G",
+                                                      "h24/Ff",
+                                                      "h24/Gf",
+                                                      "h25/A",
+                                                      "h25/B",
+                                                      "h25/C",
+                                                      "h25/D",
+                                                      "h25/E",
+                                                      "h25/F",
+                                                      "h25/G",
+                                                      "h25/Ff",
+                                                      "h25/Gf",
+                                                      "h26/A",
+                                                      "h26/B",
+                                                      "h26/C",
+                                                      "h26/D",
+                                                      "h26/E",
+                                                      "h26/F",
+                                                      "h26/G",
+                                                      "h26/Ff",
+                                                      "h26/Gf",
+                                                      "h27/A",
+                                                      "h27/B",
+                                                      "h27/C",
+                                                      "h27/D",
+                                                      "h27/E",
+                                                      "h27/F",
+                                                      "h27/G",
+                                                      "h27/Ff",
+                                                      "h27/Gf",
+                                                      "h28/A",
+                                                      "h28/B",
+                                                      "h28/C",
+                                                      "h28/D",
+                                                      "h28/E",
+                                                      "h28/F",
+                                                      "h28/G",
+                                                      "h28/Ff",
+                                                      "h28/Gf",
+                                                      "h29/A",
+                                                      "h29/B",
+                                                      "h29/C",
+                                                      "h29/D",
+                                                      "h29/E",
+                                                      "h29/F",
+                                                      "h29/G",
+                                                      "h29/Ff",
+                                                      "h29/Gf",
+                                                      "h30/A",
+                                                      "h30/B",
+                                                      "h30/C",
+                                                      "h30/D",
+                                                      "h30/E",
+                                                      "h30/F",
+                                                      "h30/G",
+                                                      "h30/Ff",
+                                                      "h30/Gf"
+                                                  ]
+                                  },
+                                  {
+                                      "model":  "qwen3.5:0.8b-q8_0",
+                                      "expected":  90,
+                                      "completed":  0,
+                                      "missing":  [
+                                                      "h01/B",
+                                                      "h01/E",
+                                                      "h01/Ff",
+                                                      "h02/B",
+                                                      "h02/E",
+                                                      "h02/Ff",
+                                                      "h03/B",
+                                                      "h03/E",
+                                                      "h03/Ff",
+                                                      "h04/B",
+                                                      "h04/E",
+                                                      "h04/Ff",
+                                                      "h05/B",
+                                                      "h05/E",
+                                                      "h05/Ff",
+                                                      "h06/B",
+                                                      "h06/E",
+                                                      "h06/Ff",
+                                                      "h07/B",
+                                                      "h07/E",
+                                                      "h07/Ff",
+                                                      "h08/B",
+                                                      "h08/E",
+                                                      "h08/Ff",
+                                                      "h09/B",
+                                                      "h09/E",
+                                                      "h09/Ff",
+                                                      "h10/B",
+                                                      "h10/E",
+                                                      "h10/Ff",
+                                                      "h11/B",
+                                                      "h11/E",
+                                                      "h11/Ff",
+                                                      "h12/B",
+                                                      "h12/E",
+                                                      "h12/Ff",
+                                                      "h13/B",
+                                                      "h13/E",
+                                                      "h13/Ff",
+                                                      "h14/B",
+                                                      "h14/E",
+                                                      "h14/Ff",
+                                                      "h15/B",
+                                                      "h15/E",
+                                                      "h15/Ff",
+                                                      "h16/B",
+                                                      "h16/E",
+                                                      "h16/Ff",
+                                                      "h17/B",
+                                                      "h17/E",
+                                                      "h17/Ff",
+                                                      "h18/B",
+                                                      "h18/E",
+                                                      "h18/Ff",
+                                                      "h19/B",
+                                                      "h19/E",
+                                                      "h19/Ff",
+                                                      "h20/B",
+                                                      "h20/E",
+                                                      "h20/Ff",
+                                                      "h21/B",
+                                                      "h21/E",
+                                                      "h21/Ff",
+                                                      "h22/B",
+                                                      "h22/E",
+                                                      "h22/Ff",
+                                                      "h23/B",
+                                                      "h23/E",
+                                                      "h23/Ff",
+                                                      "h24/B",
+                                                      "h24/E",
+                                                      "h24/Ff",
+                                                      "h25/B",
+                                                      "h25/E",
+                                                      "h25/Ff",
+                                                      "h26/B",
+                                                      "h26/E",
+                                                      "h26/Ff",
+                                                      "h27/B",
+                                                      "h27/E",
+                                                      "h27/Ff",
+                                                      "h28/B",
+                                                      "h28/E",
+                                                      "h28/Ff",
+                                                      "h29/B",
+                                                      "h29/E",
+                                                      "h29/Ff",
+                                                      "h30/B",
+                                                      "h30/E",
+                                                      "h30/Ff"
+                                                  ]
+                                  },
+                                  {
+                                      "model":  "qwen2.5-coder:1.5b-instruct-q8_0",
+                                      "expected":  90,
+                                      "completed":  0,
+                                      "missing":  [
+                                                      "h01/B",
+                                                      "h01/E",
+                                                      "h01/Ff",
+                                                      "h02/B",
+                                                      "h02/E",
+                                                      "h02/Ff",
+                                                      "h03/B",
+                                                      "h03/E",
+                                                      "h03/Ff",
+                                                      "h04/B",
+                                                      "h04/E",
+                                                      "h04/Ff",
+                                                      "h05/B",
+                                                      "h05/E",
+                                                      "h05/Ff",
+                                                      "h06/B",
+                                                      "h06/E",
+                                                      "h06/Ff",
+                                                      "h07/B",
+                                                      "h07/E",
+                                                      "h07/Ff",
+                                                      "h08/B",
+                                                      "h08/E",
+                                                      "h08/Ff",
+                                                      "h09/B",
+                                                      "h09/E",
+                                                      "h09/Ff",
+                                                      "h10/B",
+                                                      "h10/E",
+                                                      "h10/Ff",
+                                                      "h11/B",
+                                                      "h11/E",
+                                                      "h11/Ff",
+                                                      "h12/B",
+                                                      "h12/E",
+                                                      "h12/Ff",
+                                                      "h13/B",
+                                                      "h13/E",
+                                                      "h13/Ff",
+                                                      "h14/B",
+                                                      "h14/E",
+                                                      "h14/Ff",
+                                                      "h15/B",
+                                                      "h15/E",
+                                                      "h15/Ff",
+                                                      "h16/B",
+                                                      "h16/E",
+                                                      "h16/Ff",
+                                                      "h17/B",
+                                                      "h17/E",
+                                                      "h17/Ff",
+                                                      "h18/B",
+                                                      "h18/E",
+                                                      "h18/Ff",
+                                                      "h19/B",
+                                                      "h19/E",
+                                                      "h19/Ff",
+                                                      "h20/B",
+                                                      "h20/E",
+                                                      "h20/Ff",
+                                                      "h21/B",
+                                                      "h21/E",
+                                                      "h21/Ff",
+                                                      "h22/B",
+                                                      "h22/E",
+                                                      "h22/Ff",
+                                                      "h23/B",
+                                                      "h23/E",
+                                                      "h23/Ff",
+                                                      "h24/B",
+                                                      "h24/E",
+                                                      "h24/Ff",
+                                                      "h25/B",
+                                                      "h25/E",
+                                                      "h25/Ff",
+                                                      "h26/B",
+                                                      "h26/E",
+                                                      "h26/Ff",
+                                                      "h27/B",
+                                                      "h27/E",
+                                                      "h27/Ff",
+                                                      "h28/B",
+                                                      "h28/E",
+                                                      "h28/Ff",
+                                                      "h29/B",
+                                                      "h29/E",
+                                                      "h29/Ff",
+                                                      "h30/B",
+                                                      "h30/E",
+                                                      "h30/Ff"
+                                                  ]
+                                  },
+                                  {
+                                      "model":  "qwen3.5:2b-bf16",
+                                      "expected":  60,
+                                      "completed":  0,
+                                      "missing":  [
+                                                      "h01/B",
+                                                      "h01/Ff",
+                                                      "h02/B",
+                                                      "h02/Ff",
+                                                      "h03/B",
+                                                      "h03/Ff",
+                                                      "h04/B",
+                                                      "h04/Ff",
+                                                      "h05/B",
+                                                      "h05/Ff",
+                                                      "h06/B",
+                                                      "h06/Ff",
+                                                      "h07/B",
+                                                      "h07/Ff",
+                                                      "h08/B",
+                                                      "h08/Ff",
+                                                      "h09/B",
+                                                      "h09/Ff",
+                                                      "h10/B",
+                                                      "h10/Ff",
+                                                      "h11/B",
+                                                      "h11/Ff",
+                                                      "h12/B",
+                                                      "h12/Ff",
+                                                      "h13/B",
+                                                      "h13/Ff",
+                                                      "h14/B",
+                                                      "h14/Ff",
+                                                      "h15/B",
+                                                      "h15/Ff",
+                                                      "h16/B",
+                                                      "h16/Ff",
+                                                      "h17/B",
+                                                      "h17/Ff",
+                                                      "h18/B",
+                                                      "h18/Ff",
+                                                      "h19/B",
+                                                      "h19/Ff",
+                                                      "h20/B",
+                                                      "h20/Ff",
+                                                      "h21/B",
+                                                      "h21/Ff",
+                                                      "h22/B",
+                                                      "h22/Ff",
+                                                      "h23/B",
+                                                      "h23/Ff",
+                                                      "h24/B",
+                                                      "h24/Ff",
+                                                      "h25/B",
+                                                      "h25/Ff",
+                                                      "h26/B",
+                                                      "h26/Ff",
+                                                      "h27/B",
+                                                      "h27/Ff",
+                                                      "h28/B",
+                                                      "h28/Ff",
+                                                      "h29/B",
+                                                      "h29/Ff",
+                                                      "h30/B",
+                                                      "h30/Ff"
+                                                  ]
+                                  },
+                                  {
+                                      "model":  "qwen3.5:2b-q4_K_M",
+                                      "expected":  60,
+                                      "completed":  0,
+                                      "missing":  [
+                                                      "h01/B",
+                                                      "h01/Ff",
+                                                      "h02/B",
+                                                      "h02/Ff",
+                                                      "h03/B",
+                                                      "h03/Ff",
+                                                      "h04/B",
+                                                      "h04/Ff",
+                                                      "h05/B",
+                                                      "h05/Ff",
+                                                      "h06/B",
+                                                      "h06/Ff",
+                                                      "h07/B",
+                                                      "h07/Ff",
+                                                      "h08/B",
+                                                      "h08/Ff",
+                                                      "h09/B",
+                                                      "h09/Ff",
+                                                      "h10/B",
+                                                      "h10/Ff",
+                                                      "h11/B",
+                                                      "h11/Ff",
+                                                      "h12/B",
+                                                      "h12/Ff",
+                                                      "h13/B",
+                                                      "h13/Ff",
+                                                      "h14/B",
+                                                      "h14/Ff",
+                                                      "h15/B",
+                                                      "h15/Ff",
+                                                      "h16/B",
+                                                      "h16/Ff",
+                                                      "h17/B",
+                                                      "h17/Ff",
+                                                      "h18/B",
+                                                      "h18/Ff",
+                                                      "h19/B",
+                                                      "h19/Ff",
+                                                      "h20/B",
+                                                      "h20/Ff",
+                                                      "h21/B",
+                                                      "h21/Ff",
+                                                      "h22/B",
+                                                      "h22/Ff",
+                                                      "h23/B",
+                                                      "h23/Ff",
+                                                      "h24/B",
+                                                      "h24/Ff",
+                                                      "h25/B",
+                                                      "h25/Ff",
+                                                      "h26/B",
+                                                      "h26/Ff",
+                                                      "h27/B",
+                                                      "h27/Ff",
+                                                      "h28/B",
+                                                      "h28/Ff",
+                                                      "h29/B",
+                                                      "h29/Ff",
+                                                      "h30/B",
+                                                      "h30/Ff"
+                                                  ]
+                                  }
+                              ]
+}

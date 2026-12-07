@@ -1,12 +1,16 @@
 import ts from "typescript";
 import { isTestPath } from "./model.ts";
+import { conditionalOutcomes } from "./conditional-outcomes.ts";
+import type { ConditionalOutcome } from "./conditional-outcomes.ts";
+import { buildEffectProgram, effectModule } from "./effect-program.ts";
+import type { EffectProgram } from "./effect-program.ts";
 
 /**
  * Per-file symbol and behaviour analysis for TypeScript and JavaScript. It parses one file with the TypeScript parser
  * and never resolves modules, reads other files or runs repository code, so its result depends only on the file's
  * bytes and `analyzerVersion` and can be cached by blob. Cross-file resolution happens in `intelligence.ts`.
  */
-export const analyzerVersion = 2;
+export const analyzerVersion = 5;
 
 /** direct: read from syntax or an import-bound API. derived: follows from direct facts. heuristic: naming or shape. */
 export type Basis = "direct" | "derived" | "heuristic";
@@ -35,6 +39,8 @@ export interface SymbolInfo {
   extends?: string[]; implements?: string[]; members?: string[]; fields?: Record<string, string>;
   calls: CallSite[]; facts: Fact[]; flows?: { param: string; to: string; line: number }[];
   branches?: number; exits?: number; jsx?: boolean; hooks?: string[]; assertions?: number; truncated?: boolean;
+  conditionalOutcomes?: ConditionalOutcome[];
+  effectProgram?: EffectProgram;
   /** Method calls on untyped parameters or locals, which cannot be tied to a declaration. */
   untyped?: number;
 }
@@ -158,6 +164,8 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
   const moduleOf = (root: string) => bindings.get(root)?.specifier ?? "";
   const imports = (pattern: RegExp) => result.imports.some(item => pattern.test(item.specifier));
   const testFile = isTestPath(path) || /\.(?:test|spec)\.|(?:^|\/)tests?\//.test(path);
+  const recoveredSyntax = Boolean((file as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length);
+  const effectBindings = recoveredSyntax ? undefined : effectModule(file);
   let fileNodes = 0;
 
   const doc = (node: ts.Node) => {
@@ -204,11 +212,18 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
     }
     let nodes = 0, branches = 0, exits = 0;
     const handled = new Set<ts.Node>();
+    let factsAt: WeakMap<ts.Node, Fact[]> | undefined;
     const fact = (type: FactType, node: ts.Node, detail: string, basis: Basis, conditional: boolean, extra: Partial<Fact> = {}) => {
       const at = line(node);
       if (owner.facts.length >= maxFacts) { owner.truncated = true; return; }
-      if (owner.facts.some(item => item.type === type && item.line === at && item.target === extra.target)) return;
-      owner.facts.push({ type, detail: clip(detail, 140), line: at, basis, conditional, ...extra });
+      const item = { type, detail: clip(detail, 140), line: at, basis, conditional, ...extra };
+      // Keep occurrence identity for conditional outcomes, even when the legacy view deduplicates on a line.
+      if (fn && ts.isCallExpression(node)) {
+        factsAt ??= new WeakMap();
+        const facts = factsAt.get(node);
+        if (facts) facts.push(item); else factsAt.set(node, [item]);
+      }
+      if (!owner.facts.some(item => item.type === type && item.line === at && item.target === extra.target)) owner.facts.push(item);
     };
     const exitOf = (statement: ts.Statement): ts.ThrowStatement | ts.ReturnStatement | undefined => {
       const last = ts.isBlock(statement) ? (statement.statements.length <= 3 ? statement.statements.at(-1) : undefined) : statement;
@@ -388,6 +403,13 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
     visit(body, false, 0);
     if (branches) owner.branches = branches;
     if (exits) owner.exits = exits;
+    if (fn && effectBindings && !owner.truncated) {
+      owner.effectProgram = buildEffectProgram(file, fn, owner.name, effectBindings, line);
+    }
+    if (branches && fn && ts.isBlock(body) && !owner.truncated && !recoveredSyntax && !("asteriskToken" in fn && fn.asteriskToken)) {
+      const outcomes = conditionalOutcomes(file, body, line, unwrap, factsAt);
+      if (outcomes.some(path => path.conditions.length || path.exit.kind === "unknown")) owner.conditionalOutcomes = outcomes;
+    }
     if (owner.truncated) limit(`Analysis of ${owner.name} stopped at its node budget.`);
   }
 

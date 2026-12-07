@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { functionOutcomes } from "../core/intelligence-synthesis.ts";
+import type { composeEffects } from "../core/effect-composition.ts";
 import { request } from "./request.ts";
 import { Bone, BoneText, Problem, Skeleton, SkeletonRows } from "./loading-ui.tsx";
 
@@ -30,6 +32,8 @@ type Step = { depth: number; kind: string; symbol: string; detail: string; sourc
 type Trace = {
   generation: number; entryPoint: { name: string; type: string; inference: string } | null; systems: string[]; steps: Step[];
   ordering: string; truncated: boolean; alternatives: string[]; startSelection?: string;
+  conditionalOutcomes?: ReturnType<typeof functionOutcomes>;
+  composedEffects?: ReturnType<typeof composeEffects>;
 };
 
 const at = (source: Evidence) => `${source.path}:${source.line}`;
@@ -66,6 +70,92 @@ function Section<T>({ title, items, limit = 5, children }: { title: string; item
     <ul className="understanding-list">{(all ? items : items.slice(0, limit)).map((item, index) => <li key={index}>{children(item)}</li>)}</ul>
     {items.length > limit && <button type="button" className="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${items.length}`}</button>}
   </section>;
+}
+
+function FunctionOutcomes({ workspace, summary }: { workspace: string; summary: ReturnType<typeof functionOutcomes> }) {
+  const exitLabels = { return: "Returns", throw: "Throws", fallthrough: "Reaches the end of the body", unknown: "Outcome unresolved" };
+  return <section className="understanding-section understanding-outcomes" aria-label="Conditional outcomes">
+    <h3>Conditional outcomes</h3>
+    <p className="mono">{summary.symbol}</p>
+    {!summary.unavailable && <p className="page-meta">{summary.assumptions}</p>}
+    {summary.unavailable ? <><p>{summary.unavailable}</p><SourceExcerpt workspace={workspace} source={summary.source} /></> :
+      <ul className="understanding-list">{summary.outcomes.map(({ conditions, calls, callListingLimited, exit, inference }, index) =>
+        <li key={index}>
+          <strong>{exitLabels[exit.kind]}</strong> {exit.expression && <code className="mono">{exit.expression}</code>} <Tag>{inference}</Tag>
+          {exit.reason && <p>{exit.reason}</p>}
+          <SourceExcerpt workspace={workspace} source={exit.source} />
+          {conditions.length > 0 && <ul>{conditions.map(({ expression, truthy, source }, condition) =>
+            <li key={condition}><code className="mono">{expression}</code> is {truthy ? "truthy" : "falsy"}
+              <SourceExcerpt workspace={workspace} source={source} /></li>)}</ul>}
+          {calls.length > 0 && <><p className="page-meta">Direct call sites</p><ul>{calls.map(({ expression, effects, source }, call) =>
+            <li key={call}><code className="mono">{expression}</code>
+              {effects.map(({ type, detail, inference }, effect) =>
+                <p key={effect}>{detail} <Tag>{type}</Tag> <Tag>{inference}</Tag></p>)}
+              <SourceExcerpt workspace={workspace} source={source} /></li>)}</ul></>}
+          {callListingLimited && <p className="page-meta">Call listing reached its analysis budget.</p>}
+        </li>)}</ul>}
+  </section>;
+}
+
+type Effects = ReturnType<typeof composeEffects>;
+const effectLabels = { "fs-read": "Filesystem read", "fs-write": "Filesystem write", "state-read": "Module state read",
+  "state-write": "Module state write", "resource-acquire": "Resource acquisition", "resource-release": "Resource release" };
+
+function EffectScenario({ workspace, scenario, kind }: { workspace: string; scenario: Effects["scenarios"][number]; kind?: keyof typeof effectLabels }) {
+  const inputs = scenario.inputs.filter(input => !scenario.conditions.some(condition =>
+    condition.expression === input.parameter && condition.truthy === input.truthy && !condition.via));
+  return <li>
+    {inputs.length > 0 && <p>{inputs.map(input => `${input.parameter} is ${input.truthy ? "truthy" : "falsy"}`).join(", ")}</p>}
+    {scenario.feasibility !== "proven-within-model" && <Tag>{scenario.feasibility === "potential" ? "Potentially feasible" : "Feasibility unknown"}</Tag>}
+    {scenario.conditions.map((condition, index) => <div key={index}>
+      <code className="mono">{condition.expression}</code> is {condition.truthy ? "truthy" : "falsy"}
+      <SourceExcerpt workspace={workspace} source={condition.source} />
+      {condition.returnedFrom && <><p className="page-meta">Callee return</p><SourceExcerpt workspace={workspace} source={condition.returnedFrom} /></>}
+    </div>)}
+    {scenario.effects.filter(effect => !kind || effect.kind === kind).map((effect, index) => <div key={index}>
+      {effectLabels[effect.kind]} {effect.target && <code className="mono">{effect.target}</code>}
+      <SourceExcerpt workspace={workspace} source={effect.source} />
+    </div>)}
+    {scenario.unknown.map((gap, index) => <div key={index}>{gap.reason}<SourceExcerpt workspace={workspace} source={gap.source} /></div>)}
+    <p className="page-meta">Exit · {scenario.exit.kind}{scenario.exit.returnTruthy === undefined ? "" : scenario.exit.returnTruthy ? " · truthy" : " · falsy"}</p>
+    <SourceExcerpt workspace={workspace} source={scenario.exit.source} />
+    {scenario.exit.returnedFrom && <SourceExcerpt workspace={workspace} source={scenario.exit.returnedFrom} />}
+  </li>;
+}
+
+function EffectInquiry({ workspace, summary }: { workspace: string; summary: Effects }) {
+  const inquiry = summary.mechanism?.investigation ?? summary.inquiry;
+  const groups: [string, number[]][] = inquiry ? [
+    ["Supporting scenarios", inquiry.supportingScenarios], ["Opposing scenarios", inquiry.opposingScenarios], ["Unresolved scenarios", inquiry.unresolvedScenarios],
+  ] : [];
+  return <div className="understanding-effects">
+    <Section title="Composed effects" items={summary.effects} limit={4}>{effect => <>
+      <strong>{effectLabels[effect.kind]}</strong> {effect.target && <code className="mono">{effect.target}</code>} <Tag>{effect.certainty}</Tag>
+      <SourceExcerpt workspace={workspace} source={effect.source} />
+      {effect.callChain?.length ? <><p className="page-meta">Call sites</p>{effect.callChain.map((site, index) =>
+        <SourceExcerpt key={index} workspace={workspace} source={site} />)}</> : null}
+    </>}</Section>
+    {!inquiry && summary.scenarios.length > 0 && (summary.effects.length > 0 || summary.dependencies.length > 0) &&
+      <details className="understanding-inquiry"><summary>Effect scenarios</summary>
+        <ul className="understanding-list">{summary.scenarios.map((scenario, index) =>
+          <EffectScenario key={index} workspace={workspace} scenario={scenario} />)}</ul>
+      </details>}
+    {inquiry && <section className="understanding-section" aria-label="Source inquiry">
+      <h3>Source inquiry</h3>
+      {summary.mechanism?.recognized && <div><strong>Guarded mutation</strong> <code className="mono">{summary.mechanism.target}</code>
+        <SourceExcerpt workspace={workspace} source={summary.mechanism.investigation.observation.source} /></div>}
+      <p>{inquiry.question} <Tag>{inquiry.finding}</Tag></p>
+      {groups.filter(([, indices]) => indices.length).map(([label, indices]) => <details key={label} className="understanding-inquiry">
+        <summary>{label}</summary>
+        <ul className="understanding-list">{indices.map(index =>
+          <EffectScenario key={index} workspace={workspace} scenario={summary.scenarios[index]} kind={inquiry.effect} />)}</ul>
+      </details>)}
+    </section>}
+    <Section title="Unresolved effects" items={summary.unknown} limit={3}>{item => <>
+      {item.reason} <Tag>{item.certainty}</Tag><SourceExcerpt workspace={workspace} source={item.source} />
+    </>}</Section>
+    {(summary.effects.length > 0 || inquiry) && <p className="page-meta">{summary.assumptions}</p>}
+  </div>;
 }
 
 export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; canAdmin: boolean }) {
@@ -122,7 +212,8 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
     if (!from.trim()) return;
     setQuestion(from); setBusy(true); setError("");
     try {
-      const result = await request<Trace & { incomplete?: string }>({ action: "code-intelligence", workspace, query: { operation: "path", from } });
+      const result = await request<Trace & { incomplete?: string }>({ action: "code-intelligence", workspace,
+        query: { operation: "path", from, includeOutcomes: true, includeEffects: true, effectDepth: 3 } });
       if (result.incomplete) throw new Error(result.incomplete);
       setTrace(result);
     }
@@ -188,11 +279,11 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
           <button type="submit" className="button" disabled={!current || busy || !question.trim()}>Trace</button></div>
       </form>
       {trace && <div className="understanding-result" aria-live="polite">
-        {trace.entryPoint
-          ? <p><span className="mono">{trace.entryPoint.name}</span> <Tag>{trace.entryPoint.type}</Tag> <Tag>{trace.entryPoint.inference}</Tag></p>
-          : <p>No entry point matched this question.</p>}
+        {trace.entryPoint && <p><span className="mono">{trace.entryPoint.name}</span> <Tag>{trace.entryPoint.type}</Tag> <Tag>{trace.entryPoint.inference}</Tag></p>}
         {trace.startSelection && <p className="page-meta">{trace.startSelection}</p>}
         {trace.systems.length > 0 && <p className="page-meta">Systems: {trace.systems.join(", ")}</p>}
+        {trace.conditionalOutcomes && <FunctionOutcomes workspace={workspace} summary={trace.conditionalOutcomes} />}
+        {trace.composedEffects && <EffectInquiry workspace={workspace} summary={trace.composedEffects} />}
         <ol className="understanding-steps">{trace.steps.map((step, index) =>
           <li key={index} style={{ paddingInlineStart: `${Math.min(step.depth, 8) * 14}px` }} data-unresolved={step.kind === "unresolved" || undefined}>
             <span className="understanding-kind">{step.kind}</span> {step.detail}

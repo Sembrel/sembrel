@@ -26,11 +26,24 @@ for (const [width, height] of viewports) {
       if (query !== "-") {
         for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding form input:enabled'))")); waited++) await delay(250);
         await session.evaluate(`(() => { const input = document.querySelector('.code-understanding input'); if (!input) return false;
+          const start = performance.now();
+          const rendered = new MutationObserver(() => {
+            if (!document.querySelector('.understanding-result')) return;
+            rendered.disconnect();
+            requestAnimationFrame(() => { window.traceVisibleMs = performance.now() - start; });
+          });
+          rendered.observe(document.querySelector('.code-understanding'), {childList:true,subtree:true});
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
           input.dispatchEvent(new Event('input', { bubbles: true })); input.form ? input.form.requestSubmit() : input.closest('div').querySelector('button').click(); return true; })()`);
         for (let waited = 0; waited < 40 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.code-understanding ol li'))")); waited++) await delay(250);
-        await session.evaluate("document.querySelector('.understanding-steps details summary')?.click()");
-        for (let waited = 0; waited < 16 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.understanding-steps pre'))")); waited++) await delay(125);
+        await session.evaluate(`(() => {
+          const outcome = document.querySelector('.understanding-outcomes');
+          const effects = document.querySelector('.understanding-effects section');
+          (effects ?? outcome)?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -64);
+          document.querySelector('.understanding-inquiry > summary')?.click();
+          (effects?.querySelector('details summary') ?? outcome?.querySelector('details summary') ?? document.querySelector('.understanding-steps details summary'))?.click();
+        })()`);
+        for (let waited = 0; waited < 16 && !(await session.evaluate<boolean>("Boolean(document.querySelector('.understanding-effects pre, .understanding-outcomes pre, .understanding-steps pre'))")); waited++) await delay(125);
       }
       const measured = await session.evaluate<Record<string, unknown>>(`(() => {
         const root = document.querySelector('.code-understanding');
@@ -45,7 +58,13 @@ for (const [width, height] of viewports) {
         const navigation = performance.getEntriesByType('navigation')[0];
         return { present: Boolean(root), readyMs: navigation?.domContentLoadedEventEnd || null,
           responseStartMs: navigation?.responseStart || null, jsHeapMiB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 2**20) : null,
-          sourceEvidence: Boolean(root?.querySelector('.understanding-steps pre')), theme: document.documentElement.dataset.theme, overflowX: document.documentElement.scrollWidth > innerWidth,
+          traceVisibleMs: Math.round(window.traceVisibleMs) || null,
+          sourceEvidence: Boolean(root?.querySelector('.understanding-effects pre, .understanding-outcomes pre, .understanding-steps pre')), theme: document.documentElement.dataset.theme,
+          composedEffects: root?.querySelectorAll('.understanding-effects [aria-label="Composed effects"] > ul > li').length ?? 0,
+          inquiry: root?.querySelector('.understanding-effects [aria-label="Source inquiry"] .chip')?.textContent ?? null,
+          effectEvidence: Boolean(root?.querySelector('.understanding-effects pre')),
+          outcomes: root?.querySelectorAll('.understanding-outcomes .understanding-list > li').length ?? 0,
+          conditionalEvidence: Boolean(root?.querySelector('.understanding-outcomes pre')), overflowX: document.documentElement.scrollWidth > innerWidth,
           sections: root ? [...root.querySelectorAll('h2,h3')].map(node => node.textContent.trim()).slice(0, 12) : [], steps: root ? root.querySelectorAll('ol li').length : 0,
           minimumContrast: Math.round(minimum * 100) / 100, lowestContrastText: worst, error: document.querySelector('.code-understanding .error')?.textContent ?? null };
       })()`);

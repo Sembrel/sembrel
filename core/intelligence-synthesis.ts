@@ -5,6 +5,7 @@ import { projectBriefing } from "./briefing.ts";
 import type { ProjectBriefingOptions } from "./briefing.ts";
 import { analyzerVersion } from "./code-analysis.ts";
 import type { Basis, Fact } from "./code-analysis.ts";
+import { composeEffects } from "./effect-composition.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
@@ -452,7 +453,10 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("symbol"), id: text }),
   z.object({ operation: z.literal("references"), id: text, direction: z.enum(["callers", "callees", "both"]).default("both"), ...page }),
   z.object({ operation: z.literal("entry-points"), type: z.string().max(30).optional(), query: text.optional(), ...page }),
-  z.object({ operation: z.literal("path"), from: text, depth: z.number().int().min(1).max(8).default(5), steps: z.number().int().min(5).max(150).default(60) }),
+  z.object({ operation: z.literal("path"), from: text, depth: z.number().int().min(1).max(8).default(5), steps: z.number().int().min(5).max(150).default(60),
+    includeOutcomes: z.boolean().optional(), includeEffects: z.boolean().optional(), effectDepth: z.number().int().min(1).max(4).optional() }),
+  z.object({ operation: z.literal("outcomes"), from: text }),
+  z.object({ operation: z.literal("effects"), from: text, depth: z.number().int().min(1).max(4).optional() }),
   z.object({ operation: z.literal("subsystems"), query: text.optional(), ...page }),
   z.object({ operation: z.literal("subsystem"), key: text }),
   z.object({ operation: z.literal("features"), limit: z.number().int().min(1).max(30).default(8), offset: page.offset }),
@@ -524,7 +528,26 @@ function resolveStart(intel: Intelligence, from: string): { ref: SymbolRef; entr
     alternatives: [...found.entryPoints.map(item => item.name), ...found.symbols.filter(item => item.id !== symbol.id).slice(0, 4).map(item => item.id)] };
 }
 
-export function behaviorPath(intel: Intelligence, from: string, budget: { depth?: number; steps?: number } = {}) {
+export function functionOutcomes(intel: Intelligence, ref: SymbolRef) {
+  const symbol = intel.symbol(ref);
+  if (!symbol) throw new Error("No analysed symbol has that id.");
+  const source = (line: number) => intel.evidence(ref.path, line);
+  const outcomes = (symbol.conditionalOutcomes ?? []).map(({ conditions, calls, callListingLimited, exit }) => ({
+    inference: "derived" as const,
+    conditions: conditions.map(({ line, ...condition }) => ({ ...condition, source: source(line) })),
+    calls: calls.map(({ line, expression, effects }) => ({ expression, source: source(line),
+      effects: effects.map(({ basis, ...effect }) => ({ ...effect, inference: inference(basis) })) })),
+    exit: { kind: exit.kind, expression: exit.expression, reason: exit.reason, source: source(exit.line) },
+    ...(callListingLimited ? { callListingLimited } : {}),
+  }));
+  return {
+    symbol: symbolId(ref), source: source(symbol.line), scope: "function-body" as const, outcomes,
+    assumptions: "Each scenario starts inside this function and assumes expression evaluation completes normally. Branch values are hypothetical. Called functions, middleware, state changes, and asynchronous failures are outside this model.",
+    ...(outcomes.length ? {} : { unavailable: symbol.truncated ? "The source analysis reached its budget." : "A conditional function summary is unavailable for this symbol." }),
+  };
+}
+
+export function behaviorPath(intel: Intelligence, from: string, budget: { depth?: number; steps?: number; includeOutcomes?: boolean; includeEffects?: boolean; effectDepth?: number } = {}) {
   const start = resolveStart(intel, from), keys = subsystemIndex(intel).keys;
   const middleware = (start.entry?.middleware ?? []).map(id => id.includes("#") ? { id, steps: trace(intel, parseSymbolId(id), { depth: 3, steps: 20 }).steps } : { id, steps: [] });
   const main = trace(intel, start.ref, budget);
@@ -534,6 +557,8 @@ export function behaviorPath(intel: Intelligence, from: string, budget: { depth?
   const flows = symbols.slice(0, 12).flatMap(id => (intel.symbol(parseSymbolId(id))?.flows ?? []).slice(0, 4).map(flow => ({ symbol: id, parameter: flow.param, passedTo: flow.to, source: intel.evidence(parseSymbolId(id).path, flow.line) })));
   return tool({
     entryPoint: start.entry ? { name: start.entry.name, type: start.entry.type, inference: inference(start.entry.basis), basis: start.entry.evidence, evidence: intel.evidence(start.entry.path, start.entry.line) } : null,
+    ...(budget.includeOutcomes ? { conditionalOutcomes: functionOutcomes(intel, start.ref) } : {}),
+    ...(budget.includeEffects ? { composedEffects: composeEffects(intel, start.ref, budget.effectDepth) } : {}),
     start: main.entry, middleware: middleware.map(item => item.id), participatingSymbols: symbols, systems: [...new Set(symbols.map(id => keys.get(parseSymbolId(id).path)).filter(Boolean))],
     steps: steps.map(step => ({ ...step, ...(step.basis ? { inference: inference(step.basis) } : {}), basis: undefined })),
     authorization: pick(["authorization"]), validation: pick(["validation", "guard"]), sideEffects: pick(["db-write", "db-read", "transaction", "fs-write", "fs-read", "network", "process", "event-emit", "state"]),
@@ -630,7 +655,17 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
           handler: entry.targetPath ? symbolId({ path: entry.targetPath, name: entry.target }) : null, middleware: entry.middleware, evidence: intel.evidence(entry.path, entry.line) })),
         total: items.length, nextOffset: items.length > input.offset + input.limit ? input.offset + input.limit : null };
       }
-      case "path": return behaviorPath(intel, input.from, { depth: input.depth, steps: input.steps });
+      case "path": return behaviorPath(intel, input.from, input);
+      case "outcomes": {
+        const start = resolveStart(intel, input.from);
+        return tool({ ...functionOutcomes(intel, start.ref), ...(start.selection ? { startSelection: start.selection } : {}),
+          alternatives: start.alternatives, ...provenance });
+      }
+      case "effects": {
+        const start = resolveStart(intel, input.from);
+        return tool({ ...composeEffects(intel, start.ref, input.depth), ...(start.selection ? { startSelection: start.selection } : {}),
+          alternatives: start.alternatives, ...provenance });
+      }
       case "subsystems": {
         const index = subsystemIndex(intel), groups = index.groups.filter(([key]) => !input.query || key.toLowerCase().includes(input.query.toLowerCase()));
         return tool({ items: groups.slice(input.offset, input.offset + input.limit).map(([key]) => { const item = subsystem(intel, key, index); return { key, fileCount: item.fileCount, summary: item.summary, computedAtGeneration: item.computedAtGeneration }; }),

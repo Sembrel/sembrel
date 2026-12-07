@@ -1,7 +1,7 @@
 /**
  * SQLite contention while a large project indexes. A second connection (as the web app, MCP server or watcher would
  * hold) appends session findings and requests an MCP project briefing every 50 ms.
- * Usage: node eval/contention.ts [files] [--intelligence]. Uses a scratch directory and database.
+ * Usage: node eval/contention.ts [files] [--intelligence] [--effects]. Uses a scratch directory and database.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,6 +53,7 @@ if (!isMainThread) {
   parentPort!.postMessage(samples);
 } else {
   const count = Number(process.argv[2] ?? 10_000);
+  const withEffects = process.argv.includes("--effects");
   const root = mkdtempSync(join(tmpdir(), "sembrel contention "));
   const database = join(root, "sembrel.sqlite");
   const operator = { id: localOperatorId, login: "local", githubId: null, name: null };
@@ -61,7 +62,9 @@ if (!isMainThread) {
     for (let index = 0; index < files; index++) {
       const folder = join(directory, `package-${Math.floor(index / 100)}`);
       if (index % 100 === 0) mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, `file-${index}.ts`), `${index % 100 ? `import { value } from "./file-${index - 1}.ts";\n` : ""}export const value = ${index};\n`);
+      const fixture = withEffects
+        ? 'import { writeFileSync } from "node:fs";\nexport function report(flag: boolean) { if (flag) writeFileSync("report.txt", "data"); }\n' : "";
+      writeFileSync(join(folder, `file-${index}.ts`), `${index % 100 ? `import { value } from "./file-${index - 1}.ts";\n` : ""}export const value = ${index};\n${fixture}`);
     }
     return directory;
   };

@@ -191,8 +191,9 @@ Add `--json` for machine-readable output and `--db PATH` to select a database.
 
 `sembrel intelligence` prints what Sembrel inferred from source alone: `overview`, `status`, `features`, `subsystems`,
 `subsystem KEY`, `patterns`, `invariants`, `entry-points`, `uncertainty`, `search QUERY`, `symbols NAME`, `symbol PATH#NAME`,
-`references PATH#NAME` and `path "ROUTE or question"`. The web app shows the same under **Review → Understanding**. No model
-or setup is needed; analysis runs on first use and refreshes after each sync. See [code intelligence](code-intelligence.md).
+`references PATH#NAME`, `path "ROUTE or question"`, `outcomes "PATH#NAME or ROUTE"` and `effects "PATH#NAME or ROUTE"`. The web app shows the same under
+**Review → Understanding**. The background worker analyzes published source after indexing and refreshes it after sync.
+See [code intelligence](code-intelligence.md).
 
 ## Evaluation
 

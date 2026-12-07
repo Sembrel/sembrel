@@ -79,6 +79,37 @@ A path is a reading of the source at line granularity. Conditional steps may not
 not established, and nothing was executed. When a question is matched to a starting point by word overlap, the
 response says how many terms matched and lists alternatives.
 
+### Conditional outcomes
+
+`outcomes` lists scenarios for the selected function body. Each scenario includes assumed truthy or falsy `if` conditions,
+direct call sites in its modeled path, recognized call effects, and an explicit return, throw, fallthrough or unknown. Evidence
+links open indexed source. A route selects its handler. You can also supply an exact `PATH#NAME`.
+
+In **Review → Understanding**, trace a behavior and inspect **Conditional outcomes**. The CLI takes
+`sembrel intelligence outcomes "PATH#NAME"`. MCP accepts `{"query":{"operation":"outcomes","from":"PATH#NAME"}}` on
+`inspect_intelligence`. Set `includeOutcomes: true` to include the same summary alongside a `path` response.
+
+The analysis assumes expressions complete normally and does not solve condition feasibility. Calls are syntactic sites.
+Their implementations, runtime execution and asynchronous failures are outside the model. Loops and exception handlers
+can produce a cited unknown. See the [design and limits](project-cognition.md).
+
+### Composed effects and inquiry
+
+`effects` composes one depth of stable, resolved synchronous calls with the selected function. A caller input can constrain
+the callee, and the callee's return or explicit throw can change the scenario that follows in the caller. Each effect cites
+its statement and the caller site where applicable. The result distinguishes unconditional, conditional, possible and
+unknown effects. Source scope covers selected filesystem operations and bare module state.
+
+When an effect suggests a necessary input condition, Sembrel checks opposing scenarios and returns a supported,
+contradicted or inconclusive inquiry. **Understanding** shows the finding under the existing trace, with expandable
+support and counterexamples. The CLI takes `sembrel intelligence effects "PATH#NAME"`. MCP accepts
+`{"query":{"operation":"effects","from":"PATH#NAME"}}` on `inspect_intelligence`. A `path` query can opt in with
+`includeEffects: true`. All outcomes remain tied to the current published source and the scope described in the response.
+
+Set `depth` from 1 to 4 on an `effects` query, or use `--depth 3` in the CLI. The default preserves one-depth
+results for existing callers. Understanding uses three levels. A recognized guarded mutation includes a cited
+target and investigation. Partial results show feasibility and unresolved source sites.
+
 ## Feature candidates, subsystems, patterns and invariants
 
 - **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.

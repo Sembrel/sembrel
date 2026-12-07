@@ -943,6 +943,11 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .understanding-list > li, .understanding-steps > li { padding-block: 8px; border-top: 1px solid var(--soft-border); overflow-wrap: anywhere; }
 .understanding-list > li:first-child, .understanding-steps > li:first-child { border-top: 0; }
 .understanding-list p { margin-block: 3px; }
+.understanding-outcomes code { white-space: pre-wrap; }
+.understanding-outcomes ul ul { margin-block: 6px; padding-inline-start: 20px; }
+.understanding-outcomes ul ul li { padding-block: 2px; }
+.understanding-inquiry { margin-block: 6px; }
+.understanding-effects { overflow-wrap: anywhere; }
 .understanding-row { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .understanding-row .mono { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .understanding-detail { margin-top: 8px; padding-inline-start: 12px; border-inline-start: 1px solid var(--soft-border); }

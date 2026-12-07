@@ -42,7 +42,8 @@ Repositories
   intelligence [OP] [ARG]      Code analysis from source alone: overview, status, features, subsystems,
                                patterns, invariants, entry-points, uncertainty, search QUERY, symbols NAME,
                               Control local analysis with pause, resume, cancel, or retry.
-                               symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY
+                               symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY,
+                               outcomes "PATH#NAME or ROUTE", effects "PATH#NAME or ROUTE" [--depth 1..4]
 
 Knowledge
   task "development task"      Budgeted context for a change [--budget TOKENS] [--explain]
@@ -81,7 +82,7 @@ try {
     options: { workspace: { type: "string" }, team: { type: "string" }, name: { type: "string" }, db: { type: "string" },
       budget: { type: "string" }, limit: { type: "string" }, offset: { type: "string" }, "before-id": { type: "string" }, query: { type: "string" }, status: { type: "string" }, committed: { type: "boolean" }, archive: { type: "boolean" }, ref: { type: "string" }, retrieval: { type: "string" }, model: { type: "string" },
       project: { type: "string" }, "agent-client": { type: "string" }, operation: { type: "string" }, approve: { type: "string" }, propose: { type: "boolean" },
-      json: { type: "boolean" }, entity: { type: "boolean" }, explain: { type: "boolean" }, help: { type: "boolean", short: "h" }, "read-only": { type: "boolean" } },
+      json: { type: "boolean" }, depth: { type: "string" }, entity: { type: "boolean" }, explain: { type: "boolean" }, help: { type: "boolean", short: "h" }, "read-only": { type: "boolean" } },
   });
   const [command, argument, ...extra] = positionals;
   if (command && command !== "help" && !values.help) {
@@ -264,9 +265,10 @@ try {
             if (mode() !== "local") throw new Error("Use the authorized workspace controls on hosted installations.");
             return controlIntelligence(store, selected(store), operation);
           }
-          const key = { symbol: "id", references: "id", path: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
+          const key = { symbol: "id", references: "id", path: "from", outcomes: "from", effects: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
           if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
-          return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}) });
+          return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}),
+            ...(operation === "effects" && values.depth !== undefined ? { depth: Number(values.depth) } : {}) });
         }
         case "briefing": {
           const budget = values.budget !== undefined && /^\d+$/.test(values.budget) ? Number(values.budget) : values.budget;
