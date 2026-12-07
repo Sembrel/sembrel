@@ -1,0 +1,4 @@
+revision=ece7d59e4450f2d16a3d80abe180eb6aa5cbcbb6
+bazelversion=8.6.0
+build_seconds=1739
+0dbcd58ccbd7a9a3a28791265313d8d10f28f1d6ea86780af3b593c694668a1a  /home/runner/work/_temp/jsir/jsir_gen

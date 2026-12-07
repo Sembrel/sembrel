@@ -1,0 +1,21 @@
+jsir_gen: Warning: SetProgramUsageMessage() never called
+
+  Flags from maldoca/js/ir/jsir_gen.cc:
+    --dynamic_prelude_functions (A list of functions to treat as builtins in the
+      dynamic prelude.); default: ;
+    --dynamic_prelude_path (A piece of JavaScript code to dynamically execute
+      before performing constant propagation.); default: "";
+    --input_file (The JavaScript file.); default: "";
+    --jsir_analysis (The JSIR analysis to run.); default: "";
+    --output_file (The output file.); default: "";
+    --output_type (The output type. Can be '', 'ir', or 'analysis'.);
+      default: "";
+    --passes (The passes to run. Available passes: extract_prelude,
+      dead_code_elimination, peelparens, ast2source, source2ast,
+      split_sequence_expressions, movenamedfuncs, split_declaration_statements,
+      erase_comments, normalizeobjprops, jsir2ast, remove_directives, ast2jsir,
+      constprop, dynconstprop); default: ;
+
+Try --helpfull to get a list of all flags or --help=substring shows help for
+flags which include specified substring in either in the name, or description or
+path.

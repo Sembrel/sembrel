@@ -1,0 +1,69 @@
+"jsir.file"() <{comments = []}> ({
+  "jsir.program"() <{source_type = "script"}> ({
+    "jsir.function_declaration"() <{async = false, generator = false, id = #jsir<identifier <L 1 C 9>, <L 1 C 23>, "createMemoizer", 9, 23, 1, "createMemoizer">}> ({
+      %0 = "jsir.identifier_ref"() <{name = "compute"}> : () -> !jsir.any
+      %1 = "jsir.object_pattern_ref"() ({
+        %4 = "jsir.identifier_ref"() <{name = "cache"}> : () -> !jsir.any
+        %5 = "jsir.identifier"() <{name = "Map"}> : () -> !jsir.any
+        %6 = "jsir.new_expression"(%5) : (!jsir.any) -> !jsir.any
+        %7 = "jsir.assignment_pattern_ref"(%4, %6) : (!jsir.any, !jsir.any) -> !jsir.any
+        %8 = "jsir.object_property_ref"(%7) <{literal_key = #jsir<identifier <L 1 C 35>, <L 1 C 40>, "cache", 35, 40, 2, "cache">, shorthand = true}> : (!jsir.any) -> !jsir.any
+        "jsir.exprs_region_end"(%8) : (!jsir.any) -> ()
+      }) : () -> !jsir.any
+      %2 = "jsir.object_expression"() ({
+        "jsir.exprs_region_end"() : () -> ()
+      }) : () -> !jsir.any
+      %3 = "jsir.assignment_pattern_ref"(%1, %2) : (!jsir.any, !jsir.any) -> !jsir.any
+      "jsir.exprs_region_end"(%0, %3) : (!jsir.any, !jsir.any) -> ()
+    }, {
+      "jshir.block_statement"() ({
+        %0 = "jsir.function_expression"() <{async = false, generator = false, id = #jsir<identifier <L 2 C 18>, <L 2 C 26>, "memoized", 81, 89, 3, "memoized">}> ({
+          %1 = "jsir.identifier_ref"() <{name = "key"}> : () -> !jsir.any
+          "jsir.exprs_region_end"(%1) : (!jsir.any) -> ()
+        }, {
+          "jshir.block_statement"() ({
+            %1 = "jsir.identifier"() <{name = "escape"}> : () -> !jsir.any
+            %2 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+            %3 = "jsir.call_expression"(%1, %2) : (!jsir.any, !jsir.any) -> !jsir.any
+            "jsir.expression_statement"(%3) : (!jsir.any) -> ()
+            %4 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+            %5 = "jsir.member_expression"(%4) <{literal_property = #jsir<identifier <L 4 C 14>, <L 4 C 17>, "has", 130, 133, 3, "has">}> : (!jsir.any) -> !jsir.any
+            %6 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+            %7 = "jsir.call_expression"(%5, %6) : (!jsir.any, !jsir.any) -> !jsir.any
+            "jshir.if_statement"(%7) ({
+              %14 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+              %15 = "jsir.member_expression"(%14) <{literal_property = #jsir<identifier <L 4 C 37>, <L 4 C 40>, "get", 153, 156, 3, "get">}> : (!jsir.any) -> !jsir.any
+              %16 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+              %17 = "jsir.call_expression"(%15, %16) : (!jsir.any, !jsir.any) -> !jsir.any
+              "jsir.return_statement"(%17) : (!jsir.any) -> ()
+            }, {
+            }) : (!jsir.any) -> ()
+            "jsir.variable_declaration"() <{kind = "const"}> ({
+              %14 = "jsir.identifier_ref"() <{name = "value"}> : () -> !jsir.any
+              %15 = "jsir.identifier"() <{name = "compute"}> : () -> !jsir.any
+              %16 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+              %17 = "jsir.call_expression"(%15, %16) : (!jsir.any, !jsir.any) -> !jsir.any
+              %18 = "jsir.variable_declarator"(%14, %17) : (!jsir.any, !jsir.any) -> !jsir.any
+              "jsir.exprs_region_end"(%18) : (!jsir.any) -> ()
+            }) : () -> ()
+            %8 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+            %9 = "jsir.member_expression"(%8) <{literal_property = #jsir<identifier <L 6 C 10>, <L 6 C 13>, "set", 205, 208, 3, "set">}> : (!jsir.any) -> !jsir.any
+            %10 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+            %11 = "jsir.identifier"() <{name = "value"}> : () -> !jsir.any
+            %12 = "jsir.call_expression"(%9, %10, %11) : (!jsir.any, !jsir.any, !jsir.any) -> !jsir.any
+            "jsir.expression_statement"(%12) : (!jsir.any) -> ()
+            %13 = "jsir.identifier"() <{name = "value"}> : () -> !jsir.any
+            "jsir.return_statement"(%13) : (!jsir.any) -> ()
+          }, {
+          ^bb0:
+          }) : () -> ()
+        }) : () -> !jsir.any
+        "jsir.return_statement"(%0) : (!jsir.any) -> ()
+      }, {
+      ^bb0:
+      }) : () -> ()
+    }) : () -> ()
+  }, {
+  ^bb0:
+  }) : () -> ()
+}) : () -> ()

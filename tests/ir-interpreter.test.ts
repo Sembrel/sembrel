@@ -73,6 +73,14 @@ test("conditional store, reassigned capture and wrong key never yield support", 
   assert.ok(returned(run("conditional-store")).flatMap(scoped).includes("contradicted"));
 });
 
+test("collections retrieved from one allocation site are paired only through the same value", () => {
+  // Both inner caches come from the same `new WeakMap()` site. Storing into the other one must not count as storing into the probed one.
+  const alias = returned(run("retrieved-alias")).flatMap(scoped);
+  assert.ok(!alias.includes("supported"));
+  assert.ok(alias.includes("contradicted"));
+  assert.ok(returned(run("retrieved-inner")).flatMap(scoped).includes("supported"));
+});
+
 test("an explicit throw is an exceptional exit and normal-return reuse remains supported", () => {
   const inquiries = returned(run("explicit-throw"));
   assert.ok(inquiries.some(item => item.facts.exits!.some(exit => exit.kind === "throw")));

@@ -85,6 +85,8 @@ changes the syntax the evaluator must handle, but not what it can know.
   `ubuntu-24.04`. It runs three static pass lists over the committed fixtures and the twelve pinned public upstream
   files (hash-checked by [`eval/frontends/jsir-inputs.ts`](../eval/frontends/jsir-inputs.ts)), and uploads the dumps,
   timings and RSS.
+- **Update after this checkpoint:** the probe ran in run `47890336080`, built successfully, and parsed all 21 inputs.
+  See [the follow-up comparison](compiler-perception-followup.md#6-jsir-comparison).
 - **Not yet run.** The probe has not been pushed or dispatched, so condition D has **no results**. It awaits authorization.
 
 ### Jelly, WALA and TAJS

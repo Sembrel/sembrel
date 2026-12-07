@@ -1,0 +1,200 @@
+ 1600 |       InitializeBlock(&block);
+      |       ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:115:12: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::initialize' requested here
+  115 |   explicit JsirConstantPropagationAnalysis(mlir::DataFlowSolver &solver,
+      |            ^
+4 warnings generated.
+[3,078 / 3,090] Compiling mlir/lib/Transforms/Utils/CFGToSCF.cpp; 5s disk-cache, processwrapper-sandbox ... (4 actions running)
+[3,079 / 3,090] Compiling mlir/lib/Transforms/Utils/CFGToSCF.cpp; 9s disk-cache, processwrapper-sandbox ... (4 actions, 3 running)
+[3,080 / 3,090] Compiling mlir/lib/Analysis/DataFlow/IntegerRangeAnalysis.cpp; 7s disk-cache, processwrapper-sandbox ... (4 actions running)
+[3,081 / 3,090] Compiling maldoca/js/ir/analyses/analysis.cc; 9s disk-cache, processwrapper-sandbox ... (4 actions running)
+[3,082 / 3,090] Compiling maldoca/js/ir/analyses/analysis.cc; 14s disk-cache, processwrapper-sandbox ... (4 actions, 3 running)
+[3,082 / 3,090] Compiling maldoca/js/ir/analyses/analysis.cc; 15s disk-cache, processwrapper-sandbox ... (4 actions running)
+INFO: From Compiling maldoca/js/ir/analyses/analysis.cc:
+In file included from maldoca/js/ir/analyses/analysis.cc:39:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/dataflow_analysis.h:52:
+./maldoca/js/ir/analyses/jump_env.h:45:34: warning: explicit capture of 'this' with a capture default of '=' is a C++20 extension [-Wc++20-extensions]
+   45 |     return absl::MakeCleanup([=, this] { unmatched_labels_.erase(label); });
+      |                                  ^
+In file included from maldoca/js/ir/analyses/analysis.cc:39:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:52:7: warning: missing 'typename' prior to dependent type name OpT::GenericAdaptor; implicit 'typename' is a C++20 extension [-Wc++20-extensions]
+   52 |       OpT::template GenericAdaptor<llvm::ArrayRef<const ValueT *>>;
+      |       ^
+      |       typename 
+In file included from maldoca/js/ir/analyses/analysis.cc:39:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:53:16: warning: 'VisitOp' overrides a member function but is not marked 'override' [-Winconsistent-missing-override]
+   53 |   virtual void VisitOp(mlir::Operation *op,
+      |                ^
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:40:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>>' requested here
+   40 |     : public JsirConditionalForwardDataFlowAnalysis<ValueT,
+      |              ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:109:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardPerVarDataFlowAnalysis<maldoca::JsirConstantPropagationValue>' requested here
+  109 |     : public JsirConditionalForwardPerVarDataFlowAnalysis<
+      |              ^
+./maldoca/js/ir/analyses/dataflow_analysis.h:405:16: note: overridden virtual function is here
+  405 |   virtual void VisitOp(
+      |                ^
+maldoca/js/ir/analyses/analysis.cc:68:11: warning: enumeration value 'kDynamicConstantPropagation' not handled in switch [-Wswitch]
+   68 |   switch (config.kind_case()) {
+      |           ^~~~~~~~~~~~~~~~~~
+In file included from maldoca/js/ir/analyses/analysis.cc:39:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:27:
+./maldoca/js/ir/analyses/dataflow_analysis.h:1612:5: warning: ignoring return value of function declared with 'nodiscard' attribute [-Wunused-result]
+ 1612 |     initialize(&op);
+      |     ^~~~~~~~~~ ~~~
+./maldoca/js/ir/analyses/dataflow_analysis.h:1600:7: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::InitializeBlock' requested here
+ 1600 |       InitializeBlock(&block);
+      |       ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:115:12: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::initialize' requested here
+  115 |   explicit JsirConstantPropagationAnalysis(mlir::DataFlowSolver &solver,
+      |            ^
+5 warnings generated.
+[3,083 / 3,090] Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc; 16s disk-cache, processwrapper-sandbox ... (4 actions, 3 running)
+[3,083 / 3,090] Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc; 17s disk-cache, processwrapper-sandbox ... (4 actions running)
+INFO: From Compiling maldoca/js/ir/transforms/transform.cc:
+In file included from maldoca/js/ir/transforms/transform.cc:36:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/dataflow_analysis.h:52:
+./maldoca/js/ir/analyses/jump_env.h:45:34: warning: explicit capture of 'this' with a capture default of '=' is a C++20 extension [-Wc++20-extensions]
+   45 |     return absl::MakeCleanup([=, this] { unmatched_labels_.erase(label); });
+      |                                  ^
+In file included from maldoca/js/ir/transforms/transform.cc:36:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:52:7: warning: missing 'typename' prior to dependent type name OpT::GenericAdaptor; implicit 'typename' is a C++20 extension [-Wc++20-extensions]
+   52 |       OpT::template GenericAdaptor<llvm::ArrayRef<const ValueT *>>;
+      |       ^
+      |       typename 
+In file included from maldoca/js/ir/transforms/transform.cc:36:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:53:16: warning: 'VisitOp' overrides a member function but is not marked 'override' [-Winconsistent-missing-override]
+   53 |   virtual void VisitOp(mlir::Operation *op,
+      |                ^
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:40:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>>' requested here
+   40 |     : public JsirConditionalForwardDataFlowAnalysis<ValueT,
+      |              ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:109:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardPerVarDataFlowAnalysis<maldoca::JsirConstantPropagationValue>' requested here
+  109 |     : public JsirConditionalForwardPerVarDataFlowAnalysis<
+      |              ^
+./maldoca/js/ir/analyses/dataflow_analysis.h:405:16: note: overridden virtual function is here
+  405 |   virtual void VisitOp(
+      |                ^
+./maldoca/js/ir/analyses/dataflow_analysis.h:1612:5: warning: ignoring return value of function declared with 'nodiscard' attribute [-Wunused-result]
+ 1612 |     initialize(&op);
+      |     ^~~~~~~~~~ ~~~
+./maldoca/js/ir/analyses/dataflow_analysis.h:1600:7: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::InitializeBlock' requested here
+ 1600 |       InitializeBlock(&block);
+      |       ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:115:12: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::initialize' requested here
+  115 |   explicit JsirConstantPropagationAnalysis(mlir::DataFlowSolver &solver,
+      |            ^
+4 warnings generated.
+[3,084 / 3,090] Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc; 20s disk-cache, processwrapper-sandbox ... (4 actions, 3 running)
+[3,084 / 3,090] Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc; 21s disk-cache, processwrapper-sandbox ... (4 actions running)
+INFO: From Compiling maldoca/js/ir/jsir_gen.cc:
+maldoca/js/ir/jsir_gen.cc:111:10: warning: 'mutable_prelude_functions' is deprecated [-Wdeprecated-declarations]
+  111 |   config.mutable_prelude_functions()->Assign(dynamic_prelude_functions.begin(),
+      |          ^
+bazel-out/k8-opt/bin/maldoca/js/driver/driver.pb.h:2014:5: note: 'mutable_prelude_functions' has been explicitly marked deprecated here
+ 2014 |   [[deprecated]] ::google::protobuf::RepeatedPtrField<::std::string>* PROTOBUF_NONNULL mutable_prelude_functions();
+      |     ^
+1 warning generated.
+[3,085 / 3,090] Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc; 23s disk-cache, processwrapper-sandbox ... (4 actions, 3 running)
+INFO: From Compiling maldoca/js/ir/transforms/constant_propagation/pass.cc:
+In file included from maldoca/js/ir/transforms/constant_propagation/pass.cc:18:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/dataflow_analysis.h:52:
+./maldoca/js/ir/analyses/jump_env.h:45:34: warning: explicit capture of 'this' with a capture default of '=' is a C++20 extension [-Wc++20-extensions]
+   45 |     return absl::MakeCleanup([=, this] { unmatched_labels_.erase(label); });
+      |                                  ^
+In file included from maldoca/js/ir/transforms/constant_propagation/pass.cc:18:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:52:7: warning: missing 'typename' prior to dependent type name OpT::GenericAdaptor; implicit 'typename' is a C++20 extension [-Wc++20-extensions]
+   52 |       OpT::template GenericAdaptor<llvm::ArrayRef<const ValueT *>>;
+      |       ^
+      |       typename 
+In file included from maldoca/js/ir/transforms/constant_propagation/pass.cc:18:
+In file included from ./maldoca/js/ir/transforms/constant_propagation/pass.h:27:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/dynamic_analysis.h:32:
+In file included from ./maldoca/js/ir/analyses/constant_propagation/analysis.h:27:
+In file included from ./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:30:
+./maldoca/js/ir/analyses/conditional_forward_dataflow_analysis.h:53:16: warning: 'VisitOp' overrides a member function but is not marked 'override' [-Winconsistent-missing-override]
+   53 |   virtual void VisitOp(mlir::Operation *op,
+      |                ^
+./maldoca/js/ir/analyses/conditional_forward_per_var_dataflow_analysis.h:40:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>>' requested here
+   40 |     : public JsirConditionalForwardDataFlowAnalysis<ValueT,
+      |              ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:109:14: note: in instantiation of template class 'maldoca::JsirConditionalForwardPerVarDataFlowAnalysis<maldoca::JsirConstantPropagationValue>' requested here
+  109 |     : public JsirConditionalForwardPerVarDataFlowAnalysis<
+      |              ^
+./maldoca/js/ir/analyses/dataflow_analysis.h:405:16: note: overridden virtual function is here
+  405 |   virtual void VisitOp(
+      |                ^
+./maldoca/js/ir/analyses/dataflow_analysis.h:1612:5: warning: ignoring return value of function declared with 'nodiscard' attribute [-Wunused-result]
+ 1612 |     initialize(&op);
+      |     ^~~~~~~~~~ ~~~
+./maldoca/js/ir/analyses/dataflow_analysis.h:1600:7: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::InitializeBlock' requested here
+ 1600 |       InitializeBlock(&block);
+      |       ^
+./maldoca/js/ir/analyses/constant_propagation/analysis.h:115:12: note: in instantiation of member function 'maldoca::JsirDataFlowAnalysis<maldoca::JsirConstantPropagationValue, maldoca::JsirPerVarState<maldoca::JsirConstantPropagationValue>, maldoca::DataflowDirection::kForward>::initialize' requested here
+  115 |   explicit JsirConstantPropagationAnalysis(mlir::DataFlowSolver &solver,
+      |            ^
+4 warnings generated.
+[3,086 / 3,090] Compiling maldoca/js/driver/internal/conversions.cc; 17s disk-cache, processwrapper-sandbox ... (3 actions running)
+INFO: From Compiling maldoca/js/driver/internal/conversions.cc:
+In file included from maldoca/js/driver/internal/conversions.cc:15:
+In file included from ./maldoca/js/driver/internal/conversions.h:32:
+./maldoca/js/driver/driver.h:112:63: warning: expression with side effects will be evaluated despite being used as an operand to 'typeid' [-Wpotentially-evaluated-expression]
+  112 |           "expected %s, got %s", typeid(ReprT).name(), typeid(*repr).name()));
+      |                                                               ^
+1 warning generated.
+[3,087 / 3,090] Compiling maldoca/js/driver/driver.cc; 6s disk-cache, processwrapper-sandbox ... (2 actions running)
+INFO: From Compiling maldoca/js/driver/driver.cc:
+In file included from maldoca/js/driver/driver.cc:15:
+./maldoca/js/driver/driver.h:112:63: warning: expression with side effects will be evaluated despite being used as an operand to 'typeid' [-Wpotentially-evaluated-expression]
+  112 |           "expected %s, got %s", typeid(ReprT).name(), typeid(*repr).name()));
+      |                                                               ^
+1 warning generated.
+[3,088 / 3,090] Compiling maldoca/js/ir/jsir_gen_lib.cc; 10s disk-cache, processwrapper-sandbox
+INFO: From Compiling maldoca/js/ir/jsir_gen_lib.cc:
+In file included from maldoca/js/ir/jsir_gen_lib.cc:36:
+./maldoca/js/driver/driver.h:112:63: warning: expression with side effects will be evaluated despite being used as an operand to 'typeid' [-Wpotentially-evaluated-expression]
+  112 |           "expected %s, got %s", typeid(ReprT).name(), typeid(*repr).name()));
+      |                                                               ^
+maldoca/js/ir/jsir_gen_lib.cc:152:13: warning: enumeration value 'kNormalizeMemberExpressions' not handled in switch [-Wswitch]
+  152 |     switch (pass_kind) {
+      |             ^~~~~~~~~
+2 warnings generated.
+INFO: Found 1 target...
+Target //maldoca/js/ir:jsir_gen up-to-date:
+  bazel-bin/maldoca/js/ir/jsir_gen
+[3,090 / 3,090] no actions running
+INFO: Elapsed time: 1737.316s, Critical Path: 85.88s
+INFO: 3090 processes: 1257 internal, 1833 processwrapper-sandbox.
+INFO: Build completed successfully, 3090 total actions

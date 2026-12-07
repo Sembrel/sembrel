@@ -1,0 +1,131 @@
+{
+  "typescript": "5.9.3",
+  "inputs": [
+    {
+      "id": "fixture-alias-returned",
+      "source": "tests/fixtures/hermes-ir/alias-returned.js",
+      "sha256": "109e2dfb11a0c0825a1850817bc9aa60e4def21e8924e8e6a307d9f4bb889efb",
+      "lowered": false
+    },
+    {
+      "id": "fixture-base",
+      "source": "tests/fixtures/hermes-ir/base.js",
+      "sha256": "797f29bbe6ce67e4b2de3645c2b820158fd0bc535b35616130a38ee053c66108",
+      "lowered": false
+    },
+    {
+      "id": "fixture-conditional-store",
+      "source": "tests/fixtures/hermes-ir/conditional-store.js",
+      "sha256": "2a9e8c7b934320347583c4de9870d1b4531acd0c4a3a2c21436dee3cf75d0d05",
+      "lowered": false
+    },
+    {
+      "id": "fixture-escape",
+      "source": "tests/fixtures/hermes-ir/escape.js",
+      "sha256": "767d9aeceaf0ad5cf4dc5cc45f53509a186850b5dd0613df1fe10e1db8a184cd",
+      "lowered": false
+    },
+    {
+      "id": "fixture-explicit-throw",
+      "source": "tests/fixtures/hermes-ir/explicit-throw.js",
+      "sha256": "8b57594ac6748f12e8f95eb3372ec19af3785ed6577a298a98a84e6512b66b8f",
+      "lowered": false
+    },
+    {
+      "id": "fixture-override",
+      "source": "tests/fixtures/hermes-ir/override.js",
+      "sha256": "dd30450b3764cce5c3499df82a050a5ebf83d81e955cc9504e64cd8dd9519a3a",
+      "lowered": false
+    },
+    {
+      "id": "fixture-reassigned-capture",
+      "source": "tests/fixtures/hermes-ir/reassigned-capture.js",
+      "sha256": "c624566a24f21919e0cede3dcea1620ea31cdc779035884d0784e527594a59b0",
+      "lowered": false
+    },
+    {
+      "id": "fixture-shadowed",
+      "source": "tests/fixtures/hermes-ir/shadowed.js",
+      "sha256": "391b02c9359b83989b3ce1b6c813b9149ba5307de0ad0e87db050a0bed387a97",
+      "lowered": false
+    },
+    {
+      "id": "fixture-wrong-key",
+      "source": "tests/fixtures/hermes-ir/wrong-key.js",
+      "sha256": "08888d8a4684238f3e120c2926177d4b41a1ca0ec02e0c7fa7239a8d9b4a04cd",
+      "lowered": false
+    },
+    {
+      "id": "diagnostic-redux",
+      "source": "reduxjs/redux@50b010210df25c470386f7e39a9389a4a77b3842:src/bindActionCreators.ts",
+      "sha256": "9a7a1ef3d6877f49d8afa74ec926f1b4fb604bf5b88cec04187bd33398eb88e9",
+      "lowered": true
+    },
+    {
+      "id": "diagnostic-rxjs",
+      "source": "ReactiveX/rxjs@e5351d02e225e275ac0e497c7b66eaa5f0c88791:src/internal/operators/map.ts",
+      "sha256": "e77ac02ea85fd9dd0483051e7182df474445217768a41cea6e49232b6e49a096",
+      "lowered": true
+    },
+    {
+      "id": "diagnostic-d3",
+      "source": "d3/d3-scale@83555bd759c7314420bd4240642beda5e258db9e:src/identity.js",
+      "sha256": "f8c17ac1438127e719d5480a93d539824543e0fd81266e162301ca31179dae53",
+      "lowered": false
+    },
+    {
+      "id": "holdout-emotion-weak-memoize",
+      "source": "emotion-js/emotion@b882bcba85132554992e4bd49e94c95939bbf810:packages/weak-memoize/src/index.ts",
+      "sha256": "68059a1762dc430c0d3e02264a99cda274f31b649b20e1332055946c28de08f5",
+      "lowered": true
+    },
+    {
+      "id": "holdout-graphql-memoize3",
+      "source": "graphql/graphql-js@a4bf9ebf52062ddae62000b7497c71ae5fc004ff:src/jsutils/memoize3.ts",
+      "sha256": "fde552a59bd74e24b2327aa451acb977525ab2c09ea6fb3273283879cf9439f1",
+      "lowered": true
+    },
+    {
+      "id": "holdout-thing-memoize1",
+      "source": "thi-ng/umbrella@9ba9bb23180eede73b8f299497f5370e4c6823b6:packages/memoize/src/memoize1.ts",
+      "sha256": "dc81d48fdb82b3f8f8b9cc8a4bda0412d8c0b940dbf3d591002c5ba80edcbdba",
+      "lowered": true
+    },
+    {
+      "id": "holdout-emotion-memoize",
+      "source": "emotion-js/emotion@b882bcba85132554992e4bd49e94c95939bbf810:packages/memoize/src/index.ts",
+      "sha256": "aa54484d014e31010779783ddb1c7b8ab99d4eead5409fc13b4b9aa22cc894eb",
+      "lowered": true
+    },
+    {
+      "id": "holdout-swr-stable-hash",
+      "source": "vercel/swr@8148ef012fd5b317d1e8ec2da4b2ca0673f63c0f:src/_internal/utils/hash.ts",
+      "sha256": "3989ae4e95b3d31e4c95ce6ffc19d94050942403733c45a2d2f587b802147b6a",
+      "lowered": true
+    },
+    {
+      "id": "holdout-memoize-one",
+      "source": "alexreardon/memoize-one@3782fcd9495508824c27898f57ffb072f286e956:src/memoize-one.ts",
+      "sha256": "aa64bb1dae92d85f4ceccb4e8c04ec2affea227722f31d314edc72ddbf71436e",
+      "lowered": true
+    },
+    {
+      "id": "holdout-sindresorhus-memoize",
+      "source": "sindresorhus/memoize@de93da75055d9e3bb1662c5ec17332b202707d61:index.ts",
+      "sha256": "b1054f14ee68c5786bbb2d9a32661786321bf703c0a233e6fd0e2961e03ddad1",
+      "lowered": true
+    },
+    {
+      "id": "holdout-tailwind-lru",
+      "source": "dcastil/tailwind-merge@74c854dd4183a8a112630ad9642ca62b72d43e7f:packages/tailwind-merge/src/lib/lru-cache.ts",
+      "sha256": "910ae84eddf31efa071cc9e490f56db843707c0aff44c6f03c12e874b7d22850",
+      "lowered": true
+    },
+    {
+      "id": "holdout-es-toolkit-memoize",
+      "source": "toss/es-toolkit@4840338762ed6b23220b72315243822ddb8bb01e:src/function/memoize.ts",
+      "sha256": "bdd0505a33d77d5d60d143a79d4741a83bd5f676c27f96468b212f583236bbc6",
+      "lowered": true
+    }
+  ]
+}

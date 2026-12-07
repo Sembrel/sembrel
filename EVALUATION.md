@@ -602,7 +602,8 @@ None answered:
 - RxJS additionally needs cross-module invocation, for which Jelly supplies only candidate edges.
 - d3 stops at reentrant coercion.
 
-JSIR was not run, because the hosted probe awaits authorization.
+JSIR was not run, because the hosted probe awaits authorization. (Update: run `47890336080` later built `google/jsir@ece7d59e` in 29 minutes and parsed all 21 inputs. No
+reasoning arm was built on it. See the [follow-up](docs/compiler-perception-followup.md#6-jsir-comparison).)
 
 Costs on Windows, Node 26.13.0:
 

@@ -1,0 +1,1736 @@
+{
+  "case": "graphql-memoize3",
+  "repository": "graphql/graphql-js",
+  "commit": "a4bf9ebf52062ddae62000b7497c71ae5fc004ff",
+  "path": "src/jsutils/memoize3.ts",
+  "sha256": "fde552a59bd74e24b2327aa451acb977525ab2c09ea6fb3273283879cf9439f1",
+  "licence": "MIT, Copyright GraphQL Contributors. Source quoted for analysis; see https://github.com/graphql/graphql-js/blob/a4bf9ebf52062ddae62000b7497c71ae5fc004ff/LICENSE",
+  "question": "Assume standard built-ins are not replaced, and consider only normally completing paths. In the selected entry's keyed cache, does a hit return exactly the value stored under the queried key? On a miss, is the produced value stored under that key in the same cache and then returned?",
+  "hermes": {
+    "package": "hermes-compiler",
+    "version": "250829098.0.19",
+    "tarballSha256": "839af099f0926b5ebbd738ba54764a3f40e35dfc3aac91babf56f8eb7c69280e",
+    "irDocumentation": "https://github.com/facebook/hermes/blob/06df7c8c1573fea707cc401a452896c5a299ef7b/doc/IR.md",
+    "optimize": false
+  },
+  "unsupported": [],
+  "assumptions": [
+    "Standard built-ins and their prototype methods are not replaced or shadowed while the entry runs (built-in integrity).",
+    "Module initialization ran to completion before the entry is called. Imported bindings are opaque values.",
+    "Earlier invocations may have populated persistent collections and changed bindings that other functions reassign.",
+    "Opaque calls, property reads on unknown values and coercions may throw, reenter known closures, and mutate state reachable from escaped values.",
+    "Unsupported constructs stop the affected path and are reported as gaps."
+  ],
+  "contracts": [
+    {
+      "constructor": "Map",
+      "operations": [
+        {
+          "method": "get",
+          "effect": "read-key",
+          "clause": "sec-map.prototype.get",
+          "algorithm": "bc5d4ca77e6dd90faa8d603acaa9c0c380f82c6ed4edee9a8f0e3f4c81e8c4f0",
+          "key": "any",
+          "invalid": "impossible"
+        },
+        {
+          "method": "has",
+          "effect": "has-key",
+          "clause": "sec-map.prototype.has",
+          "algorithm": "764dc6beda56cb6f558ec8bf31c8164504764b34206a89f92f3af16619a30e23",
+          "key": "any",
+          "invalid": "impossible"
+        },
+        {
+          "method": "set",
+          "effect": "write-key",
+          "clause": "sec-map.prototype.set",
+          "algorithm": "76c812e1a026fbd0351d4d14766d4551e839087ba46dd242e8ff75aaa865dd52",
+          "key": "any",
+          "invalid": "impossible"
+        }
+      ]
+    },
+    {
+      "constructor": "WeakMap",
+      "operations": [
+        {
+          "method": "get",
+          "effect": "read-key",
+          "clause": "sec-weakmap.prototype.get",
+          "algorithm": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+          "key": "weakly-held",
+          "invalid": "undefined"
+        },
+        {
+          "method": "has",
+          "effect": "has-key",
+          "clause": "sec-weakmap.prototype.has",
+          "algorithm": "fdbbc2b630c4aea28253693d7ffd1d2684f3b7e9ccd8608f4f76d35fac623a51",
+          "key": "weakly-held",
+          "invalid": "false"
+        },
+        {
+          "method": "set",
+          "effect": "write-key",
+          "clause": "sec-weakmap.prototype.set",
+          "algorithm": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+          "key": "weakly-held",
+          "invalid": "TypeError"
+        }
+      ]
+    }
+  ],
+  "source": [
+    "1: /**",
+    "2:  * Memoizes the provided three-argument function.",
+    "3:  *",
+    "4:  * @internal",
+    "5:  */",
+    "6: export function memoize3<",
+    "7:   A1 extends object,",
+    "8:   A2 extends object,",
+    "9:   A3 extends object,",
+    "10:   R,",
+    "11: >(fn: (a1: A1, a2: A2, a3: A3) => R): (a1: A1, a2: A2, a3: A3) => R {",
+    "12:   let cache0: WeakMap<A1, WeakMap<A2, WeakMap<A3, R>>>;",
+    "13: ",
+    "14:   return function memoized(a1, a2, a3) {",
+    "15:     cache0 ??= new WeakMap();",
+    "16: ",
+    "17:     let cache1 = cache0.get(a1);",
+    "18:     if (cache1 === undefined) {",
+    "19:       cache1 = new WeakMap();",
+    "20:       cache0.set(a1, cache1);",
+    "21:     }",
+    "22: ",
+    "23:     let cache2 = cache1.get(a2);",
+    "24:     if (cache2 === undefined) {",
+    "25:       cache2 = new WeakMap();",
+    "26:       cache1.set(a2, cache2);",
+    "27:     }",
+    "28: ",
+    "29:     let fnResult = cache2.get(a3);",
+    "30:     if (fnResult === undefined) {",
+    "31:       fnResult = fn(a1, a2, a3);",
+    "32:       cache2.set(a3, fnResult);",
+    "33:     }",
+    "34:     return fnResult;",
+    "35:   };",
+    "36: }",
+    "37: "
+  ],
+  "operations": [
+    {
+      "function": "global",
+      "id": "global",
+      "operations": [
+        {
+          "block": "BB0",
+          "op": "environment",
+          "native": "%0 = CreateScopeInst (:environment) %VS0: any, empty: any"
+        },
+        {
+          "block": "BB0",
+          "op": "closure",
+          "native": "%2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %memoize3(): functionCode"
+        },
+        {
+          "block": "BB0",
+          "op": "get",
+          "native": "%8 = LoadPropertyInst (:any) %7: any, \"defineProperty\": string"
+        },
+        {
+          "block": "BB0",
+          "op": "put",
+          "native": "DefineOwnPropertyInst true: boolean, %10: object, \"value\": string, true: boolean"
+        },
+        {
+          "block": "BB0",
+          "op": "call",
+          "native": "%12 = CallInst (:any) %8: any, empty: any, false: boolean, empty: any, undefined: undefined, %7: any, %9: any, \"__esModule\": string, %10: object"
+        },
+        {
+          "block": "BB0",
+          "op": "put",
+          "line": 6,
+          "native": "StorePropertyStrictInst %15: any, %14: any, \"memoize3\": string"
+        },
+        {
+          "block": "BB0",
+          "op": "return",
+          "line": 36,
+          "native": "ReturnInst %18: any"
+        }
+      ]
+    },
+    {
+      "function": "memoize3",
+      "id": "memoize3",
+      "line": 6,
+      "operations": [
+        {
+          "block": "BB0",
+          "op": "environment",
+          "line": 6,
+          "native": "%1 = CreateScopeInst (:environment) %VS1: any, %0: environment"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 6,
+          "native": "StoreFrameInst %1: environment, %2: any, [%VS1.fn]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 6,
+          "native": "StoreFrameInst %1: environment, undefined: undefined, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 12,
+          "native": "StoreFrameInst %1: environment, undefined: undefined, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "closure",
+          "line": 14,
+          "native": "%6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %memoized(): functionCode"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, %6: object, [%VS1.memoized]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "return",
+          "line": 14,
+          "native": "ReturnInst %6: object"
+        }
+      ]
+    },
+    {
+      "function": "memoized",
+      "id": "memoized",
+      "line": 14,
+      "operations": [
+        {
+          "block": "BB0",
+          "op": "environment",
+          "line": 14,
+          "native": "%1 = CreateScopeInst (:environment) %VS2: any, %0: environment"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, %2: any, [%VS2.a1]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, %4: any, [%VS2.a2]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, %6: any, [%VS2.a3]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, undefined: undefined, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, undefined: undefined, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "store",
+          "line": 14,
+          "native": "StoreFrameInst %1: environment, undefined: undefined, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "load",
+          "line": 15,
+          "native": "%11 = LoadFrameInst (:any) %0: environment, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB0",
+          "op": "compare",
+          "line": 15,
+          "native": "%12 = BinaryEqualInst (:any) %11: any, null: null"
+        },
+        {
+          "block": "BB0",
+          "op": "branch",
+          "line": 15,
+          "native": "CondBranchInst %12: any, %BB1, %BB2"
+        },
+        {
+          "block": "BB1",
+          "op": "call",
+          "line": 15,
+          "native": "%16 = CallInst (:any) %14: any, empty: any, false: boolean, empty: any, %14: any, %15: any"
+        },
+        {
+          "block": "BB1",
+          "op": "store",
+          "line": 15,
+          "native": "StoreFrameInst %0: environment, %17: object, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB2",
+          "op": "load",
+          "line": 17,
+          "native": "%21 = LoadFrameInst (:any) %0: environment, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB2",
+          "op": "get",
+          "line": 17,
+          "native": "%22 = LoadPropertyInst (:any) %21: any, \"get\": string"
+        },
+        {
+          "block": "BB2",
+          "op": "load",
+          "line": 17,
+          "native": "%23 = LoadFrameInst (:any) %1: environment, [%VS2.a1]: any"
+        },
+        {
+          "block": "BB2",
+          "op": "call",
+          "line": 17,
+          "native": "%24 = CallInst (:any) %22: any, empty: any, false: boolean, empty: any, undefined: undefined, %21: any, %23: any"
+        },
+        {
+          "block": "BB2",
+          "op": "store",
+          "line": 17,
+          "native": "StoreFrameInst %1: environment, %24: any, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB2",
+          "op": "load",
+          "line": 18,
+          "native": "%26 = LoadFrameInst (:any) %1: environment, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB2",
+          "op": "compare",
+          "line": 18,
+          "native": "%27 = BinaryStrictlyEqualInst (:boolean) %26: any, undefined: undefined"
+        },
+        {
+          "block": "BB2",
+          "op": "branch",
+          "line": 18,
+          "native": "CondBranchInst %27: boolean, %BB3, %BB4"
+        },
+        {
+          "block": "BB3",
+          "op": "call",
+          "line": 19,
+          "native": "%31 = CallInst (:any) %29: any, empty: any, false: boolean, empty: any, %29: any, %30: any"
+        },
+        {
+          "block": "BB3",
+          "op": "store",
+          "line": 19,
+          "native": "StoreFrameInst %1: environment, %32: object, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB3",
+          "op": "load",
+          "line": 20,
+          "native": "%34 = LoadFrameInst (:any) %0: environment, [%VS1.cache0]: any"
+        },
+        {
+          "block": "BB3",
+          "op": "get",
+          "line": 20,
+          "native": "%35 = LoadPropertyInst (:any) %34: any, \"set\": string"
+        },
+        {
+          "block": "BB3",
+          "op": "load",
+          "line": 20,
+          "native": "%36 = LoadFrameInst (:any) %1: environment, [%VS2.a1]: any"
+        },
+        {
+          "block": "BB3",
+          "op": "load",
+          "line": 20,
+          "native": "%37 = LoadFrameInst (:any) %1: environment, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB3",
+          "op": "call",
+          "line": 20,
+          "native": "%38 = CallInst (:any) %35: any, empty: any, false: boolean, empty: any, undefined: undefined, %34: any, %36: any, %37: any"
+        },
+        {
+          "block": "BB5",
+          "op": "load",
+          "line": 23,
+          "native": "%41 = LoadFrameInst (:any) %1: environment, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB5",
+          "op": "get",
+          "line": 23,
+          "native": "%42 = LoadPropertyInst (:any) %41: any, \"get\": string"
+        },
+        {
+          "block": "BB5",
+          "op": "load",
+          "line": 23,
+          "native": "%43 = LoadFrameInst (:any) %1: environment, [%VS2.a2]: any"
+        },
+        {
+          "block": "BB5",
+          "op": "call",
+          "line": 23,
+          "native": "%44 = CallInst (:any) %42: any, empty: any, false: boolean, empty: any, undefined: undefined, %41: any, %43: any"
+        },
+        {
+          "block": "BB5",
+          "op": "store",
+          "line": 23,
+          "native": "StoreFrameInst %1: environment, %44: any, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB5",
+          "op": "load",
+          "line": 24,
+          "native": "%46 = LoadFrameInst (:any) %1: environment, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB5",
+          "op": "compare",
+          "line": 24,
+          "native": "%47 = BinaryStrictlyEqualInst (:boolean) %46: any, undefined: undefined"
+        },
+        {
+          "block": "BB5",
+          "op": "branch",
+          "line": 24,
+          "native": "CondBranchInst %47: boolean, %BB6, %BB7"
+        },
+        {
+          "block": "BB6",
+          "op": "call",
+          "line": 25,
+          "native": "%51 = CallInst (:any) %49: any, empty: any, false: boolean, empty: any, %49: any, %50: any"
+        },
+        {
+          "block": "BB6",
+          "op": "store",
+          "line": 25,
+          "native": "StoreFrameInst %1: environment, %52: object, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB6",
+          "op": "load",
+          "line": 26,
+          "native": "%54 = LoadFrameInst (:any) %1: environment, [%VS2.cache1]: any"
+        },
+        {
+          "block": "BB6",
+          "op": "get",
+          "line": 26,
+          "native": "%55 = LoadPropertyInst (:any) %54: any, \"set\": string"
+        },
+        {
+          "block": "BB6",
+          "op": "load",
+          "line": 26,
+          "native": "%56 = LoadFrameInst (:any) %1: environment, [%VS2.a2]: any"
+        },
+        {
+          "block": "BB6",
+          "op": "load",
+          "line": 26,
+          "native": "%57 = LoadFrameInst (:any) %1: environment, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB6",
+          "op": "call",
+          "line": 26,
+          "native": "%58 = CallInst (:any) %55: any, empty: any, false: boolean, empty: any, undefined: undefined, %54: any, %56: any, %57: any"
+        },
+        {
+          "block": "BB8",
+          "op": "load",
+          "line": 29,
+          "native": "%61 = LoadFrameInst (:any) %1: environment, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB8",
+          "op": "get",
+          "line": 29,
+          "native": "%62 = LoadPropertyInst (:any) %61: any, \"get\": string"
+        },
+        {
+          "block": "BB8",
+          "op": "load",
+          "line": 29,
+          "native": "%63 = LoadFrameInst (:any) %1: environment, [%VS2.a3]: any"
+        },
+        {
+          "block": "BB8",
+          "op": "call",
+          "line": 29,
+          "native": "%64 = CallInst (:any) %62: any, empty: any, false: boolean, empty: any, undefined: undefined, %61: any, %63: any"
+        },
+        {
+          "block": "BB8",
+          "op": "store",
+          "line": 29,
+          "native": "StoreFrameInst %1: environment, %64: any, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB8",
+          "op": "load",
+          "line": 30,
+          "native": "%66 = LoadFrameInst (:any) %1: environment, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB8",
+          "op": "compare",
+          "line": 30,
+          "native": "%67 = BinaryStrictlyEqualInst (:boolean) %66: any, undefined: undefined"
+        },
+        {
+          "block": "BB8",
+          "op": "branch",
+          "line": 30,
+          "native": "CondBranchInst %67: boolean, %BB9, %BB10"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 31,
+          "native": "%69 = LoadFrameInst (:any) %0: environment, [%VS1.fn]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 31,
+          "native": "%70 = LoadFrameInst (:any) %1: environment, [%VS2.a1]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 31,
+          "native": "%71 = LoadFrameInst (:any) %1: environment, [%VS2.a2]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 31,
+          "native": "%72 = LoadFrameInst (:any) %1: environment, [%VS2.a3]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "call",
+          "line": 31,
+          "native": "%73 = CallInst (:any) %69: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %70: any, %71: any, %72: any"
+        },
+        {
+          "block": "BB9",
+          "op": "store",
+          "line": 31,
+          "native": "StoreFrameInst %1: environment, %73: any, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 32,
+          "native": "%75 = LoadFrameInst (:any) %1: environment, [%VS2.cache2]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "get",
+          "line": 32,
+          "native": "%76 = LoadPropertyInst (:any) %75: any, \"set\": string"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 32,
+          "native": "%77 = LoadFrameInst (:any) %1: environment, [%VS2.a3]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "load",
+          "line": 32,
+          "native": "%78 = LoadFrameInst (:any) %1: environment, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB9",
+          "op": "call",
+          "line": 32,
+          "native": "%79 = CallInst (:any) %76: any, empty: any, false: boolean, empty: any, undefined: undefined, %75: any, %77: any, %78: any"
+        },
+        {
+          "block": "BB11",
+          "op": "load",
+          "line": 34,
+          "native": "%82 = LoadFrameInst (:any) %1: environment, [%VS2.fnResult]: any"
+        },
+        {
+          "block": "BB11",
+          "op": "return",
+          "line": 34,
+          "native": "ReturnInst %82: any"
+        }
+      ]
+    }
+  ],
+  "inquiries": [
+    {
+      "inquiry": "memoize3",
+      "conditions": [],
+      "stages": [
+        "body:memoize3",
+        "closure:memoized",
+        "param:memoize3"
+      ],
+      "exits": [
+        {
+          "path": 0,
+          "kind": "return"
+        }
+      ],
+      "assumptions": [
+        "Standard built-ins and their prototype methods are not replaced or shadowed while the entry runs (built-in integrity).",
+        "Module initialization ran to completion before the entry is called. Imported bindings are opaque values.",
+        "Earlier invocations may have populated persistent collections and changed bindings that other functions reassign.",
+        "Opaque calls, property reads on unknown values and coercions may throw, reenter known closures, and mutate state reachable from escaped values.",
+        "Unsupported constructs stop the affected path and are reported as gaps."
+      ],
+      "applications": [],
+      "facts": [
+        {
+          "relation": "complete",
+          "values": [
+            0
+          ],
+          "evidence": [
+            {
+              "line": 14,
+              "code": "return function memoized(a1, a2, a3) {"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            0,
+            "closure:memoized#8"
+          ],
+          "evidence": [
+            {
+              "line": 14,
+              "code": "return function memoized(a1, a2, a3) {"
+            }
+          ]
+        }
+      ],
+      "excludedThrowPaths": 0,
+      "findings": [],
+      "gaps": []
+    },
+    {
+      "inquiry": "memoize3() → memoized #0",
+      "conditions": [],
+      "stages": [
+        "body:memoized",
+        "capture:cache0=one",
+        "capture:cache0=ref",
+        "capture:fn=arg",
+        "contract:read-key",
+        "contract:write-key",
+        "param:memoized",
+        "receiver",
+        "target-operation"
+      ],
+      "exits": [
+        {
+          "path": 0,
+          "kind": "return"
+        },
+        {
+          "path": 1,
+          "kind": "throw"
+        },
+        {
+          "path": 2,
+          "kind": "throw"
+        },
+        {
+          "path": 3,
+          "kind": "throw"
+        },
+        {
+          "path": 4,
+          "kind": "return"
+        },
+        {
+          "path": 5,
+          "kind": "throw"
+        },
+        {
+          "path": 6,
+          "kind": "throw"
+        },
+        {
+          "path": 7,
+          "kind": "throw"
+        },
+        {
+          "path": 8,
+          "kind": "return"
+        },
+        {
+          "path": 9,
+          "kind": "throw"
+        },
+        {
+          "path": 10,
+          "kind": "throw"
+        },
+        {
+          "path": 11,
+          "kind": "return"
+        },
+        {
+          "path": 12,
+          "kind": "throw"
+        },
+        {
+          "path": 13,
+          "kind": "return"
+        }
+      ],
+      "assumptions": [
+        "Standard built-ins and their prototype methods are not replaced or shadowed while the entry runs (built-in integrity).",
+        "Module initialization ran to completion before the entry is called. Imported bindings are opaque values.",
+        "Earlier invocations may have populated persistent collections and changed bindings that other functions reassign.",
+        "Opaque calls, property reads on unknown values and coercions may throw, reenter known closures, and mutate state reachable from escaped values.",
+        "Unsupported constructs stop the affected path and are reported as gaps."
+      ],
+      "applications": [
+        {
+          "line": 17,
+          "code": "let cache1 = cache0.get(a1);",
+          "outcome": "undefined",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        },
+        {
+          "line": 20,
+          "code": "cache0.set(a1, cache1);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 23,
+          "code": "let cache2 = cache1.get(a2);",
+          "outcome": "undefined",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        },
+        {
+          "line": 26,
+          "code": "cache1.set(a2, cache2);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 29,
+          "code": "let fnResult = cache2.get(a3);",
+          "outcome": "undefined",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        },
+        {
+          "line": 32,
+          "code": "cache2.set(a3, fnResult);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 32,
+          "code": "cache2.set(a3, fnResult);",
+          "outcome": "TypeError",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 26,
+          "code": "cache1.set(a2, cache2);",
+          "outcome": "TypeError",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 20,
+          "code": "cache0.set(a1, cache1);",
+          "outcome": "TypeError",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+            "clause": "sec-weakmap.prototype.set",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+          }
+        },
+        {
+          "line": 17,
+          "code": "let cache1 = cache0.get(a1);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        },
+        {
+          "line": 23,
+          "code": "let cache2 = cache1.get(a2);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        },
+        {
+          "line": 29,
+          "code": "let fnResult = cache2.get(a3);",
+          "outcome": "normal",
+          "contract": {
+            "runtime": "ecma262-2025",
+            "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+            "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+            "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+            "clause": "sec-weakmap.prototype.get",
+            "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+          }
+        }
+      ],
+      "facts": [
+        {
+          "relation": "lookup",
+          "values": [
+            0,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "stored:0"
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            0,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "stored:1"
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            0,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            0,
+            0
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            0,
+            1
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            0,
+            2
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "mayStoreAfter",
+          "values": [
+            0,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "alloc:19:27:WeakMap"
+          ],
+          "evidence": [
+            {
+              "line": 20,
+              "code": "cache0.set(a1, cache1);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "mayStoreAfter",
+          "values": [
+            0,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "alloc:25:27:WeakMap"
+          ],
+          "evidence": [
+            {
+              "line": 26,
+              "code": "cache1.set(a2, cache2);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "storesAfter",
+          "values": [
+            0,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 32,
+              "code": "cache2.set(a3, fnResult);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "complete",
+          "values": [
+            0
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            0,
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            4,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "stored:0"
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            4,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "stored:1"
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            4,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            4,
+            0
+          ],
+          "evidence": [
+            {
+              "line": 18,
+              "code": "if (cache1 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            4,
+            1
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            4,
+            2
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "mayStoreAfter",
+          "values": [
+            4,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "alloc:19:27:WeakMap"
+          ],
+          "evidence": [
+            {
+              "line": 20,
+              "code": "cache0.set(a1, cache1);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "mayStoreAfter",
+          "values": [
+            4,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "alloc:25:27:WeakMap"
+          ],
+          "evidence": [
+            {
+              "line": 26,
+              "code": "cache1.set(a2, cache2);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "storesAfter",
+          "values": [
+            4,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 32,
+              "code": "cache2.set(a3, fnResult);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "complete",
+          "values": [
+            4
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            4,
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            8,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "stored:0"
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            8,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "stored:1"
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            8,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            8,
+            0
+          ],
+          "evidence": [
+            {
+              "line": 18,
+              "code": "if (cache1 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            8,
+            1
+          ],
+          "evidence": [
+            {
+              "line": 24,
+              "code": "if (cache2 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            8,
+            2
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "mayStoreAfter",
+          "values": [
+            8,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "alloc:25:27:WeakMap"
+          ],
+          "evidence": [
+            {
+              "line": 26,
+              "code": "cache1.set(a2, cache2);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "storesAfter",
+          "values": [
+            8,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 32,
+              "code": "cache2.set(a3, fnResult);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "complete",
+          "values": [
+            8
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            8,
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            11,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "stored:0"
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            11,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "stored:1"
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            11,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            11,
+            0
+          ],
+          "evidence": [
+            {
+              "line": 18,
+              "code": "if (cache1 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            11,
+            1
+          ],
+          "evidence": [
+            {
+              "line": 24,
+              "code": "if (cache2 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "miss",
+          "values": [
+            11,
+            2
+          ],
+          "evidence": [
+            {
+              "line": 30,
+              "code": "if (fnResult === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "storesAfter",
+          "values": [
+            11,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 32,
+              "code": "cache2.set(a3, fnResult);",
+              "contract": "sec-weakmap.prototype.set"
+            }
+          ]
+        },
+        {
+          "relation": "complete",
+          "values": [
+            11
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            11,
+            "call:memoized:%73"
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            13,
+            0,
+            "alloc:15:27:WeakMap",
+            "arg:memoize3() → memoized #0#0",
+            "stored:0"
+          ],
+          "evidence": [
+            {
+              "line": 17,
+              "code": "let cache1 = cache0.get(a1);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            13,
+            1,
+            "alloc:19:27:WeakMap",
+            "arg:memoize3() → memoized #0#1",
+            "stored:1"
+          ],
+          "evidence": [
+            {
+              "line": 23,
+              "code": "let cache2 = cache1.get(a2);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "lookup",
+          "values": [
+            13,
+            2,
+            "alloc:25:27:WeakMap",
+            "arg:memoize3() → memoized #0#2",
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 29,
+              "code": "let fnResult = cache2.get(a3);",
+              "contract": "sec-weakmap.prototype.get"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            13,
+            0
+          ],
+          "evidence": [
+            {
+              "line": 18,
+              "code": "if (cache1 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            13,
+            1
+          ],
+          "evidence": [
+            {
+              "line": 24,
+              "code": "if (cache2 === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "hit",
+          "values": [
+            13,
+            2
+          ],
+          "evidence": [
+            {
+              "line": 30,
+              "code": "if (fnResult === undefined) {"
+            }
+          ]
+        },
+        {
+          "relation": "complete",
+          "values": [
+            13
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        },
+        {
+          "relation": "returns",
+          "values": [
+            13,
+            "stored:2"
+          ],
+          "evidence": [
+            {
+              "line": 34,
+              "code": "return fnResult;"
+            }
+          ]
+        }
+      ],
+      "excludedThrowPaths": 56,
+      "findings": [
+        {
+          "verdict": "supported",
+          "roles": {
+            "probe": 2,
+            "resource": "alloc:25:27:WeakMap",
+            "key": "arg:memoize3() → memoized #0#2"
+          },
+          "obligations": [
+            {
+              "status": "discharged",
+              "relations": [
+                "storesAfter",
+                "returns"
+              ],
+              "evidence": [
+                {
+                  "line": 29,
+                  "code": "let fnResult = cache2.get(a3);",
+                  "contract": "sec-weakmap.prototype.get"
+                },
+                {
+                  "line": 34,
+                  "code": "return fnResult;"
+                },
+                {
+                  "line": 32,
+                  "code": "cache2.set(a3, fnResult);",
+                  "contract": "sec-weakmap.prototype.set"
+                }
+              ]
+            },
+            {
+              "status": "discharged",
+              "relations": [
+                "storesAfter",
+                "returns"
+              ],
+              "evidence": [
+                {
+                  "line": 29,
+                  "code": "let fnResult = cache2.get(a3);",
+                  "contract": "sec-weakmap.prototype.get"
+                },
+                {
+                  "line": 34,
+                  "code": "return fnResult;"
+                },
+                {
+                  "line": 32,
+                  "code": "cache2.set(a3, fnResult);",
+                  "contract": "sec-weakmap.prototype.set"
+                }
+              ]
+            },
+            {
+              "status": "discharged",
+              "relations": [
+                "storesAfter",
+                "returns"
+              ],
+              "evidence": [
+                {
+                  "line": 29,
+                  "code": "let fnResult = cache2.get(a3);",
+                  "contract": "sec-weakmap.prototype.get"
+                },
+                {
+                  "line": 34,
+                  "code": "return fnResult;"
+                },
+                {
+                  "line": 32,
+                  "code": "cache2.set(a3, fnResult);",
+                  "contract": "sec-weakmap.prototype.set"
+                }
+              ]
+            },
+            {
+              "status": "discharged",
+              "relations": [
+                "storesAfter",
+                "returns"
+              ],
+              "evidence": [
+                {
+                  "line": 30,
+                  "code": "if (fnResult === undefined) {"
+                },
+                {
+                  "line": 34,
+                  "code": "return fnResult;"
+                },
+                {
+                  "line": 32,
+                  "code": "cache2.set(a3, fnResult);",
+                  "contract": "sec-weakmap.prototype.set"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "gaps": []
+    }
+  ]
+}

@@ -68,10 +68,11 @@ export function parseHermesIr(text: string, file: string, map?: SourceMap, flags
   const unsupported: HermesParse["unsupported"] = [];
   let unmappedLocations = 0;
   let fn: IrFunction | undefined, block: Block | undefined, pending: Instruction[] = [], site: Site | undefined;
-  const position = (line: number, column: number): Site => {
+  // A position the source map cannot place in the original file gets no site, so it can never be cited as original source.
+  const position = (line: number, column: number): Site | undefined => {
     if (!map) return { line, column };
     const entry = map.findEntry(line - 1, column - 1) as { originalLine?: number; originalColumn?: number };
-    if (entry.originalLine === undefined) { unmappedLocations++; return { line, column }; }
+    if (entry.originalLine === undefined) { unmappedLocations++; return undefined; }
     return { line: entry.originalLine + 1, column: (entry.originalColumn ?? 0) + 1 };
   };
   const location = new RegExp(`^; ${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+):(\\d+)`);

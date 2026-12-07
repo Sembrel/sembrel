@@ -1,0 +1,219 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:12:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "createMemoizer": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %createMemoizer(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "createMemoizer": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:12:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [fn: any, outer: any, memoized: any]
+
+function createMemoizer(fn: any): any 
+source location: [input.js:1:1 ... input.js:12:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %fn: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.fn]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.outer]: any
+; input.js:2:21
+  %5 = TryLoadGlobalPropertyInst (:any) globalObject: object, "WeakMap": string
+; input.js:2:28
+  %6 = CreateThisInst (:any) %5: any, %5: any, empty: any
+; input.js:2:28
+  %7 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, %5: any, %6: any
+; input.js:2:28
+  %8 = GetConstructedObjectInst (:object) %6: any, %7: any
+; input.js:2:15
+       StoreFrameInst %1: environment, %8: object, [%VS1.outer]: any
+; input.js:3:3
+  %10 = TryLoadGlobalPropertyInst (:any) globalObject: object, "globalThis": string
+; input.js:3:22
+  %11 = CreateFunctionInst (:object) %1: environment, %VS1: any, %""(): functionCode
+; input.js:3:20
+        StorePropertyLooseInst %11: object, %10: any, "prime": string
+; input.js:4:10
+  %13 = CreateFunctionInst (:object) %1: environment, %VS1: any, %memoized(): functionCode
+; input.js:4:10
+        StoreFrameInst %1: environment, %13: object, [%VS1.memoized]: any
+; input.js:4:3
+        ReturnInst %13: object
+function_end
+
+scope %VS2 [k: any]
+
+function ""(k: any): any 
+source location: [input.js:3:22 ... input.js:3:67)
+%BB0:
+; input.js:3:22
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:22
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:22
+  %2 = LoadParamInst (:any) %k: any
+; input.js:3:22
+       StoreFrameInst %1: environment, %2: any, [%VS2.k]: any
+; input.js:3:37
+  %4 = LoadFrameInst (:any) %0: environment, [%VS1.outer]: any
+; input.js:3:46
+  %5 = LoadPropertyInst (:any) %4: any, "set": string
+; input.js:3:47
+  %6 = LoadFrameInst (:any) %1: environment, [%VS2.k]: any
+; input.js:3:54
+  %7 = TryLoadGlobalPropertyInst (:any) globalObject: object, "WeakMap": string
+; input.js:3:61
+  %8 = CreateThisInst (:any) %7: any, %7: any, empty: any
+; input.js:3:61
+  %9 = CallInst (:any) %7: any, empty: any, false: boolean, empty: any, %7: any, %8: any
+; input.js:3:61
+  %10 = GetConstructedObjectInst (:object) %8: any, %9: any
+; input.js:3:46
+  %11 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, undefined: undefined, %4: any, %6: any, %10: object
+; input.js:3:66
+        ReturnInst undefined: undefined
+function_end
+
+scope %VS3 [a: any, b: any, other: any, inner: any, wrong: any, result: any]
+
+function memoized(a: any, b: any, other: any): any 
+source location: [input.js:4:10 ... input.js:11:4)
+%BB0:
+; input.js:4:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:4:10
+  %1 = CreateScopeInst (:environment) %VS3: any, %0: environment
+; input.js:4:10
+  %2 = LoadParamInst (:any) %a: any
+; input.js:4:10
+       StoreFrameInst %1: environment, %2: any, [%VS3.a]: any
+; input.js:4:10
+  %4 = LoadParamInst (:any) %b: any
+; input.js:4:10
+       StoreFrameInst %1: environment, %4: any, [%VS3.b]: any
+; input.js:4:10
+  %6 = LoadParamInst (:any) %other: any
+; input.js:4:10
+       StoreFrameInst %1: environment, %6: any, [%VS3.other]: any
+; input.js:4:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS3.inner]: any
+; input.js:4:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS3.wrong]: any
+; input.js:4:10
+        StoreFrameInst %1: environment, undefined: undefined, [%VS3.result]: any
+; input.js:5:19
+  %11 = LoadFrameInst (:any) %0: environment, [%VS1.outer]: any
+; input.js:5:28
+  %12 = LoadPropertyInst (:any) %11: any, "get": string
+; input.js:5:29
+  %13 = LoadFrameInst (:any) %1: environment, [%VS3.a]: any
+; input.js:5:28
+  %14 = CallInst (:any) %12: any, empty: any, false: boolean, empty: any, undefined: undefined, %11: any, %13: any
+; input.js:5:17
+        StoreFrameInst %1: environment, %14: any, [%VS3.inner]: any
+; input.js:6:19
+  %16 = LoadFrameInst (:any) %0: environment, [%VS1.outer]: any
+; input.js:6:28
+  %17 = LoadPropertyInst (:any) %16: any, "get": string
+; input.js:6:29
+  %18 = LoadFrameInst (:any) %1: environment, [%VS3.other]: any
+; input.js:6:28
+  %19 = CallInst (:any) %17: any, empty: any, false: boolean, empty: any, undefined: undefined, %16: any, %18: any
+; input.js:6:17
+        StoreFrameInst %1: environment, %19: any, [%VS3.wrong]: any
+; input.js:7:9
+  %21 = LoadFrameInst (:any) %1: environment, [%VS3.inner]: any
+; input.js:7:9
+  %22 = BinaryStrictlyEqualInst (:boolean) %21: any, undefined: undefined
+; input.js:7:5
+        CondBranchInst %22: boolean, %BB1, %BB4
+%BB1:
+; input.js:7:60
+  %24 = LoadFrameInst (:any) %0: environment, [%VS1.fn]: any
+; input.js:7:63
+  %25 = LoadFrameInst (:any) %1: environment, [%VS3.a]: any
+; input.js:7:66
+  %26 = LoadFrameInst (:any) %1: environment, [%VS3.b]: any
+; input.js:7:62
+  %27 = CallInst (:any) %24: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %25: any, %26: any
+; input.js:7:53
+        ReturnInst %27: any
+%BB2:
+; input.js:7:5
+        BranchInst %BB3
+%BB3:
+; input.js:8:18
+  %30 = LoadFrameInst (:any) %1: environment, [%VS3.inner]: any
+; input.js:8:27
+  %31 = LoadPropertyInst (:any) %30: any, "get": string
+; input.js:8:28
+  %32 = LoadFrameInst (:any) %1: environment, [%VS3.b]: any
+; input.js:8:27
+  %33 = CallInst (:any) %31: any, empty: any, false: boolean, empty: any, undefined: undefined, %30: any, %32: any
+; input.js:8:16
+        StoreFrameInst %1: environment, %33: any, [%VS3.result]: any
+; input.js:9:9
+  %35 = LoadFrameInst (:any) %1: environment, [%VS3.result]: any
+; input.js:9:9
+  %36 = BinaryStrictlyEqualInst (:boolean) %35: any, undefined: undefined
+; input.js:9:5
+        CondBranchInst %36: boolean, %BB5, %BB6
+%BB4:
+; input.js:7:32
+  %38 = LoadFrameInst (:any) %1: environment, [%VS3.wrong]: any
+; input.js:7:32
+  %39 = BinaryStrictlyEqualInst (:boolean) %38: any, undefined: undefined
+; input.js:7:5
+        CondBranchInst %39: boolean, %BB1, %BB2
+%BB5:
+; input.js:9:42
+  %41 = LoadFrameInst (:any) %0: environment, [%VS1.fn]: any
+; input.js:9:45
+  %42 = LoadFrameInst (:any) %1: environment, [%VS3.a]: any
+; input.js:9:48
+  %43 = LoadFrameInst (:any) %1: environment, [%VS3.b]: any
+; input.js:9:44
+  %44 = CallInst (:any) %41: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %42: any, %43: any
+; input.js:9:40
+        StoreFrameInst %1: environment, %44: any, [%VS3.result]: any
+; input.js:9:52
+  %46 = LoadFrameInst (:any) %1: environment, [%VS3.wrong]: any
+; input.js:9:61
+  %47 = LoadPropertyInst (:any) %46: any, "set": string
+; input.js:9:62
+  %48 = LoadFrameInst (:any) %1: environment, [%VS3.b]: any
+; input.js:9:65
+  %49 = LoadFrameInst (:any) %1: environment, [%VS3.result]: any
+; input.js:9:61
+  %50 = CallInst (:any) %47: any, empty: any, false: boolean, empty: any, undefined: undefined, %46: any, %48: any, %49: any
+; input.js:9:5
+        BranchInst %BB7
+%BB6:
+; input.js:9:5
+        BranchInst %BB7
+%BB7:
+; input.js:10:12
+  %53 = LoadFrameInst (:any) %1: environment, [%VS3.result]: any
+; input.js:10:5
+        ReturnInst %53: any
+function_end
+

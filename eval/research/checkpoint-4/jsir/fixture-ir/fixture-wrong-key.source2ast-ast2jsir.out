@@ -1,0 +1,65 @@
+"jsir.file"() <{comments = []}> ({
+  "jsir.program"() <{source_type = "script"}> ({
+    "jsir.function_declaration"() <{async = false, generator = false, id = #jsir<identifier <L 1 C 9>, <L 1 C 23>, "createMemoizer", 9, 23, 1, "createMemoizer">}> ({
+      %0 = "jsir.identifier_ref"() <{name = "compute"}> : () -> !jsir.any
+      %1 = "jsir.object_pattern_ref"() ({
+        %4 = "jsir.identifier_ref"() <{name = "cache"}> : () -> !jsir.any
+        %5 = "jsir.identifier"() <{name = "Map"}> : () -> !jsir.any
+        %6 = "jsir.new_expression"(%5) : (!jsir.any) -> !jsir.any
+        %7 = "jsir.assignment_pattern_ref"(%4, %6) : (!jsir.any, !jsir.any) -> !jsir.any
+        %8 = "jsir.object_property_ref"(%7) <{literal_key = #jsir<identifier <L 1 C 35>, <L 1 C 40>, "cache", 35, 40, 2, "cache">, shorthand = true}> : (!jsir.any) -> !jsir.any
+        "jsir.exprs_region_end"(%8) : (!jsir.any) -> ()
+      }) : () -> !jsir.any
+      %2 = "jsir.object_expression"() ({
+        "jsir.exprs_region_end"() : () -> ()
+      }) : () -> !jsir.any
+      %3 = "jsir.assignment_pattern_ref"(%1, %2) : (!jsir.any, !jsir.any) -> !jsir.any
+      "jsir.exprs_region_end"(%0, %3) : (!jsir.any, !jsir.any) -> ()
+    }, {
+      "jshir.block_statement"() ({
+        %0 = "jsir.function_expression"() <{async = false, generator = false, id = #jsir<identifier <L 2 C 18>, <L 2 C 26>, "memoized", 81, 89, 3, "memoized">}> ({
+          %1 = "jsir.identifier_ref"() <{name = "key"}> : () -> !jsir.any
+          "jsir.exprs_region_end"(%1) : (!jsir.any) -> ()
+        }, {
+          "jshir.block_statement"() ({
+            %1 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+            %2 = "jsir.member_expression"(%1) <{literal_property = #jsir<identifier <L 3 C 14>, <L 3 C 17>, "has", 111, 114, 3, "has">}> : (!jsir.any) -> !jsir.any
+            %3 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+            %4 = "jsir.call_expression"(%2, %3) : (!jsir.any, !jsir.any) -> !jsir.any
+            "jshir.if_statement"(%4) ({
+              %11 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+              %12 = "jsir.member_expression"(%11) <{literal_property = #jsir<identifier <L 3 C 37>, <L 3 C 40>, "get", 134, 137, 3, "get">}> : (!jsir.any) -> !jsir.any
+              %13 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+              %14 = "jsir.call_expression"(%12, %13) : (!jsir.any, !jsir.any) -> !jsir.any
+              "jsir.return_statement"(%14) : (!jsir.any) -> ()
+            }, {
+            }) : (!jsir.any) -> ()
+            "jsir.variable_declaration"() <{kind = "const"}> ({
+              %11 = "jsir.identifier_ref"() <{name = "value"}> : () -> !jsir.any
+              %12 = "jsir.identifier"() <{name = "compute"}> : () -> !jsir.any
+              %13 = "jsir.identifier"() <{name = "key"}> : () -> !jsir.any
+              %14 = "jsir.call_expression"(%12, %13) : (!jsir.any, !jsir.any) -> !jsir.any
+              %15 = "jsir.variable_declarator"(%11, %14) : (!jsir.any, !jsir.any) -> !jsir.any
+              "jsir.exprs_region_end"(%15) : (!jsir.any) -> ()
+            }) : () -> ()
+            %5 = "jsir.identifier"() <{name = "cache"}> : () -> !jsir.any
+            %6 = "jsir.member_expression"(%5) <{literal_property = #jsir<identifier <L 5 C 10>, <L 5 C 13>, "set", 186, 189, 3, "set">}> : (!jsir.any) -> !jsir.any
+            %7 = "jsir.identifier"() <{name = "compute"}> : () -> !jsir.any
+            %8 = "jsir.identifier"() <{name = "value"}> : () -> !jsir.any
+            %9 = "jsir.call_expression"(%6, %7, %8) : (!jsir.any, !jsir.any, !jsir.any) -> !jsir.any
+            "jsir.expression_statement"(%9) : (!jsir.any) -> ()
+            %10 = "jsir.identifier"() <{name = "value"}> : () -> !jsir.any
+            "jsir.return_statement"(%10) : (!jsir.any) -> ()
+          }, {
+          ^bb0:
+          }) : () -> ()
+        }) : () -> !jsir.any
+        "jsir.return_statement"(%0) : (!jsir.any) -> ()
+      }, {
+      ^bb0:
+      }) : () -> ()
+    }) : () -> ()
+  }, {
+  ^bb0:
+  }) : () -> ()
+}) : () -> ()

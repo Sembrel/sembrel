@@ -31,3 +31,16 @@ condition D (JSIR) probe has not been run.
 After the holdout run, a local variable in `core/ir-interpreter.ts` was renamed to satisfy lint (`module` → `initialized`),
 so the current file hash differs from the one in the metadata row. The holdout was rerun once only as an equality check
 and not rescored. Every case row and the totals were identical apart from timings.
+
+## Later material (not part of the original run)
+
+| Directory | Content |
+| --- | --- |
+| `review/` | Label-review packet: the reviewer grades each frozen label |
+| `independent-review/` | Fully blind packet: the reviewer answers each question with no labels shown |
+| `regression/` | Reruns after the summary-alias and source-site fixes. They are regression checks only; holdout scores and verdicts were identical |
+| `followup/` | The same harness with `hermes-compiler@260318099.0.8`, and the text IR stability summary |
+| `jsir/` | JSIR probe run `47890336080`: run summary, inputs manifest, build log tail, help text and IR of the authored fixtures. The full artifact is in the local archive. |
+| `memoize3-derivation.json` | Trace of the graphql-js `memoize3` conclusion from the current implementation |
+
+The original results above remain the scored record. See [the follow-up write-up](../../../docs/compiler-perception-followup.md).

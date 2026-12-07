@@ -36,7 +36,7 @@ type V =
 
 type HeapObject =
   | { kind: "env"; scope: string; parent?: number; cells: Map<string, V> }
-  | { kind: "collection"; ctor: string; site: string; at: Location; fresh: boolean }
+  | { kind: "collection"; ctor: string; site: string; at: Location; fresh: boolean; origin?: string }
   | { kind: "object"; props: Map<string, V>; open: boolean }
   | { kind: "function"; fn: string; env: number; props: Map<string, V> }
   | { kind: "slot"; value: V };
@@ -100,16 +100,28 @@ export function inquire(program: IrProgram, source: Evidence & { text: string },
     if (hit !== true) return value;
     const lookup = path.lookups.find(item => item.probe === value.probe);
     const summary = lookup && collectionOf(path, lookup.instance) && facts.contents.get(collectionOf(path, lookup.instance)!.site);
-    if (summary?.size === 1) return { k: "ref", ref: summaryObject(path, [...summary][0]) };
-    if (summary?.size) return { k: "one", options: [...summary].map(site => ({ k: "ref", ref: summaryObject(path, site) }) as V) };
+    const origin = `probe:${value.probe}`;
+    if (summary?.size === 1) return { k: "ref", ref: summaryObject(path, [...summary][0], origin) };
+    if (summary?.size) return { k: "one", options: [...summary].map(site => ({ k: "ref", ref: summaryObject(path, site, origin) }) as V) };
     return value;
   };
   const collectionOf = (path: Path, ref: number) => { const item = path.heap.get(ref); return item?.kind === "collection" ? item : undefined; };
-  const summaryObject = (path: Path, site: string) => {
-    for (const [ref, item] of path.heap) if (item.kind === "collection" && item.site === site && !item.fresh) return ref;
+  /** Two references may denote one instance unless they are distinct or are two distinct fresh allocations. */
+  const mayAlias = (path: Path, left: number, right: number) => {
+    if (left === right) return true;
+    const a = collectionOf(path, left), b = collectionOf(path, right);
+    return !!a && !!b && a.site === b.site && !(a.fresh && b.fresh);
+  };
+  /**
+   * A collection obtained from earlier history. Each origin (one lookup probe, or one captured cell) gets its own
+   * reference, so a store is paired with a lookup only through the same value (must-alias). Distinct origins of the
+   * same allocation site may still be one instance; `mayAlias` treats them so for interference and prior writes.
+   */
+  const summaryObject = (path: Path, site: string, origin: string) => {
+    for (const [ref, item] of path.heap) if (item.kind === "collection" && item.site === site && !item.fresh && item.origin === origin) return ref;
     const allocation = facts.allocations.get(site)!;
     return allocate(path, { kind: "collection", ctor: allocation.ctor, site, at: { ...at(allocation.site),
-      contract: contractCitation(pack, constructors.get(allocation.ctor)!) }, fresh: false });
+      contract: contractCitation(pack, constructors.get(allocation.ctor)!) }, fresh: false, origin });
   };
   const valueId = (path: Path, value: V): string => {
     const actual = resolve(path, value);
@@ -287,7 +299,7 @@ export function inquire(program: IrProgram, source: Evidence & { text: string },
       frame.values.set(item.id!, { k: "ref", ref: method.receiver });
       return;
     }
-    const prior = [...path.stores].reverse().find(entry => entry.instance === method.receiver && mayCoincide(entry.key, keyId));
+    const prior = [...path.stores].reverse().find(entry => mayAlias(path, entry.instance, method.receiver) && mayCoincide(entry.key, keyId));
     if (valid === false || collection.fresh && !prior) {
       path.applications.push({ source: evidence, outcome: op.effect === "has-key" ? "false" : "undefined" });
       const probe = probeFor(`${frame.fn.id}:${item.id}`);
@@ -297,7 +309,7 @@ export function inquire(program: IrProgram, source: Evidence & { text: string },
       frame.values.set(item.id!, op.effect === "has-key" ? { k: "prim", v: false } : { k: "prim", v: undefined });
       return;
     }
-    if (prior && prior.key === keyId && !interfered(prior.epoch)) {
+    if (prior && prior.instance === method.receiver && prior.key === keyId && !interfered(prior.epoch)) {
       path.applications.push({ source: evidence, outcome: "normal" });
       frame.values.set(item.id!, op.effect === "has-key" ? { k: "prim", v: true } : { k: "sym", id: prior.value, label: "stored value" });
       return;
@@ -544,7 +556,7 @@ export function inquire(program: IrProgram, source: Evidence & { text: string },
     for (const [ref2, item] of seed.heap) if (item.kind === "env") for (const name of item.cells.keys()) {
       const summary = facts.reassigned.get(`${item.scope}.${name}`);
       if (summary && ref2) item.cells.set(name, { k: "one", options: [item.cells.get(name)!, ...summary.map(entry =>
-        entry.kind === "site" ? { k: "ref", ref: summaryObject(seed, entry.site) } as V :
+        entry.kind === "site" ? { k: "ref", ref: summaryObject(seed, entry.site, `cell:${item.scope}.${name}`) } as V :
         entry.kind === "literal" ? { k: "prim", v: entry.value } as V : symbol(`earlier:${item.scope}.${name}`, `${name} as written by ${[...new Set(summary.map(entry => entry.writer))].join(", ")} in an earlier call`))] });
     }
     const fn = functions.get((seed.heap.get(ref) as Extract<HeapObject, { kind: "function" }>).fn)!;
@@ -626,8 +638,8 @@ export function inquire(program: IrProgram, source: Evidence & { text: string },
       }
       for (const [probe, test] of path.tests) out.push({ relation: test.hit ? "hit" : "miss", values: [index, probe], evidence: [test.at] });
       for (const [position, store] of path.stores.entries()) {
-        const later = path.stores.slice(position + 1).filter(write => write.instance === store.instance);
-        if (later.some(write => write.key === store.key)) continue;
+        const later = path.stores.slice(position + 1).filter(write => mayAlias(path, write.instance, store.instance));
+        if (later.some(write => write.instance === store.instance && write.key === store.key)) continue;
         const interfering = later.filter(write => write.value !== store.value && mayCoincide(write.key, store.key));
         const reentry = facts.writable.has(store.resource) && path.epochs.some(entry => entry.epoch > store.epoch);
         for (const previous of store.after) {
