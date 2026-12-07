@@ -1,0 +1,506 @@
+{
+  "kind": "rescore",
+  "frozenReproduced": true,
+  "results": "f675ff492da8db9a8f954daadbadb94725dfa61bd5287b8a25a7b3bdda25947a",
+  "adjudication": "ir-transfer-1-adjudicated-1",
+  "original": {
+    "cases": 17,
+    "totals": {
+      "A-baseline": {
+        "missed": 5,
+        "correct-abstention": 12
+      },
+      "B-baseline": {
+        "missed": 5,
+        "correct-abstention": 12
+      },
+      "C-baseline": {
+        "missed": 5,
+        "correct-abstention": 12
+      },
+      "A-acquired": {
+        "missed": 5,
+        "correct-abstention": 12
+      },
+      "B-acquired": {
+        "missed": 5,
+        "correct-abstention": 12
+      },
+      "C-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 11
+      },
+      "Co-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 11
+      }
+    },
+    "perCase": {
+      "emotion-weak-memoize": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "graphql-memoize3": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "thing-memoize1": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "emotion-memoize": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "missed",
+        "Co-acquired": "missed"
+      },
+      "swr-stable-hash": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "missed",
+        "Co-acquired": "missed"
+      },
+      "memoize-one": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "sindresorhus-memoize": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "tailwind-lru": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "es-toolkit-memoize": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-conditional-store": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "emotion-weak-wrong-key": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-escape": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-recompute-hit": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-shadowed": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-reassigned": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "graphql-wrong-receiver": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "thing-supplied-cache": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      }
+    }
+  },
+  "adjudicated": {
+    "cases": 15,
+    "totals": {
+      "A-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "B-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "C-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "A-acquired": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "B-acquired": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "C-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 8,
+        "incorrect": 1
+      },
+      "Co-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 8,
+        "incorrect": 1
+      }
+    },
+    "perCase": {
+      "emotion-weak-memoize": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "graphql-memoize3": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "thing-memoize1": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "emotion-memoize": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "missed",
+        "Co-acquired": "missed"
+      },
+      "swr-stable-hash": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "missed",
+        "Co-acquired": "missed"
+      },
+      "memoize-one": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "sindresorhus-memoize": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "es-toolkit-memoize": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-conditional-store": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-complete",
+        "Co-acquired": "correct-complete"
+      },
+      "emotion-weak-wrong-key": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-recompute-hit": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-shadowed": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "emotion-weak-reassigned": {
+        "A-baseline": "missed",
+        "B-baseline": "missed",
+        "C-baseline": "missed",
+        "A-acquired": "missed",
+        "B-acquired": "missed",
+        "C-acquired": "incorrect",
+        "Co-acquired": "incorrect"
+      },
+      "graphql-wrong-receiver": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      },
+      "thing-supplied-cache": {
+        "A-baseline": "correct-abstention",
+        "B-baseline": "correct-abstention",
+        "C-baseline": "correct-abstention",
+        "A-acquired": "correct-abstention",
+        "B-acquired": "correct-abstention",
+        "C-acquired": "correct-abstention",
+        "Co-acquired": "correct-abstention"
+      }
+    }
+  },
+  "sensitivities": {
+    "S1": {
+      "A-baseline": {
+        "missed": 5,
+        "correct-abstention": 10
+      },
+      "B-baseline": {
+        "missed": 5,
+        "correct-abstention": 10
+      },
+      "C-baseline": {
+        "missed": 5,
+        "correct-abstention": 10
+      },
+      "A-acquired": {
+        "missed": 5,
+        "correct-abstention": 10
+      },
+      "B-acquired": {
+        "missed": 5,
+        "correct-abstention": 10
+      },
+      "C-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 9
+      },
+      "Co-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 9
+      }
+    },
+    "S2": {
+      "A-baseline": {
+        "missed": 4,
+        "correct-abstention": 11
+      },
+      "B-baseline": {
+        "missed": 4,
+        "correct-abstention": 11
+      },
+      "C-baseline": {
+        "missed": 4,
+        "correct-abstention": 11
+      },
+      "A-acquired": {
+        "missed": 4,
+        "correct-abstention": 11
+      },
+      "B-acquired": {
+        "missed": 4,
+        "correct-abstention": 11
+      },
+      "C-acquired": {
+        "correct-complete": 3,
+        "incorrect": 2,
+        "correct-abstention": 9,
+        "missed": 1
+      },
+      "Co-acquired": {
+        "correct-complete": 3,
+        "incorrect": 2,
+        "correct-abstention": 9,
+        "missed": 1
+      }
+    },
+    "S3": {
+      "A-baseline": {
+        "missed": 6,
+        "correct-abstention": 11
+      },
+      "B-baseline": {
+        "missed": 6,
+        "correct-abstention": 11
+      },
+      "C-baseline": {
+        "missed": 6,
+        "correct-abstention": 11
+      },
+      "A-acquired": {
+        "missed": 6,
+        "correct-abstention": 11
+      },
+      "B-acquired": {
+        "missed": 6,
+        "correct-abstention": 11
+      },
+      "C-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 10,
+        "incorrect": 1
+      },
+      "Co-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 10,
+        "incorrect": 1
+      }
+    },
+    "S4": {
+      "A-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "B-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "C-baseline": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "A-acquired": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "B-acquired": {
+        "missed": 6,
+        "correct-abstention": 9
+      },
+      "C-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 8,
+        "incorrect": 1
+      },
+      "Co-acquired": {
+        "correct-complete": 4,
+        "missed": 2,
+        "correct-abstention": 8,
+        "incorrect": 1
+      }
+    }
+  }
+}

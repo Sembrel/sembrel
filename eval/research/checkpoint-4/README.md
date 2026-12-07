@@ -41,6 +41,8 @@ and not rescored. Every case row and the totals were identical apart from timing
 | `regression/` | Reruns after the summary-alias and source-site fixes. They are regression checks only; holdout scores and verdicts were identical |
 | `followup/` | The same harness with `hermes-compiler@260318099.0.8`, and the text IR stability summary |
 | `jsir/` | JSIR probe run `47890336080`: run summary, inputs manifest, build log tail, help text and IR of the authored fixtures. The full artifact is in the local archive. |
+| `independent-review/independent-review-completed.csv` | The returned blind review (AI-assisted), SHA-256 `ffd74fd759df49e462cb6ed63c571f87169c2744466a6d282e88a95b5c0a961f` |
+| `reconciliation/rescore.json` | Output of `node eval/rescore-ir.ts`: frozen totals reproduced, adjudicated totals and sensitivities S1–S4 ([reconciliation](../../../docs/checkpoint-4-reconciliation.md)) |
 | `memoize3-derivation.json` | Trace of the graphql-js `memoize3` conclusion from the current implementation |
 
 The original results above remain the scored record. See [the follow-up write-up](../../../docs/compiler-perception-followup.md).

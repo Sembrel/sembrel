@@ -113,3 +113,10 @@ four correct complete conclusions, including graphql-js `memoize3` through three
 ones. Source lowering, and Hermes without contracts, reached none. The remaining boundaries are contracts for callable
 built-ins, cross-module invocation (where Jelly gives candidate edges only), reentrant coercion and loop summaries.
 [Compiler research and results](docs/compiler-perception.md) · [Recorded measurements](EVALUATION.md#phase-iii--compiler-assisted-perception)
+
+A blind, AI-assisted review of that holdout (not yet a human expert review) led to two revised labels and two
+exclusions. Rescored on the 15 remaining cases, the Hermes arms make four correct complete conclusions and one incorrect
+contradiction. The incorrect contradiction is on a cache that is rebound before its store. Because the store's receiver
+is unresolved, the obligation counted absent evidence as a counterexample. The comparative result stands, but "no
+incorrect conclusions" does not. Claims also need to state their hit, value and identity readings.
+[Reconciliation](docs/checkpoint-4-reconciliation.md)

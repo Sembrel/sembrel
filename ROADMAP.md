@@ -148,7 +148,9 @@ client. No paid model calls or live validation against private repositories were
 - [x] Model callable activations, captured cells and completion exits, and measure staged progress on a frozen callable transfer set.
 - [x] Interpret source-mapped Hermes IR through a frontend-independent interface with autonomous inquiry, and score it once on a frozen upstream holdout.
 - [x] Run the hosted JSIR probe and compare its region IR on the same fixtures.
-- [ ] Return the independent holdout review, then compare it with the frozen labels and rescore under both label sets.
+- [x] Return the independent holdout review, then compare it with the frozen labels and rescore under both label sets. (AI-assisted review; [reconciliation](docs/checkpoint-4-reconciliation.md).)
+- [ ] Obtain human expert review of the frozen and adjudicated `ir-transfer-1` labels.
+- [ ] State hit, value and identity readings on every reuse claim, and replace closed-world contradictions on unresolved receivers with may-stores or coverage gaps. Evaluate on new cases.
 - [ ] Acquire `Function.prototype.call`/`apply` contracts, summarize loops by widening, and evaluate candidate cross-module edges without treating them as guarantees.
 - [ ] Compare documentation, compiler and source-derived acquisition on independently selected operations and versions.
 - [ ] Expand the semantic subset for closures, library and dynamic dispatch. Evaluate inquiry and composition on a fresh, independently reviewed split.

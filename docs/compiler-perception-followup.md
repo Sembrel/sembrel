@@ -39,6 +39,13 @@ label-review packet still regenerates byte-for-byte.
 The labels stay frozen until the review is returned. Disagreements will be recorded beside the original labels, and
 the holdout will be rescored under both label sets. The original score will not be replaced.
 
+**Update.** The blind review has been returned. It is AI-assisted, not a human expert review. It has been reconciled
+in [Checkpoint 4 reconciliation](checkpoint-4-reconciliation.md):
+
+- Two frozen labels were revised: emotion `memoize` is now conditional, and the reassigned-cache mutant is now supported.
+- Two cases were excluded: the inapplicable tailwind LRU and the defective escape mutant.
+- The rescore found one incorrect contradiction from the Hermes arms under the adjudicated labels.
+
 ## 2. Why correct-abstention and missed counts differ between configurations
 
 The 17 cases contain 5 positives (4 supported and 1 conditional) and 12 negatives (4 upstream negatives and 8 mutants).

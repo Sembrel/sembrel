@@ -595,6 +595,25 @@ seven mutants. The two misses were:
 
 No arm made an unsupported assertion.
 
+**Rescored after the independent review (2026-12-07).** The review was a blind, AI-assisted review, not a human expert
+review. The table above is the frozen record and is unchanged. The [reconciliation](docs/checkpoint-4-reconciliation.md)
+revised two labels and excluded two cases:
+
+- emotion `memoize` became conditional on a primitive argument.
+- The reassigned-cache mutant became supported.
+- The inapplicable tailwind LRU and the defective escape mutant were excluded.
+
+`node eval/rescore-ir.ts` reproduces the frozen totals and then scores the 15 adjudicated cases:
+
+| Arm | Correct complete | Correct abstention | Missed | Incorrect |
+| --- | ---: | ---: | ---: | ---: |
+| A, B, C baseline | 0 | 9 | 6 | 0 |
+| C, Co acquired | 4 | 8 | 2 | 1 |
+
+The incorrect conclusion is a contradiction on the reassigned-cache mutant. The `set` after the producer call targets
+a havocked cell, so it records no store, and the obligation treats the missing store as a counterexample. The analyzer
+was not changed. Under the membership reading of "hit", the acquired arms score 3 / 9 / 1 / 2.
+
 On the redux, RxJS and d3-scale diagnostics, the IR arms reached all three target lines, and A and B reached none.
 None answered:
 
