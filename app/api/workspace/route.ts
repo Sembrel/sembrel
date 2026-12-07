@@ -185,6 +185,7 @@ type Body = z.infer<typeof bodySchema>;
 
 /** Minimum role per repository-scoped action. Viewers read; members curate knowledge; admins manage connections. */
 const repositoryRole: Partial<Record<Body["action"], Role>> = {
+  // The read-only summary inquiry shares the code-intelligence viewer role.
   "knowledge-coverage": "viewer", "project-briefing": "viewer", "code-intelligence": "viewer", "code-intelligence-control": "admin", "code-intelligence-source": "viewer", "session-context": "viewer", "handoff-status": "member", "session-delete": "admin", "handoff-delete": "admin",
   sync: "member", "enable-live": "admin", "local-status": "viewer", "pause-local": "admin",
   "index-preferences": "admin", "intelligence-status": "viewer", "intelligence-retry": "admin",

@@ -129,3 +129,7 @@ definitive conclusions or invalid counterexamples. The Checkpoint 4 rules made 6
 3 of them invalid counterexamples. Open-world reasoning alone abstained more; state modelling alone kept the
 closed-world errors. Human expert review of the labels is outstanding.
 [Epistemic reasoning](docs/epistemic-reasoning.md) · [Recorded measurements](EVALUATION.md#phase-iii--epistemic-claims-checkpoint-5)
+
+## Phase III · Behavioral summaries (Checkpoint 6)
+
+A bounded procedure model composes argument identity, guards, returns, throws, and assignment attempts across direct calls. The read-only inquiry shares the published code-intelligence generation. The research variant also tests specification-derived `call` dispatch. The 12 authored cases exercised only a small subset, with no external expert rating or independently selected holdout. [Design and results](docs/behavioral-summaries.md)

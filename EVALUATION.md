@@ -687,6 +687,26 @@ Verification:
   routes and 17/17 calls; structural holdout retrieval retained 86% file and 100% intent recall at 1,800 tokens.
 - No UI changed; no model or hosted compute was used; no analysed program was executed.
 
+## Phase III · Behavioral summaries (Checkpoint 6)
+
+The [frozen protocol](eval/cognition-summary-cases.json) defines 12 authored cases and exact witness criteria. The labels are implementer-authored. The [blind packet](eval/research/checkpoint-6/review-packet.md) contains no labels or outputs and is awaiting expert review. The historical Checkpoint 5 results and post-freeze correction are separate.
+
+| Arm | Correct scoped observations | Correct conditional observations | Correct abstentions | Partial | Missed | Wrong attribution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A · Checkpoint 5 interpreter projection | 2 | 0 | 4 | 1 | 5 | 0 observed |
+| B · Callable contract, no callee composition | 2 | 0 | 4 | 0 | 6 | 0 |
+| C · Behavioral summaries | 6 | 1 | 4 | 0 | 1 | 0 |
+| D · Summaries and literal false loop handling | 6 | 1 | 4 | 0 | 1 | 0 |
+| E · Combined | 7 | 1 | 4 | 0 | 0 | 0 |
+
+The table scores source observations, including write and callback attempts, separately from successful mutation or certified behavioral counterexamples. It measures no independent transfer, condition necessity or counterexample rate. A could show exceptional completion in one query while its scorer had no thrown payload. D did not improve the frozen unknown-loop case. E adds one `Function.prototype.call` result to C, and abstains on the override. A known `call` dispatcher alone leaves its body open in B. The four E abstentions concern an unknown import, recursion, a loop, and overridden dispatch. The preserved RxJS diagnostic still stops at an imported higher-order call.
+
+The deepest validated witness crossed two call sites in three source files, with all immutable blobs present. A leaf edit invalidated all three affected summaries and kept an unrelated result reusable. On the recorded Windows run E took 0.25–3.66 ms for cold queries. Cacheable repeat queries were below 0.002 ms at the reported medians. Recursive queries were not cached and the slowest warm median was 0.29 ms. Peak process RSS across the mixed run was 184 MiB. Largest serialized E summary was 1,515 bytes. The product adds zero persistent storage. Hermes's median compile-only time was 24.7 ms, reported separately. These timings describe one small local evaluation.
+
+The [raw evaluation](eval/research/checkpoint-6/results.jsonl) records dependencies, evidence, branch results and costs. The manifest records the evaluation assumptions. It stayed unchanged between the initial execution and the recorded rerun, which includes completed evidence propagation and historical baseline scoring. [Research and reproduction](docs/behavioral-summaries.md)
+
+Verification passed 167 tests with the optional embedding test skipped. Typecheck, production build, cold-start, retrieval, and the offline agent check passed. Lint reported zero errors and 67 fixture warnings. The tenant test rejects an outsider's summary request, and the published-source query test checks branch evidence against the indexed blob.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

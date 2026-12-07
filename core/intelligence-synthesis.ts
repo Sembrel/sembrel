@@ -7,6 +7,8 @@ import { analyzerVersion } from "./code-analysis.ts";
 import type { Basis, Fact } from "./code-analysis.ts";
 import { evaluateConcept, interpretConcepts } from "./conceptual-reasoning.ts";
 import { composeEffects } from "./effect-composition.ts";
+import { SummarySession } from "./behavior-summary.ts";
+import { summarySource } from "./behavior-summary-source.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
@@ -460,6 +462,7 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
     includeOutcomes: z.boolean().optional(), includeEffects: z.boolean().optional(), effectDepth: z.number().int().min(1).max(4).optional() }),
   z.object({ operation: z.literal("outcomes"), from: text }),
   z.object({ operation: z.literal("effects"), from: text, depth: z.number().int().min(1).max(4).optional() }),
+  z.object({ operation: z.literal("summary"), from: text }),
   z.object({ operation: z.literal("concepts"), from: text, includeFacts: z.boolean().default(false),
     knowledge: z.enum(semanticProfiles).default("ecma262-2025") }),
   z.object({ operation: z.literal("subsystems"), query: text.optional(), ...page }),
@@ -670,6 +673,16 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
         const start = resolveStart(intel, input.from);
         return tool({ ...composeEffects(intel, start.ref, input.depth), ...(start.selection ? { startSelection: start.selection } : {}),
           alternatives: start.alternatives, ...provenance });
+      }
+      case "summary": {
+        const { ref, alternatives } = resolveStart(intel, input.from);
+        const source = summarySource({ identity: path => intel.blob(path) || null, source: path => {
+          const text = intel.publishedText(path);
+          return text === undefined ? undefined : { blob: intel.blob(path), text };
+        } });
+        const session = new SummarySession(source);
+        return tool({ ...session.query(ref), ...provenance, alternatives, inference: "derived", metrics: session.metrics,
+          summaryVersion: 1, assumptions: "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open." });
       }
       case "concepts": {
         const start = resolveStart(intel, input.from);

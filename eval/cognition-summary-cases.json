@@ -1,0 +1,19 @@
+{
+  "protocol": "summary-composition-1",
+  "assumptions": "Synchronous entry after module initialization. Inputs satisfy listed abstract conditions. Only direct relative named imports and immutable resolved targets. Property writes are assignment attempts and may invoke a setter or throw. No execution of fixture code.",
+  "score": "An expected positive needs a source-backed path with its exact argument position and all required call sites. An expected unknown needs an explicit gap and no proven effect. Count conditional results separately. Authored cases and labels require blinded expert review.",
+  "cases": [
+    {"id":"s01","question":"Does entry attempt to modify argument 0 through two helpers?","entry":"entry","sources":{"root.js":"import {mid} from './mid.js'; export function entry(x) { return mid(x); }","mid.js":"import {leaf} from './leaf.js'; export function mid(p) { return leaf(p); }","leaf.js":"export function leaf(o) { o.flag = true; return o; }"},"expected":"effect","target":0,"depth":2},
+    {"id":"s02","question":"Is argument 1 the receiver after swapping the inputs?","entry":"entry","sources":{"root.js":"function put(o) { o.ready = true; } function entry(x,y) { put(y); }"},"expected":"effect","target":1,"depth":1},
+    {"id":"s03","question":"Does entry return its original argument through a helper?","entry":"entry","sources":{"root.js":"function id(x) { return x; } function entry(o) { return id(o); }"},"expected":"return","target":0,"depth":1},
+    {"id":"s04","question":"Is an explicit throw forwarded through a matched call?","entry":"entry","sources":{"root.js":"function fail(x) { throw x; } function entry(o) { fail(o); return o; }"},"expected":"throw","target":0,"depth":1},
+    {"id":"s05","question":"Is the assignment conditional on argument 1?","entry":"entry","sources":{"root.js":"function put(o,on) { if (on) o.ready = true; } function entry(x,on) { put(x,on); }"},"expected":"conditional","target":0,"depth":1,"guard":1},
+    {"id":"s06","question":"Can a function parameter be an immediate callback with the supplied argument?","entry":"entry","sources":{"root.js":"function entry(f,o) { return f(o); }"},"expected":"callback","target":0,"depth":0},
+    {"id":"s07","question":"Can the external call's effects be established?","entry":"entry","sources":{"root.js":"import {x} from 'external'; function entry(o) { return x(o); }"},"expected":"unknown","target":0,"depth":0},
+    {"id":"s08","question":"Can a recursive chain be treated as terminating?","entry":"again","sources":{"root.js":"function again(o) { return again(o); }"},"expected":"unknown","target":0,"depth":0},
+    {"id":"s09","question":"Can arbitrary loop effects be established?","entry":"entry","sources":{"root.js":"function entry(o,on) { while(on) { o.ready = true; } }"},"expected":"unknown","target":0,"depth":0},
+    {"id":"s10","question":"After reassignment, is the assignment still attributed to the second argument?","entry":"entry","sources":{"root.js":"function entry(x,y) { x = y; x.ready = true; }"},"expected":"effect","target":1,"depth":0},
+    {"id":"s11","question":"Does intrinsic call forward the second input to the helper?","entry":"entry","sources":{"root.js":"function put(o) { o.ready = true; } function entry(self,o) { return put.call(self,o); }"},"expected":"effect","target":1,"depth":1},
+    {"id":"s12","question":"Does an overridden call property permit the intrinsic contract?","entry":"entry","sources":{"root.js":"function put(o) { o.ready = true; } put.call = replacement; function entry(o) { put.call(null,o); }"},"expected":"unknown","target":0,"depth":0}
+  ]
+}

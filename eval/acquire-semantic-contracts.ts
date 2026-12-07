@@ -12,6 +12,29 @@ function verifySpecification(raw: string) {
     throw new Error("Expected the pinned ECMAScript 2025 source bytes.");
 }
 
+export function acquireCallableEvidence(raw: string) {
+  verifySpecification(raw);
+  const patterns = {
+    "sec-function.prototype.call": ["If IsCallable(_func_) is *false*", "Call(_func_, _thisArg_, _args_)"],
+    "sec-function.prototype.apply": ["either *undefined* or *null*", "CreateListFromArrayLike(_argArray_)", "Call(_func_, _thisArg_, _argList_)"],
+    "sec-function.prototype.bind": ["IsCallable(_Target_)", "BoundFunctionCreate(_Target_, _thisArg_, _args_)", "Get(_Target_, *\"length\"*)"],
+    "sec-reflect.apply": ["IsCallable(_target_)", "CreateListFromArrayLike(_argumentsList_)", "Call(_target_, _thisArgument_, _args_)"],
+    "sec-createlistfromarraylike": ["LengthOfArrayLike(_obj_)", "Get(_obj_, _indexName_)"],
+  };
+  return Object.entries(patterns).map(([clause, markers]) => {
+    const start = raw.indexOf(`id="${clause}"`);
+    const open = raw.indexOf("<emu-alg>", start), close = raw.indexOf("</emu-alg>", open);
+    const algorithm = raw.slice(open + 9, close).trim().split(/\r?\n/).map(line => line.trim()).join("\n");
+    let offset = 0;
+    for (const marker of markers) {
+      const index = algorithm.indexOf(marker, offset);
+      if (start < 0 || open < 0 || close < 0 || index < 0) throw new Error("Unexpected callable algorithm: " + clause);
+      offset = index + marker.length;
+    }
+    return { ...specification, clause, algorithm: digest(algorithm) };
+  });
+}
+
 /** Acquires evidence for a small guard, not executable lowering for the surrounding algorithm. */
 export function acquireBindingEvidence(raw: string) {
   verifySpecification(raw);

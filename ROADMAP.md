@@ -151,6 +151,8 @@ client. No paid model calls or live validation against private repositories were
 - [x] Return the independent holdout review, then compare it with the frozen labels and rescore under both label sets. (AI-assisted review; [reconciliation](docs/checkpoint-4-reconciliation.md).)
 - [ ] Obtain human expert review of the frozen and adjudicated `ir-transfer-1` labels.
 - [x] State hit, value and identity readings on every reuse claim, and replace closed-world contradictions on unresolved receivers with may-stores or coverage gaps. Evaluate on new cases. ([Checkpoint 5](docs/epistemic-reasoning.md), evaluator-only.)
+- [x] Compose guarded assignment attempts, argument identity and explicit exits across resolved procedures. Publish an optional read-only inquiry over published source and test transitive summary invalidation. ([Checkpoint 6](docs/behavioral-summaries.md).)
+- [ ] Validate summary composition on independently selected code. Add heap footprints, callback retention, and a convergent loop or recursion domain before considering persistent reuse.
 - [ ] Obtain human expert review of the pre-registered `claims-1` labels, then evaluate on a fresh, independently authored claim set.
 - [ ] Flow-sensitive escape analysis, conjunctive and producer-side conditions, and incremental reuse of claim analysis across edits.
 - [ ] Acquire `Function.prototype.call`/`apply` contracts, summarize loops by widening, and evaluate candidate cross-module edges without treating them as guarantees.

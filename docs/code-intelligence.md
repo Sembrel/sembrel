@@ -127,6 +127,10 @@ and stored-value reuse over private Maps and null-prototype dictionaries. It dis
 alternative from incomplete coverage. Each model identifies its assumptions and stop sites.
 See the [design and coverage limits](conceptual-reasoning.md#typed-identity-and-stored-value-reuse).
 
+### Behavioral summary inquiry
+
+`sembrel intelligence summary "path.js#function"` shows derived input relationships, conditional assignment attempts, callbacks and completion across bounded direct calls. The `summary` operation is also available under the existing read-only code-intelligence HTTP and MCP queries. It uses published source and leaves unknown effects open. [Supported source and evidence](behavioral-summaries.md)
+
 ## Feature candidates, subsystems, patterns and invariants
 
 - **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.
