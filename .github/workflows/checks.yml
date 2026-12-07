@@ -1,9 +1,13 @@
 name: Checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   checks:
+    if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -33,3 +37,8 @@ jobs:
       - run: npm run build
       - run: npm run eval
       - run: npm run eval:agent -- --check
+  cognition-smoke:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/research/cognition-actions'
+    uses: ./.github/workflows/cognition-evaluation.yml
+    with:
+      source_revision: ${{ github.sha }}

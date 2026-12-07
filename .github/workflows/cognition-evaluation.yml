@@ -1,6 +1,29 @@
 name: Cognition research evaluation
 
 on:
+  workflow_call:
+    inputs:
+      source_revision:
+        type: string
+        required: true
+      models:
+        type: string
+        default: qwen3.5:2b-q8_0@0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a@Q8_0
+      conditions:
+        type: string
+        default: B
+      tasks:
+        type: string
+        default: d1,d3
+      task_shards:
+        type: string
+        default: "2"
+      repeats:
+        type: string
+        default: "1"
+      expanded:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       source_revision:
