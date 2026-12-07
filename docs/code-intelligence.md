@@ -110,6 +110,18 @@ Set `depth` from 1 to 4 on an `effects` query, or use `--depth 3` in the CLI. Th
 results for existing callers. Understanding uses three levels. A recognized guarded mutation includes a cited
 target and investigation. Partial results show feasibility and unresolved source sites.
 
+### Symbolic concepts
+
+`sembrel intelligence concepts "src/cache.ts#load" --explain` reads one published source revision and reports
+derived concepts, open proof obligations and cited facts. Without `--explain`, it returns findings and evidence.
+On MCP use `inspect_intelligence` with `{"query":{"operation":"concepts","from":"src/cache.ts#load","includeFacts":true}}`.
+The web `code-intelligence` action accepts the same query for an authorized repository viewer.
+
+The analysis recognizes bounded guarded module mutation, property assignment attempts through parameter aliases,
+and stored-value reuse over private Maps and null-prototype dictionaries. It distinguishes a contradictory
+alternative from incomplete coverage. Each model identifies its assumptions and stop sites.
+See the [design and coverage limits](conceptual-reasoning.md#typed-identity-and-stored-value-reuse).
+
 ## Feature candidates, subsystems, patterns and invariants
 
 - **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.

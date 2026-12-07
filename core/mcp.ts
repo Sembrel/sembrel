@@ -242,7 +242,7 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     inputSchema: { query: investigateInput }, annotations: readOnly,
   }, ({ query }) => respond(store => investigateArchitecture(store, workspace, query), true, true));
   server.registerTool("inspect_intelligence", {
-    description: "Inspect published TypeScript/JavaScript analysis: overview, symbols, references, behavior paths, conditional outcomes, bounded composed effects, guarded mutation and inquiry, subsystems, feature candidates and uncertainty. Findings are static inferences.",
+    description: "Inspect published TypeScript/JavaScript analysis: overview, symbols, references, behavior paths, conditional outcomes, bounded composed effects, symbolic concepts and proof obligations, subsystems, feature candidates and uncertainty. Findings are static inferences.",
     inputSchema: { query: intelligenceInput }, annotations: readOnly,
   }, ({ query }) => respond(store => inspectIntelligence(store, workspace, query), true, true));
 

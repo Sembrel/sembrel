@@ -140,10 +140,10 @@ client. No paid model calls or live validation against private repositories were
 - [ ] Type-checker-backed resolution for untyped receivers, project references and generics.
 - [ ] Symbol-level embedding representations and a benchmark of code-aware embedding models. Not started; no model was evaluated.
 - [x] Archive the completed portion of the frozen Analyzer 6 Windows evaluation and record the missing combinations.
-- [ ] Run the reviewed [hosted smoke](docs/cognition-evaluations.md) before expanding any model comparison.
+- [x] Verify the [hosted smoke](docs/cognition-evaluations.md) and run the focused historical comparison.
 - [x] Compare declarative guarded mutation with Analyzer 5 on an authored cross-file fixture, including a callee edit and opposing scenarios.
-- [ ] Extend typed state and identity facts for a second concept. See the [Phase II research design](docs/conceptual-reasoning.md).
-- [ ] Evaluate concept-generated inquiry and composition on a fresh, pinned source-only split before product integration.
+- [x] Track lexical identity and demonstrate reuse over two storage forms with one rule, plus an alias-sensitive composition.
+- [ ] Expand the semantic subset for closures, library and dynamic dispatch. Evaluate inquiry and composition on a fresh, independently reviewed split.
 - [x] Persistent background analysis with pause and resume, revision-gated retrieval, and progressive Understanding.
 - [x] Bounded conditional function outcomes in Understanding, CLI and MCP, with source evidence and explicit stop reasons.
 - [x] One-depth effect composition and bounded intrinsic inquiry with supporting, opposing and unresolved evidence.

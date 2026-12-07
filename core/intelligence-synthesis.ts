@@ -5,11 +5,13 @@ import { projectBriefing } from "./briefing.ts";
 import type { ProjectBriefingOptions } from "./briefing.ts";
 import { analyzerVersion } from "./code-analysis.ts";
 import type { Basis, Fact } from "./code-analysis.ts";
+import { evaluateConcept, interpretConcepts } from "./conceptual-reasoning.ts";
 import { composeEffects } from "./effect-composition.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
 import { tokens } from "./model.ts";
+import { semanticFacts } from "./semantic-facts.ts";
 import type { Store } from "./store.ts";
 
 /**
@@ -457,6 +459,7 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
     includeOutcomes: z.boolean().optional(), includeEffects: z.boolean().optional(), effectDepth: z.number().int().min(1).max(4).optional() }),
   z.object({ operation: z.literal("outcomes"), from: text }),
   z.object({ operation: z.literal("effects"), from: text, depth: z.number().int().min(1).max(4).optional() }),
+  z.object({ operation: z.literal("concepts"), from: text, includeFacts: z.boolean().default(false) }),
   z.object({ operation: z.literal("subsystems"), query: text.optional(), ...page }),
   z.object({ operation: z.literal("subsystem"), key: text }),
   z.object({ operation: z.literal("features"), limit: z.number().int().min(1).max(30).default(8), offset: page.offset }),
@@ -665,6 +668,21 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
         const start = resolveStart(intel, input.from);
         return tool({ ...composeEffects(intel, start.ref, input.depth), ...(start.selection ? { startSelection: start.selection } : {}),
           alternatives: start.alternatives, ...provenance });
+      }
+      case "concepts": {
+        const start = resolveStart(intel, input.from);
+        const info = intel.symbol(start.ref);
+        if (!info) throw new Error("No analysed symbol has that id.");
+        const source = intel.evidence(start.ref.path, info.line);
+        const body = intel.publishedText(start.ref.path);
+        const facts = body === undefined ? { facts: [], paths: 0, assumptions: [],
+          gaps: [{ reason: "The analyzed source bytes are unavailable or exceed the semantic analysis budget.", source }] }
+          : semanticFacts(source, start.ref.name, body);
+        const interpreted = interpretConcepts(facts);
+        return tool({ ...interpreted, concepts: [evaluateConcept(composeEffects(intel, start.ref, 3)), ...interpreted.concepts],
+          ...(input.includeFacts ? { facts: facts.facts.slice(0, 80).map(fact => ({ ...fact, inference: "derived" })),
+            totalFacts: facts.facts.length } : {}),
+          symbol: symbolId(start.ref), source, alternatives: start.alternatives, ...provenance, semanticVersion: 1 });
       }
       case "subsystems": {
         const index = subsystemIndex(intel), groups = index.groups.filter(([key]) => !input.query || key.toLowerCase().includes(input.query.toLowerCase()));

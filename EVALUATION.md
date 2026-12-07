@@ -414,6 +414,48 @@ cold-start fixture found the prior routes, calls and guard counterfactual. Struc
 at 800 tokens. Hybrid retrieval had no configured embedding model. The offline agent check passed seven tasks
 across five conditions.
 
+### Hosted smoke and focused historical comparison
+
+The [hosted smoke run](https://github.com/Sembrel/sembrel/actions/runs/47843921396) produced two cited answers from
+separate Linux shards. The two shard artifacts and aggregate were downloaded and checked for matching model digest,
+nonzero generated tokens, distinct record identities and zero missing cases. The hosted fault fixtures passed
+transport cancellation, stream closure, interrupted output, resume and missing-combination checks. The real
+inference jobs completed normally. Server-side stop time after cancellation was not measured.
+
+The [focused six-shard comparison](https://github.com/Sembrel/sembrel/actions/runs/47845045121) recorded all 18
+combinations for B and Ff on the same nine tasks (`h22` through `h30`), with one repetition and the same pinned
+Q8_0 model. It used five distinct Linux environment fingerprints. These are descriptive accuracy counts for the
+selected historical tasks. Linux latency remains grouped by execution environment in the report.
+
+| Condition | Correct | Correct and cited | Wrong | Unsupported | Missed | Appropriate abstention |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 3 | 2 | 3 | 3 | 0 | 0 |
+| Ff, model response | 6 | 6 | 0 | 3 | 0 | 0 |
+| Ff, strict policy | 5 | 3 | 0 | 1 | 1 | 2 |
+
+The strict policy recovers two appropriate abstentions and loses one correct decision. On h23, missing library
+semantics still allow an unsupported assertion. This comparison informed a limited historical baseline. The
+other Windows combinations remain incomplete. Broader quantization comparisons address model selection and were
+left outside the symbolic research scope. Standard Linux runner billing showed zero net charges after both runs.
+
+### Source-only conceptual reasoning
+
+`node eval/cognition-symbolic.ts PUBLIC_BARE_CORPUS` exercised the `concepts` read operation on three public
+repositories pinned by commit and Git blob. The symbolic engine issued no definitive findings on these tasks.
+The rubric is locally authored and is a diagnostic, separate from the historical Analyzer 6 tasks and authored
+semantic regression fixtures.
+
+| Probe | Git blob | First grounding gap |
+| --- | --- | --- |
+| [memoize](https://github.com/sindresorhus/memoize/blob/de93da75055d9e3bb1662c5ec17332b202707d61/index.ts#L160) | `f3400c5c52c1a28f4fc4248877a6de43ceb6d782` | Default parameter and returned closure |
+| [dset](https://github.com/lukeed/dset/blob/05b1ec0f8cebe3b5d5667285bc7da90f38a7215e/src/index.js#L2) | `85fd6a720bae064352ce58da0ad97f6c071f6bc1` | Short-circuit expression before dynamic traversal |
+| [p-memoize](https://github.com/sindresorhus/p-memoize/blob/2822ff68ddecfef0abbddb8b52295f6d2f012fa4/index.ts#L398) | `f23628f34ecc4f1e019b8fcb2eb07807b0e5faee` | Receiver binding for the WeakMap lookup |
+
+The authored regression cases establish Map and dictionary reuse through the same rule, alias-sensitive composition,
+contradictions, open obligations and revision-aware withdrawal. This slice changes neither retrieval nor per-file
+analysis. Cold-start retained 6/6 routes and 17/17 calls. Retrieval held at 86% structural file recall and 100%
+recorded intent recall on the 12-task 1,800-token holdout.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

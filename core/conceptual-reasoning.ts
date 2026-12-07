@@ -1,21 +1,18 @@
 import type { composeEffects } from "./effect-composition.ts";
-import type { Evidence } from "./intelligence.ts";
+import { relations, type Fact, type Location, type Relation } from "./conceptual-facts.ts";
+import type { SemanticFacts } from "./semantic-facts.ts";
 
 type Report = ReturnType<typeof composeEffects>;
-type Relation = "write" | "assumes" | "opposes" | "complete";
 type Value = string | number | boolean;
 type Bindings = Record<string, Value>;
 interface Clause { relation: Relation; variables: readonly string[] }
-interface Fact {
-  relation: Relation;
-  values: readonly Value[];
-  evidence: Evidence[];
-}
-interface Match { bindings: Bindings; evidence: Evidence[] }
+interface Match { bindings: Bindings; evidence: Location[] }
 interface Obligation {
   scope: Clause;
   complete: Clause;
-  forbidden: readonly Clause[];
+  forbidden?: readonly Clause[];
+  required?: readonly Clause[];
+  uncertain?: readonly Clause[];
 }
 export interface ConceptRule {
   id: string;
@@ -40,6 +37,58 @@ export const guardedMutation: ConceptRule = {
     forbidden: [{ relation: "write", variables: ["alternative", "resource"] }],
   }],
 };
+
+const storedReuse: ConceptRule = {
+  id: "stored-value-reuse", version: 1, roles: ["probe", "resource", "key"],
+  match: [
+    { relation: "lookup", variables: ["witness", "probe", "resource", "key", "stored"] },
+    { relation: "hit", variables: ["witness", "probe"] },
+    { relation: "returns", variables: ["witness", "stored"] },
+    { relation: "complete", variables: ["witness"] },
+  ],
+  obligations: [{
+    scope: { relation: "miss", variables: ["alternative", "probe"] },
+    complete: { relation: "complete", variables: ["alternative"] },
+    required: [
+      { relation: "storesAfter", variables: ["alternative", "probe", "resource", "key", "produced"] },
+      { relation: "returns", variables: ["alternative", "produced"] },
+    ],
+    uncertain: [
+      { relation: "mayStoreAfter", variables: ["alternative", "probe", "resource", "key", "produced"] },
+      { relation: "returns", variables: ["alternative", "produced"] },
+    ],
+  }],
+};
+
+const parameterWrite: ConceptRule = {
+  id: "parameter-property-write", version: 1, roles: ["resource", "key"],
+  match: [
+    { relation: "parameter", variables: ["resource"] },
+    { relation: "propertyWrite", variables: ["path", "resource", "key"] },
+  ],
+  obligations: [],
+};
+
+const reuseThroughAlias: ConceptRule = {
+  id: "stored-value-reuse-through-alias", version: 1, roles: ["resource", "key"],
+  match: [
+    { relation: "reuse", variables: ["probe", "resource", "key"] },
+    { relation: "lookup", variables: ["path", "probe", "resource", "key", "stored"] },
+    { relation: "alias", variables: ["path", "probe", "resource"] },
+  ],
+  obligations: [],
+};
+
+export function interpretConcepts(semantic: SemanticFacts) {
+  const reuse = evaluateConceptFacts(semantic.facts, storedReuse);
+  const supportedReuse: Fact[] = reuse.findings.filter(item => item.verdict === "supported").map(item => ({
+    relation: "reuse", values: [Number(item.roles.probe), String(item.roles.resource), String(item.roles.key)],
+    evidence: [...item.witness, ...item.supportingScope],
+  }));
+  const composed = evaluateConceptFacts([...semantic.facts, ...supportedReuse], reuseThroughAlias);
+  return { assumptions: semantic.assumptions, gaps: semantic.gaps, paths: semantic.paths,
+    concepts: [reuse, evaluateConceptFacts(semantic.facts, parameterWrite), composed] };
+}
 
 function projectScenarios(report: Report): Fact[] {
   const inputs = [...new Set(report.scenarios.flatMap(scenario => scenario.inputs.flatMap(input =>
@@ -71,19 +120,15 @@ function projectScenarios(report: Report): Fact[] {
   });
 }
 
-type Sort = "path" | "resource" | "input" | "polarity";
-const signature: Record<Relation, readonly Sort[]> = {
-  write: ["path", "resource"], assumes: ["path", "input", "polarity"],
-  opposes: ["path", "input", "polarity"], complete: ["path"],
-};
 function validate(rule: ConceptRule) {
-  const clauses = [...rule.match, ...rule.obligations.flatMap(item => [item.scope, item.complete, ...item.forbidden])];
-  const sorts = new Map<string, Sort>();
+  const clauses = [...rule.match, ...rule.obligations.flatMap(item => [item.scope, item.complete,
+    ...item.forbidden ?? [], ...item.required ?? [], ...item.uncertain ?? []])];
+  const sorts = new Map<string, string>();
   if (!rule.match.length || !rule.roles.length || new Set(rule.roles).size !== rule.roles.length ||
-      clauses.some(clause => !Object.hasOwn(signature, clause.relation) || signature[clause.relation].length !== clause.variables.length))
+      clauses.some(clause => !Object.hasOwn(relations, clause.relation) || relations[clause.relation].length !== clause.variables.length))
     throw new Error("Invalid concept relation or variable.");
   for (const { relation, variables } of clauses) for (const [index, name] of variables.entries()) {
-    const sort = signature[relation][index], previous = sorts.get(name);
+    const sort = relations[relation][index], previous = sorts.get(name);
     if (!/^[a-z][a-zA-Z0-9]*$/.test(name) || Object.hasOwn(Object.prototype, name) || previous && previous !== sort)
       throw new Error("Invalid concept variable name or sort.");
     sorts.set(name, sort);
@@ -92,19 +137,23 @@ function validate(rule: ConceptRule) {
   if (rule.roles.some(role => !bound.has(role))) throw new Error("Unbound concept role.");
   for (const obligation of rule.obligations) {
     const known = new Set([...rule.roles, ...obligation.scope.variables]);
-    if (!obligation.forbidden.length || [obligation.complete, ...obligation.forbidden]
-      .some(clause => clause.variables.some(variable => !known.has(variable))))
+    if (Boolean(obligation.forbidden?.length) === Boolean(obligation.required?.length) ||
+        obligation.complete.variables.some(variable => !known.has(variable)))
       throw new Error("Unbound proof obligation.");
   }
 }
 
-const uniqueEvidence = (evidence: Evidence[]) => [...new Map(evidence.map(item => [JSON.stringify(item), item])).values()];
+const uniqueEvidence = (evidence: Location[]) => [...new Map(evidence.map(item => [JSON.stringify(item), item])).values()];
 
 /** Experimental typed rule evaluation over one revision-scoped, bounded report. */
 export function evaluateConcept(report: Report, rule: ConceptRule = guardedMutation) {
+  return { ...evaluateConceptFacts(projectScenarios(report), rule), source: report.source,
+    assumptions: report.assumptions, dependencies: report.dependencies };
+}
+
+export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule) {
   validate(rule);
-  const initialization = projectScenarios(report);
-  const byRelation = new Map(Object.keys(signature).map(relation => [relation, initialization.filter(fact => fact.relation === relation)]));
+  const byRelation = new Map(Object.keys(relations).map(relation => [relation, facts.filter(fact => fact.relation === relation)]));
   let remaining = 50_000;
   const solve = (clauses: readonly Clause[], seed: Match) => {
     let matches = [seed];
@@ -125,34 +174,61 @@ export function evaluateConcept(report: Report, rule: ConceptRule = guardedMutat
     return matches;
   };
   const findings = new Map<string, { roles: Bindings; verdict: "supported" | "contradicted" | "unknown";
-    witness: Evidence[]; supportingScope: Evidence[]; opposingScope: Evidence[]; unresolvedScope: Evidence[] }>();
+    witness: Location[]; supportingScope: Location[]; opposingScope: Location[]; unresolvedScope: Location[];
+    inquiries: { status: "no-alternative" | "coverage-gap" | "unresolved-relation" | "counterexample" | "discharged";
+      relations: Relation[]; evidence: Location[] }[] }>();
+  let findingLimit = false;
   for (const match of solve(rule.match, { bindings: {}, evidence: [] })) {
     const roles = Object.fromEntries(rule.roles.map(role => [role, match.bindings[role]]));
     const key = JSON.stringify(roles);
     if (findings.has(key)) continue;
+    if (findings.size >= 64) { findingLimit = true; break; }
     const binding = { bindings: roles, evidence: [] };
     let unknown = false;
-    const supportingScope: Evidence[] = [], opposingScope: Evidence[] = [], unresolvedScope: Evidence[] = [];
+    const supportingScope: Location[] = [], opposingScope: Location[] = [], unresolvedScope: Location[] = [];
+    const inquiries: NonNullable<ReturnType<typeof findings.get>>["inquiries"] = [];
     for (const obligation of rule.obligations) {
+      const requiredRelations = (obligation.forbidden ?? obligation.required ?? []).map(clause => clause.relation);
       const alternatives = solve([obligation.scope], binding);
-      if (!alternatives.length) unknown = true;
+      if (!alternatives.length) {
+        unknown = true;
+        inquiries.push({ status: "no-alternative", relations: [obligation.scope.relation], evidence: uniqueEvidence(match.evidence) });
+      }
       for (const alternative of alternatives) {
         const complete = solve([obligation.complete], alternative)[0];
         if (!complete) {
           unknown = true;
           unresolvedScope.push(...alternative.evidence);
+          inquiries.push({ status: "coverage-gap", relations: [obligation.complete.relation], evidence: uniqueEvidence(alternative.evidence) });
           continue;
         }
-        const opposing = solve(obligation.forbidden, complete)[0];
-        if (opposing) opposingScope.push(...opposing.evidence);
-        else supportingScope.push(...complete.evidence);
+        const opposing = obligation.forbidden && solve(obligation.forbidden, complete)[0];
+        const required = obligation.required && solve(obligation.required, complete)[0];
+        const uncertain = obligation.uncertain && solve(obligation.uncertain, complete)[0];
+        if (opposing) {
+          opposingScope.push(...opposing.evidence);
+          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(opposing.evidence) });
+        } else if (required || (obligation.forbidden && !uncertain && remaining >= 0)) {
+          const evidence = (required ?? complete).evidence;
+          supportingScope.push(...evidence);
+          inquiries.push({ status: "discharged", relations: requiredRelations, evidence: uniqueEvidence(evidence) });
+        }
+        else if (uncertain || remaining < 0) {
+          unknown = true;
+          const evidence = (uncertain ?? alternative).evidence;
+          unresolvedScope.push(...evidence);
+          inquiries.push({ status: "unresolved-relation", relations: requiredRelations, evidence: uniqueEvidence(evidence) });
+        } else {
+          opposingScope.push(...complete.evidence);
+          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(complete.evidence) });
+        }
       }
     }
     findings.set(key, { roles, verdict: opposingScope.length ? "contradicted" : unknown || remaining < 0 ? "unknown" : "supported",
       witness: uniqueEvidence(match.evidence), supportingScope: uniqueEvidence(supportingScope),
-      opposingScope: uniqueEvidence(opposingScope), unresolvedScope: uniqueEvidence(unresolvedScope) });
+      opposingScope: uniqueEvidence(opposingScope), unresolvedScope: uniqueEvidence(unresolvedScope), inquiries });
     if (remaining < 0) break;
   }
-  return { rule: rule.id, version: rule.version, inference: "derived" as const, source: report.source,
-    assumptions: report.assumptions, dependencies: report.dependencies, exhausted: remaining < 0, findings: [...findings.values()] };
+  return { rule: rule.id, version: rule.version, inference: "derived" as const,
+    exhausted: remaining < 0 || findingLimit, findings: [...findings.values()] };
 }

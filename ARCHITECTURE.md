@@ -190,9 +190,11 @@ an attached investigation. A request-local cache reuses complete concrete single
 evidence. The active call stack detects cycles and the existing publication boundary gates the read.
 
 The [Phase II research prototype](docs/conceptual-reasoning.md) evaluates typed rules over bounded,
-revision-scoped effect scenarios. The first rule derives guarded module mutation with proof obligations for
-coverage and opposing paths. The prototype currently runs in source-only tests. The model-assisted research
-runner is [separately versioned](docs/cognition-evaluations.md) and operates outside product analysis.
+revision-scoped effect scenarios and typed facts from an isolated TypeScript front end. The authorized `concepts`
+read matches analyzed and published blob identities before analyzing source. It exposes evidence, opposing paths
+and open proof obligations for guarded module mutation, property assignment attempts and stored-value reuse.
+The model-assisted research runner is [separately versioned](docs/cognition-evaluations.md) and operates outside
+product analysis.
 
 ## Context retrieval
 

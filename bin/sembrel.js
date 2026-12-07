@@ -43,7 +43,8 @@ Repositories
                                patterns, invariants, entry-points, uncertainty, search QUERY, symbols NAME,
                               Control local analysis with pause, resume, cancel, or retry.
                                symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY,
-                               outcomes "PATH#NAME or ROUTE", effects "PATH#NAME or ROUTE" [--depth 1..4]
+                               outcomes "PATH#NAME or ROUTE", effects "PATH#NAME or ROUTE" [--depth 1..4],
+                               concepts "PATH#NAME or ROUTE" [--explain]
 
 Knowledge
   task "development task"      Budgeted context for a change [--budget TOKENS] [--explain]
@@ -265,10 +266,11 @@ try {
             if (mode() !== "local") throw new Error("Use the authorized workspace controls on hosted installations.");
             return controlIntelligence(store, selected(store), operation);
           }
-          const key = { symbol: "id", references: "id", path: "from", outcomes: "from", effects: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
+          const key = { symbol: "id", references: "id", path: "from", outcomes: "from", effects: "from", concepts: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
           if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
           return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}),
-            ...(operation === "effects" && values.depth !== undefined ? { depth: Number(values.depth) } : {}) });
+            ...(operation === "effects" && values.depth !== undefined ? { depth: Number(values.depth) } : {}),
+            ...(operation === "concepts" && values.explain ? { includeFacts: true } : {}) });
         }
         case "briefing": {
           const budget = values.budget !== undefined && /^\d+$/.test(values.budget) ? Number(values.budget) : values.budget;

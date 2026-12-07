@@ -4,23 +4,12 @@
 
 ## GitHub Actions
 
-The [manual workflow](../.github/workflows/cognition-evaluation.yml) starts with one pinned Q8_0 model, condition B, and generated development tasks `d1,d3` in two jobs. Use the full SHA of the dispatch ref as `source_revision`. GitHub requires the manual workflow to exist on the default branch before dispatch. Review the workflow and benchmark sources on `research/cognition-actions`, publish eligible files through a reviewed PR, and then dispatch the reviewed revision. [GitHub dispatch documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+The [manual workflow](../.github/workflows/cognition-evaluation.yml) starts with one pinned Q8_0 model, condition B, and generated development tasks `d1,d3` in two jobs. Direct dispatch requires the workflow to be registered on the default branch. While the workflow is under research-branch review, manually dispatch the already registered **Checks** workflow on `research/cognition-actions`. Its branch version calls the research workflow with the dispatch SHA. Normal push and pull request checks do not invoke inference. [GitHub dispatch documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 
-After explicit approval to commit and publish, the commands start from the dedicated research branch. Stage by file and review the staged diff so parallel Analyzer 5/6 work enters the branch only if it is approved and required. The workflow needs the historical Analyzer 6 source modules and the frozen task data, which are still unpublished in this checkout. Use distinct commits for the reviewed Analyzer 5/6 baseline, the sharded runner and its workflow, and the symbolic prototype. A historical archive is not a source checkout for Actions.
+The `smoke` profile executes the two generated tasks. The `symbolic-baseline` profile compares B and Ff on nine historically defined identity, storage, responsibility and uncertainty tasks, with three shards per condition. The workflow pins the public model digest and checks it against the local runner's installed model.
 
 ```powershell
-git status --short --branch
-git diff --cached
-git commit -m "Preserve Analyzer 5 and 6 research baseline"
-# Stage and inspect the runner, workflow and evaluation documentation.
-git diff --cached
-git commit -m "Shard Cognition evaluations for manual GitHub Actions runs"
-# Stage and inspect the symbolic evaluator, tests and Phase II documentation.
-git diff --cached
-git commit -m "Prototype declarative guarded-mutation reasoning"
-git push -u origin research/cognition-actions
-# Once the reviewed workflow is on the default branch, select the reviewed ref and its SHA.
-gh workflow run cognition-evaluation.yml --ref research/cognition-actions -f source_revision=FULL_REVIEWED_SHA
+gh workflow run checks.yml --ref research/cognition-actions -f cognition_profile=smoke
 ```
 
 Ubuntu 24.04 jobs install Node 24 with locked dependencies and Ollama 0.40.21 from a digest-checked release asset. The service listens on loopback with cloud inference disabled and is cleaned up as an owned process group. The runner checks the installed model's manifest digest, quantization and runtime before a schema-constrained smoke completion. Model downloads live in runner temporary storage. The initial workflow caches npm dependencies only. The default model is about 2.7 GB, and multiple quantizations would consume a large share of the repository cache before any reuse has been measured. [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.40.21) · [GitHub storage billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)

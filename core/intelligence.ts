@@ -468,6 +468,14 @@ export class Intelligence {
     return blob;
   }
   evidence(path: string, line: number): Evidence { return { path, line, blob: this.blob(path) }; }
+  publishedText(path: string) {
+    const blob = this.blob(path);
+    const file = this.store.get(`SELECT json_extract(data,'$.size') AS size FROM file_index
+      WHERE workspace_id=? AND path=? AND blob=?`, this.workspace, path, blob);
+    const size = Number(file?.size);
+    if (!file || !blob || !Number.isFinite(size) || size > 96_000) return undefined;
+    return contents(this.store, this.workspace, [{ path, blob, size }]).get(blob);
+  }
   private edges(direction: "incoming" | "outgoing", where: string, ...values: (string | number)[]) {
     const index = direction === "incoming" ? "INDEXED BY intel_edges_to" : "";
     return this.store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges ${index} WHERE workspace_id=? AND ${where}`, this.workspace, ...values) as unknown as Edge[];
