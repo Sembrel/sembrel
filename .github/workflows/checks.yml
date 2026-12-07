@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      cognition_profile:
+        description: Research-branch Cognition run
+        type: choice
+        options: [smoke, symbolic-baseline]
+        default: smoke
 permissions:
   contents: read
 jobs:
@@ -42,3 +48,7 @@ jobs:
     uses: ./.github/workflows/cognition-evaluation.yml
     with:
       source_revision: ${{ github.sha }}
+      conditions: ${{ inputs.cognition_profile == 'symbolic-baseline' && 'B,Ff' || 'B' }}
+      tasks: ${{ inputs.cognition_profile == 'symbolic-baseline' && 'h22,h23,h24,h25,h26,h27,h28,h29,h30' || 'd1,d3' }}
+      task_shards: ${{ inputs.cognition_profile == 'symbolic-baseline' && '3' || '2' }}
+      expanded: ${{ inputs.cognition_profile == 'symbolic-baseline' }}
