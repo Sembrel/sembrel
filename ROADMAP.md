@@ -139,8 +139,19 @@ client. No paid model calls or live validation against private repositories were
 - [x] Delegated batches accept one starting revision per concept; evidence-only updates keep human approval.
 - [ ] Type-checker-backed resolution for untyped receivers, project references and generics.
 - [ ] Symbol-level embedding representations and a benchmark of code-aware embedding models. Not started; no model was evaluated.
-- [ ] Optional local generative synthesis over bounded evidence packages, with claim validation. Not started.
+- [x] Archive the completed portion of the frozen Analyzer 6 Windows evaluation and record the missing combinations.
+- [ ] Run the reviewed [hosted smoke](docs/cognition-evaluations.md) before expanding any model comparison.
+- [x] Compare declarative guarded mutation with Analyzer 5 on an authored cross-file fixture, including a callee edit and opposing scenarios.
+- [ ] Extend typed state and identity facts for a second concept. See the [Phase II research design](docs/conceptual-reasoning.md).
+- [ ] Evaluate concept-generated inquiry and composition on a fresh, pinned source-only split before product integration.
 - [x] Persistent background analysis with pause and resume, revision-gated retrieval, and progressive Understanding.
+- [x] Bounded conditional function outcomes in Understanding, CLI and MCP, with source evidence and explicit stop reasons.
+- [x] One-depth effect composition and bounded intrinsic inquiry with supporting, opposing and unresolved evidence.
+- [x] Bounded multi-depth composition, short-circuit branch constraints and guarded-mutation inquiry.
+- [x] Frozen upstream source pilot for conditional behavior, effects and uncertainty.
+- [ ] Broader state and library effects, behavioral schema discovery and persistent budgeted inquiry.
+- [ ] Abstract state and exceptional flow, causal and revision comparisons, and evidence-linked Atlas and Explorer integration.
+- [ ] Independent conditional-comprehension holdout and matched developer or agent usefulness measurement.
 - [ ] Further scale work on repository-wide synthesis, broad structural refreshes, and measuring end-to-end contention and responsiveness across all views.
 - [ ] Requirement verification tied to specific test cases and assertions.
 - [ ] Independent cold-start fixtures and repositories by other authors; the current fixture was used during development.

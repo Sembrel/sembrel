@@ -85,6 +85,335 @@ recall at both budgets. Lexical file recall was 67% and 65% on tuning and 58% at
 Hybrid comparisons were unavailable because a local embedding model was absent. The offline agent harness passed
 seven tasks across five conditions.
 
+## Project Cognition conditional outcomes
+
+`node eval/conditional-outcomes.ts` imports five source files into a clean database and asks 12 hand-labeled questions
+about function-local exits and direct call sites. It includes an early return, an equivalent renamed if/else variant,
+a write moved before the guard, nested branches, a dead literal branch, and cases with a loop, finally, callbacks and
+an optional call. Each answer must match the expected kind and call sites or give the expected cited stop reason.
+Source references are checked against the fixture's lines and blob hashes.
+
+| Input to the machine consumer | Exact answer or expected unknown | Wrong answer | Abstention |
+| --- | ---: | ---: | ---: |
+| Legacy source-order trace | 0/12 | 0 | 12 |
+| Outcomes with branch values removed | 2/12 | 0 | 10 |
+| Analyzer 3 conditional outcomes | 12/12 | 0 | 0 |
+
+The legacy trace has a flat conditional flag and offers no structured answer to this question format. The comparison
+measures the new capability of the query contract. A human or model could infer an answer from the earlier trace
+and source, and this benchmark does not measure that effort. The ablation answers only when all retained outcomes
+agree. The two correct unknowns in the full condition are the unsupported loop and exception scopes.
+
+Paired changes preserve the result across renaming and equivalent branch layout and make the previously skipped
+write site visible after moving it ahead of the return. The persistence test reparses one changed file, hides
+outcomes while the new generation is incomplete, preserves the other function's answers and retains the old blob.
+The new answers remain available after closing and reopening SQLite. Additional tests cover evidence redaction,
+multiple call sites on one line, budget cutoffs, parser recovery, resource disposal, generator exclusion and
+cross-tenant denial. The MCP contract also exercises this query with a read-only connection.
+
+Harborline retained its recorded outcomes in conditions A through D, including the middleware exception and
+one-file/two-link incremental refresh. At 1,800 tokens, `npm run eval` returned 86% essential-file and 92% intent
+recall on structural tuning and 86% essential-file and 100% intent recall on structural holdout. The offline agent
+check passed seven tasks across five conditions. Hybrid inference and paid agent conditions were not run.
+
+### Performance
+
+Ran `node eval/intelligence-performance.ts 1000` three times per build and
+`node eval/intelligence-performance.ts 10000` once per build, alternating analyzer 2 at
+`bae43ea` with analyzer 3. Each run generated the same source workload and used a fresh SQLite WAL database.
+Measurements are from Windows 11, Intel Core i5-1335U, 63.7 GiB RAM and Node 26.13. Zero workspaces used embeddings.
+
+| Files | Analyzer | Initial intelligence | Parse and preparation | One-file refresh | Peak RSS | DB MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 2 | 2,468 ms | 876 ms | 627 ms | 461 MiB | 11 |
+| 1,000 | 3 | 2,997 ms | 1,036 ms | 758 ms | 453 MiB | 11 |
+| 10,000 | 2 | 22,857 ms | 7,536 ms | 4,628 ms | 474 MiB | 104 |
+| 10,000 | 3 | 20,954 ms | 7,068 ms | 4,848 ms | 474 MiB | 104 |
+
+The 1,000-file rows are medians. Initial intelligence was 21% slower on that synthetic workload, with work added to
+parse and preparation. At 10,000 files the single initial pass was 8% faster and the longest write grew from 78 to
+149 ms. These timings vary between runs, so the single 10,000-file pair establishes scale and storage cost within the
+reported precision. One-file refresh parsed one file and relinked five in every run. Overview stayed at 0–1 ms.
+Conditional summaries add local per-file work and require no separate index or join before serving a function query.
+The 12 conditional query responses averaged 1,990 serialized bytes.
+
+### Product verification
+
+The production Understanding view was exercised on an indexed Sembrel snapshot and the unmodified Fieldnotes
+sample source imported into a disposable local database. Sembrel's selected symbol returned two outcomes
+and opened cited source. Fieldnotes' straight-line POST handler showed the unavailable summary and opened
+its declaration. Both themes passed at 1440×900, 1920×1080, 1280×800 and 390×844 with no horizontal overflow
+or view errors. The measured Understanding text minimum was 5.33:1 in dark and 5.14:1 in light.
+The CLI returned the same two exit kinds on the indexed Sembrel symbol. The linked read-scope MCP test verified
+the published operation and the account test checked outsider denial.
+
+These are authored development fixtures. They cannot establish generalization, behavioral equivalence, feasibility
+of unconstrained branches, or improved human or agent task success. The [holdout protocol](docs/project-cognition.md#next-experiments)
+requires independent tasks and grading. See the [research hypotheses](RESEARCH.md#hypotheses) for the distinction
+between observed results and proposed experiments.
+
+## Project Cognition composed effects and inquiry
+
+`node eval/composed-effects.ts --baseline PATH_TO_ANALYZER_3` compares a frozen first-slice checkout against
+analyzer 4. Both import the same source-only fixture into fresh databases. The 16 questions grade the pair of
+effect classification and inquiry finding. The analyzer 3 adapter uses its structured function outcomes to
+recover direct branch-local writes where feasible. Inputs, outcome labels and grading are specified alongside
+the fixture, outside the files Sembrel indexes for this benchmark.
+
+| Analyzer | Exact | Mismatch | Abstained |
+| --- | ---: | ---: | ---: |
+| 3, local outcome adapter | 1/16 | 1 | 14 |
+| 4, composition and inquiry | 16/16 | 0 | 0 |
+
+The direct inlining case is answerable by both analyzers. In the mismatch, analyzer 3 recovers the conditional
+write but cannot tie the helper's return to the required caller input. Analyzer 4 propagates that return,
+preserves the expectation when a helper is extracted or renamed, prunes the negated-argument write, and
+stops at an explicit callee throw. The opposing write supplies a cited counterexample. Dynamic dispatch,
+an opaque loop, a shadowed binding, an unsupported default and a call below the depth budget remain
+inconclusive. A separate test modifies a callee, re-parses only its file, checks publication gating and
+verifies that the caller's dependency blob and inquiry change on the next read.
+Mean serialized response size across the fixture was 1,651 bytes for the prior outcome operation and 3,346 bytes
+for composed effects, which include the scenario evidence and inquiry.
+
+### Performance and contention
+
+Ran `node eval/intelligence-performance.ts 1000` three times per analyzer with the same generated projects, and
+ran one 10,000-file pair. Each run used a scratch SQLite WAL database. The 1,000-file rows report medians.
+Measurements are from Windows 11 on an Intel Core i5-1335U, 63.7 GiB RAM and Node 26.13.
+
+| Files | Analyzer | Structural index | Initial intelligence | Parse preparation | Longest write | One-file intelligence refresh | Peak RSS | DB MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 3 | 2,719 ms | 2,308 ms | 813 ms | 26 ms | 567 ms | 458 MiB | 11 |
+| 1,000 | 4 | 2,746 ms | 2,958 ms | 880 ms | 26 ms | 723 ms | 459 MiB | 11 |
+| 10,000 | 3 | 13,816 ms | 23,930 ms | 9,274 ms | 70 ms | 3,926 ms | 477 MiB | 104 |
+| 10,000 | 4 | 13,365 ms | 22,331 ms | 7,363 ms | 41 ms | 4,223 ms | 478 MiB | 104 |
+
+The 1,000-file median initial intelligence and refresh each increased about 28%. Individual initial runs ranged
+from 0.88 to 2.33 seconds for analyzer 3 and 2.42 to 3.04 seconds for analyzer 4. The single 10,000-file comparison
+has uncontrolled run-to-run variation. Both builds parsed one changed file and relinked five files in every refresh.
+The operation leaves repository-wide synthesis on the existing pipeline and adds no composition write on interactive reads.
+
+`node eval/contention.ts 1000 --intelligence --effects` adds supported effect programs to the fixture and interleaves
+MCP session writes and briefing reads during indexing and intelligence. For a paired run, use the same harness on both
+checkouts. The sample sizes under 100 mean the upper-percentile observation is the maximum.
+
+| Analyzer | Writes | Write median / max | Read median / max | Failed reads or writes |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 47 | 12 / 136 ms | 13 / 80 ms | 0 |
+| 4 | 55 | 13 / 40 ms | 15 / 59 ms | 0 |
+
+The simpler version of the contention workload, using the same command without `--effects`, also recorded zero
+failures. Session write maxima were 29 and 35 ms, respectively. The maxima describe observed spikes in these small runs.
+
+### Interactive verification
+
+The production browser trace test used the same fixture and selected function for both builds. Each run recorded the
+first trace submission after Understanding loaded, through the next animation frame after the result appeared.
+Over eight theme and viewport combinations, the analyzer 3 median and maximum were 70 and 155 ms.
+Analyzer 4 recorded 73 and 115 ms and displayed the supported inquiry with readable cited source in each case.
+Run `node eval/understanding-visual.ts ORIGIN WORKSPACE OUTPUT_DIR 'src/entry.ts#compose'` against each populated build.
+These are small fixture measurements on a quiet browser workload.
+
+The browser also opened opposing evidence for a contradicted inquiry. The CLI returned the same finding and cited
+both files. Read-only MCP, workspace authorization and the original conditional outcomes passed regression tests.
+Fieldnotes and an indexed Sembrel checkout exercised the unresolved-effects path at 1440×900, 1920×1080,
+1280×800 and 390×844 in both themes. Source excerpts loaded with no horizontal overflow or view errors.
+Measured Understanding text minima were 5.33:1 in dark and 5.14:1 in light.
+Harborline retained its prior scores. The 1,800-token retrieval comparison retained 86% structural essential-file
+recall on both tuning and holdout. The offline agent check passed seven tasks across five conditions. The optional
+local inference test was skipped because its model was absent.
+
+These are development fixtures. They measure machine-readable answers under a defined truthiness and
+effect domain. Independent coverage, arbitrary JavaScript behavior and human or agent productivity remain
+unmeasured. See the [compositional model and its scope](docs/project-cognition.md#compositional-effects-and-inquiry).
+
+## Project Cognition guarded mutation
+
+The frozen pilot uses upstream runtime source bytes from [FLRU](https://github.com/lukeed/flru/blob/35d9a9aa9d29a6c6a2fb7948be04c1f6dddc3baf/src/index.js)
+and [p-memoize](https://github.com/sindresorhus/p-memoize/blob/2822ff68ddecfef0abbddb8b52295f6d2f012fa4/index.ts).
+The upstream code is independently authored. The eight-question rubric is locally authored and was fixed before
+implementation. This is a two-repository source pilot, with one production file selected per repository.
+The runner reads Git objects and indexes only source text. It leaves dependencies, package scripts, tests and
+answers outside the index. Run `node eval/cognition-holdout.ts BARE_REPO_DIRECTORY ANALYZER_3_CHECKOUT ANALYZER_4_CHECKOUT .`.
+Use upstream bare repositories named `flru.git` and `p-memoize.git` that contain the pinned commits.
+
+| Analyzer | Exact with matching blob and line | Positive claims without an accepted citation | Missed positive | Appropriate abstention |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 0 | 1 | 4 | 3 |
+| 4 | 0 | 1 | 4 | 3 |
+| 5 | 0 | 1 | 4 | 3 |
+
+All three located the selected symbols. The exception response cited the guard line while the rubric required
+the explicit throw statement. Other gaps include property mutations, nested closure calls, and library or
+callback dispatch. The three abstentions receive credit for withholding an unsupported answer. They do not
+establish a negative program claim. This assessment reports evidence quality alongside coverage and offers
+no evidence of generalization improvement.
+
+The separate development suite verifies recognition across two resolved boundaries, changes to a callee,
+earlier opposing writes and contradictory predicates. It also checks short-circuit evaluation, positional
+arguments, an explicit callee throw caught by its caller, a finally return overriding a catch return, default
+and destructured bindings, reassignment and recursion. The prior extraction, inlining and renaming tests
+remain regression checks.
+
+### Performance, budgets and reuse
+
+Paired runs in one session on the same machine as the analyzer 4 table above. No frozen analyzer 4 checkout
+exists, because that work was never committed. The analyzer 4 comparison is therefore indirect, through
+the frozen analyzer 3 checkout. Run `node eval/intelligence-performance.ts COUNT [CHECKOUT]` from each
+checkout. The 1,000-file rows are medians of three alternating rounds. The 10,000-file row is a single pair.
+The Sembrel row indexes this working tree (241 files, 207 analysed) twice per analyzer; the table gives the first
+and second run.
+
+| Workload | Analyzer | Initial intelligence | Parse | Longest write | One-file refresh | Peak RSS | DB MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 synthetic | 3 | 3,637 ms | 1,277 ms | 40 ms | 1,082 ms | 457 MiB | 11 |
+| 1,000 synthetic | 5 | 3,688 ms | 1,288 ms | 37 ms | 1,087 ms | 449 MiB | 11 |
+| 10,000 synthetic | 3 | 23,494 ms | 7,918 ms | 62 ms | 5,338 ms | 480 MiB | 104 |
+| 10,000 synthetic | 5 | 25,624 ms | 9,430 ms | 83 ms | 6,112 ms | 487 MiB | 104 |
+| Sembrel | 3 | 5,058 / 4,989 ms | 2,551 / 2,559 ms | 58 / 61 ms | — | 526 / 543 MiB | 12 |
+| Sembrel | 5 | 6,294 / 5,299 ms | 3,100 / 2,654 ms | 73 / 61 ms | — | 532 / 520 MiB | 13 |
+
+At 1,000 files the two analyzers are within run-to-run variation (individual analyzer 5 runs ranged from 3.35
+to 4.40 s). Both analyzers' absolute times exceed the earlier session's. The single 10,000-file pair shows
+analyzer 5 about 9% slower with a 21 ms longer maximum write. On Sembrel, the first analyzer 5 run was 24% slower
+and the second 6%. Every refresh parsed one file and relinked five. Composition adds no writes; it runs on read.
+
+`node eval/cognition-depth.ts COUNT ROUNDS` times the effects read for `entry.ts#run` at depth 1 and 3.
+Depth 3 is needed to recognize the guarded write; depth 1 reports it as inconclusive.
+
+| Files | Depth | Median read | Calls expanded | Cache hits | Instructions | Forks | Mechanism |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1,000 | 1 | 1.04 ms | 2 | 0 | 9 | 3 | not recognized |
+| 1,000 | 3 | 1.37 ms | 3 | 1 | 10 | 3 | recognized |
+| 10,000 | 1 | 4.47 ms | 2 | 0 | 9 | 3 | not recognized |
+| 10,000 | 3 | 4.09 ms | 3 | 1 | 10 | 3 | recognized |
+
+`node eval/cognition-depth.ts pathological` covers three shapes at depths 1 to 4. A 12-level chain branches on an
+input at every level. Truthiness propagation keeps it at 2 forks and at most 26 instructions; each read stops at
+the depth limit with a labelled gap and claims no write. Mutual recursion stops at the active-symbol cut and
+reports its write as possible. A helper called from twelve sites before a guarded thirteenth call took
+0.30–0.42 ms per read.
+
+The first memo key included the call-site evidence chain. That shared-helper case then recorded 0 cache hits,
+and the budget counted the twelve sites, which left the guarded call unresolved and its write possible.
+The key now omits call-site evidence and replays rebase citations onto the current chain; the budget counts
+distinct callees. The same case records 11 hits in 13 expansions, cites each write at its own caller line, and
+classifies the write as unconditional. `tests/intelligence.test.ts` asserts these results.
+
+`node eval/contention.ts 1000 --intelligence --effects` recorded 53 session writes (median 14 ms, maximum 65 ms)
+and 53 briefing reads (median 16 ms, maximum 46 ms) with zero failures. That is one run; the earlier analyzer 4
+row had a 40 ms write maximum.
+
+`node eval/understanding-visual.ts` captured the production build at 1440×900, 1920×1080, 1280×800 and 390×844
+in both themes for the guard fixture, Fieldnotes and an indexed snapshot of Sembrel. The fixture showed the
+recognized guarded write, its two call sites, the supported inquiry and each supporting scenario with source
+excerpts. Fieldnotes' async route handlers and Sembrel's class methods reported the unsupported-body gap. All 24
+views had no horizontal overflow or error; minimum measured text contrast was 5.33 (dark) and 5.14 (light). The
+local sign-in rate limit refused a third consecutive run until its one-minute window passed.
+
+## Analyzer 6 validation before Phase II
+
+This is the completed six-task `validation` split in `hyb-val1/summary.json` and `records.jsonl`. It contains
+four expected negative answers, one expected positive answer and one expected abstention. The run used
+`qwen3.5:2b-q8_0` (digest `0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a`),
+Ollama 0.40.21, two rounds and thinking disabled. These are archived measurements from that run.
+
+| Condition | Correct and cited | Wrong | Missed | Unsupported | Appropriate abstention | Median seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A · Analyzer 5 probe | 0 | 0 | 5 | 0 | 1 | <0.001 |
+| B · Model and source | 2 | 3 | 0 | 1 | 0 | 33.077 |
+| E · Source, SSR and Analyzer 5 findings | 3 | 2 | 0 | 1 | 0 | 48.111 |
+| F · E with investigation | 2 | 3 | 0 | 1 | 0 | 59.314 |
+| G · F with contract memory enabled | 4 | 1 | 0 | 1 | 0 | 43.823 |
+| Ff · F with formalization | 4 | 1 | 0 | 1 | 0 | 77.701 |
+| Ff · Strict on an unknown check | 1 | 1 | 1 | 0 | 1 | 77.701 |
+| Gf · G with formalization | 2 | 2 | 1 | 1 | 0 | 58.563 |
+| Gf · Strict on an unknown check | 0 | 1 | 3 | 0 | 1 | 58.563 |
+
+The strict Ff policy gave three correct answers, one with a citation counted by the scorer. The strict Gf policy
+gave one correct answer, with no citation counted by the scorer. The strict rows use the same calls as their
+base conditions, so their latency is inherited. The contract-memory records contain four new rejected proposals
+and 44 reused rejections. G's score cannot demonstrate an effect from accepted contracts on this run.
+
+Every task had a target symbol in Analyzer 5. Its authored probes missed five determinate questions, so symbol
+coverage and answer coverage need separate measures. Both formalization conditions chose `can-write-when` on
+the identity question and kept the wrong answer under the strict policy. Both also chose `can-write-when` on
+the failure question, so a raw correct answer there does not demonstrate that the typed check resolved the
+requested behavior. On the uncertainty task, both raw formalization conditions made an unsupported assertion
+and both strict policies abstained. These cases motivate separate scoring for proposition mapping, proof and
+citation coverage. Six validation tasks cannot establish generalization.
+
+### Preservation and pending holdout
+
+The source baseline was HEAD `bae43eadd15b870c41bfb1e4f2d36b274ca642da` with uncommitted Analyzer 5 and 6 changes.
+A local snapshot beside the checkout preserves 33 changed and untracked files byte-for-byte, the six-file
+`hyb-freeze` source copy, the holdout launcher, and completed development, validation and smoke artifacts.
+Its manifest records SHA-256 for the archived files and the original Git status.
+
+| Harness field | Completed validation, as recorded in summary | Frozen source copy, SHA-256 prefix |
+| --- | --- | --- |
+| Tasks | `25b21e1e40cce1e6` | `25b21e1e40cce1e6` |
+| Prompts | `1208d1cb0642dc84` | `1208d1cb0642dc84` |
+| SSR | `f99c74dc58283179` | `f99c74dc58283179` |
+| Knowledge | `bae4da1b1b0c7edb` | `bae4da1b1b0c7edb` |
+| Harness | `e0c6f3453eb53add` | `d809e6ba2d3cfb80b` |
+
+The archived validation and frozen harness differ. Reproduction of the validation with the frozen harness has
+not been established. The frozen launcher was still running with `--split holdout --rounds 2` and four queued
+comparisons. The live output directories were excluded from the snapshot. Final holdout results and any
+matched historical comparison remain pending the completed summaries and their recorded hashes.
+
+### Frozen Windows run stopped
+
+On 2026-12-07, the launch shells were paused, the frozen Node evaluator received a console interrupt, and the two
+paused launch shells were closed. The final local archive preserves the original harness and tasks, working tree,
+logs, results, and SHA-256 manifest. It includes 186 unique first-model case records, including two unanswered cases.
+The remaining 84 first-model combinations and all 300 queued comparisons were unrun. The archived coverage JSON
+lists every missing combination. These partial records are historical. Completing lower-priority quantization or
+model-size comparisons would inform local model selection, which is outside the current symbolic research objective.
+
+The [published Analyzer 6 checkpoint](eval/cognition-analyzer6-checkpoint.json) records the model digests,
+experiment settings, input hashes, case scores and missing combinations. It contains 54 validation case rows and
+186 partial holdout rows with answer, outcome and citation flag. The exact Windows harness stays in the local
+archive. Its published counterpart differs only in the portable default corpus path, and the checkpoint records
+both SHA-256 hashes. The checkout and raw logs from the Windows run are local research artifacts.
+
+The three anomalous rows all record `Inference timed out.` The 620,555 ms observation covers two calls in condition
+F and includes a failed call followed by a wrong answer. The 12,311,562 ms and 21,266,374 ms observations each
+cover one unanswered request. Windows recorded Modern Standby intervals around 23:44–03:12 and 03:12–09:07 local
+time. Their scale and placement account for most of the two multi-hour elapsed measurements. The per-row log has
+no request timestamps, so the exact active runtime and the cause of the shorter anomaly cannot be reconstructed.
+
+The frozen client sets a 180-second JavaScript timer for each streaming request and sets `num_predict`. It has
+no idle deadline, no bound for the entire multi-call evaluation case, and no retry loop. A suspended process
+cannot run the abort callback, and elapsed time is not server generation time. The client relied on fetch abort
+to close unfinished streams and did not verify server-side cancellation. The frozen launcher also ran the next
+configured comparison after a child exited. The new runner bounds elapsed time and inactivity, closes unfinished
+readers, uses a capped generation size and one eligible transport retry, and gives each case a separate deadline.
+The hosted job also bounds the subprocess and owns the service process group. Client test fixtures observe HTTP
+connection closure. Ollama 0.40.21 passes the HTTP request context into its chat worker. The smoke test did not
+measure the time from disconnect to the end of server-side generation.
+[Pinned Ollama chat handler](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L3179)
+
+The hosted protocol is [cognition-actions-v1](docs/cognition-evaluations.md). The source-only
+[Phase II prototype](docs/conceptual-reasoning.md) runs independently of the archived model comparisons.
+
+### Migration smoke and regression checks
+
+The local Windows smoke used installed `qwen3.5:2b-q8_0`, condition B, and the generated development tasks
+`d1,d3`. Both shards passed the inference preflight, produced a correct cited result, and aggregated with
+zero missing combinations. Re-running the second shard skipped its recorded case. Its two results are evidence
+that the migrated path works locally. GitHub execution and artifact transport were not exercised.
+
+Loopback test servers exercised stalled headers, a stalled stream, a continuous stream past its deadline,
+connection cleanup, retry, incomplete and schema-invalid replies, and token-limit reporting. The two-worker
+fixture also exercised missing cases, resume from a downloaded artifact copy and deduplication. The workflow
+passed actionlint. The repository checks passed, with the optional embedding-inference test skipped. The
+cold-start fixture found the prior routes, calls and guard counterfactual. Structural retrieval measured
+86% essential-file recall and 100% intent recall on the 12-task holdout at 1,800 tokens, and 82% and 100%
+at 800 tokens. Hybrid retrieval had no configured embedding model. The offline agent check passed seven tasks
+across five conditions.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

@@ -175,6 +175,25 @@ against one published revision. CLI, HTTP and MCP read the current published gen
 the meantime. The worker validates its revision and lease owner inside each write transaction. See
 [docs/code-intelligence.md](docs/code-intelligence.md).
 
+Analyzer 3 adds bounded conditional function outcomes to the blob-scoped symbol payload. Each scenario records assumed
+branch values, direct call sites and a cited exit or unknown. The existing read boundary exposes the outcomes with the
+published revision and generation. The [Project Cognition design](docs/project-cognition.md) records the representation,
+invalidation, trust boundary and evaluation protocol.
+
+Analyzer 4 stores reusable effect programs in the same blob-scoped payload. A bounded read follows stable resolved
+calls to one callee depth and maps positional truthiness, callee exits, and evidenced effects back into caller
+scenarios. The same read investigates a candidate input constraint against opposing scenarios and preserves unknowns.
+Composition consumes current indexed dependencies on demand. Existing revision checks gate the derived response.
+
+Analyzer 5 adds bounded composition to four resolved call levels and a guarded-mutation observation with
+an attached investigation. A request-local cache reuses complete concrete single-path results with their
+evidence. The active call stack detects cycles and the existing publication boundary gates the read.
+
+The [Phase II research prototype](docs/conceptual-reasoning.md) evaluates typed rules over bounded,
+revision-scoped effect scenarios. The first rule derives guarded module mutation with proof obligations for
+coverage and opposing paths. The prototype currently runs in source-only tests. The model-assisted research
+runner is [separately versioned](docs/cognition-evaluations.md) and operates outside product analysis.
+
 ## Context retrieval
 
 The graph is a presentation of the same authorized repository snapshot. Its design, layout evaluation and browser measurements

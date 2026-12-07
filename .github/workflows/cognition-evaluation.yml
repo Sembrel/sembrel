@@ -1,0 +1,223 @@
+name: Cognition research evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Full SHA of the selected dispatch ref
+        type: string
+        required: true
+      models:
+        description: Public model tag@digest@QUANTIZATION, comma-separated
+        type: string
+        required: true
+        default: qwen3.5:2b-q8_0@0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a@Q8_0
+      conditions:
+        description: Comma-separated Analyzer 6 conditions
+        type: string
+        default: B
+      tasks:
+        description: Explicit comma-separated task IDs
+        type: string
+        default: d1,d3
+      task_shards:
+        description: Number of task shards per model and condition
+        type: string
+        default: "2"
+      repeats:
+        description: Independent repetitions per task
+        type: string
+        default: "1"
+      expanded:
+        description: Enable more than the two-job smoke run after checking quota
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cognition-research
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          SOURCE_REVISION: ${{ inputs.source_revision }}
+          MODELS: ${{ inputs.models }}
+          CONDITIONS: ${{ inputs.conditions }}
+          TASKS: ${{ inputs.tasks }}
+          SHARDS: ${{ inputs.task_shards }}
+          REPEATS: ${{ inputs.repeats }}
+          EXPANDED: ${{ inputs.expanded }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_REVISION" == "$GITHUB_SHA" ]]
+          matrix=$(node eval/cognition-shard.ts plan --revision "$SOURCE_REVISION" --models "$MODELS" \
+            --conditions "$CONDITIONS" --tasks "$TASKS" --shards "$SHARDS" --repeat "$REPEATS" --plan "$RUNNER_TEMP/plan.json")
+          if [[ "$EXPANDED" != true ]]; then
+            jq -e '[.include[].tag] | unique | length == 1' <<< "$matrix" >/dev/null
+            jq -e '[.include[].condition] | unique | length == 1' <<< "$matrix" >/dev/null
+            [[ $(jq '.include | length' <<< "$matrix") == 2 && "$REPEATS" == 1 && "$SHARDS" == 2 ]]
+            [[ "$TASKS" =~ ^d[1-6],d[1-6]$ ]]
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cognition-plan
+          path: ${{ runner.temp }}/plan.json
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  shard:
+    name: ${{ matrix.tag }} · ${{ matrix.quantization }} · ${{ matrix.condition }} · shard ${{ matrix.shard }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Initialize shard log
+        run: |
+          mkdir -p "$RUNNER_TEMP/cognition-shard"
+          printf '%s\n' 'Shard initialized.' >"$RUNNER_TEMP/cognition-shard/shard.log"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.source_revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cognition-plan
+          path: ${{ runner.temp }}
+      - run: npm ci --ignore-scripts
+      - name: Verify cancellation and partial aggregation on the hosted runner
+        if: matrix.job == 0 && !inputs.expanded
+        run: node --test tests/cognition-shards.test.ts
+      - run: mkdir -p "$RUNNER_TEMP/cognition-resume"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        with:
+          pattern: cognition-shard-${{ matrix.job }}-*
+          path: ${{ runner.temp }}/cognition-resume
+      - name: Install pinned Ollama
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/ollama.tar.zst"
+          curl --fail --silent --show-error --location --max-time 480 --output "$archive" \
+            https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst
+          echo "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/ollama"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/ollama"
+      - name: Verify model, smoke test and run shard
+        env:
+          MODEL: ${{ matrix.tag }}
+          JOB_INDEX: ${{ matrix.job }}
+          OLLAMA_HOST: 127.0.0.1:11434
+          OLLAMA_NO_CLOUD: "1"
+          OLLAMA_NUM_PARALLEL: "1"
+          OLLAMA_MAX_LOADED_MODELS: "1"
+          CUDA_VISIBLE_DEVICES: "-1"
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          export OLLAMA_DEBUG=0
+          ollama="$RUNNER_TEMP/ollama/bin/ollama"
+          out="$RUNNER_TEMP/cognition-shard"
+          mkdir -p "$out"
+          setsid "$ollama" serve >"$RUNNER_TEMP/ollama-service.log" 2>&1 &
+          service=$!
+          cleanup() {
+            kill -TERM -- "-$service" 2>/dev/null || true
+            for attempt in {1..10}; do
+              if ! kill -0 -- "-$service" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            kill -KILL -- "-$service" 2>/dev/null || true
+            wait "$service" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=false
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 1 "http://$OLLAMA_HOST/api/version" >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          [[ "$ready" == true ]]
+          timeout 8m "$ollama" pull "$MODEL" >"$RUNNER_TEMP/ollama-pull.log" 2>&1
+          timeout --signal=TERM --kill-after=30s 22m node eval/cognition-shard.ts run --plan "$RUNNER_TEMP/plan.json" \
+            --job "$JOB_INDEX" --out "$out" --resume-from "$RUNNER_TEMP/cognition-resume" \
+            --corpus "$RUNNER_TEMP/public-corpus" --fetch-public --smoke | tee -a "$out/shard.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: cognition-shard-${{ matrix.job }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cognition-shard/**/environment.json
+            ${{ runner.temp }}/cognition-shard/**/results/*.json
+            ${{ runner.temp }}/cognition-shard/shard.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  aggregate:
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, shard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.source_revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cognition-plan
+          path: ${{ runner.temp }}
+      - run: mkdir -p "$RUNNER_TEMP/cognition-input"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          pattern: cognition-shard-*
+          path: ${{ runner.temp }}/cognition-input
+      - env:
+          EXPANDED: ${{ inputs.expanded }}
+        run: |
+          set -uo pipefail
+          result=0
+          node eval/cognition-aggregate.ts --plan "$RUNNER_TEMP/plan.json" --input "$RUNNER_TEMP/cognition-input" \
+            --out "$RUNNER_TEMP/cognition-report" || result=$?
+          if [[ -f "$RUNNER_TEMP/cognition-report/report.md" ]]; then
+            cat "$RUNNER_TEMP/cognition-report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$result" == 0 && "$EXPANDED" != true ]]; then
+            jq -e '([.summary[].byStatus.answered] | add) == .expected' "$RUNNER_TEMP/cognition-report/report.json" >/dev/null || result=3
+          fi
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: cognition-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cognition-report/
+          if-no-files-found: warn
+          retention-days: 7
