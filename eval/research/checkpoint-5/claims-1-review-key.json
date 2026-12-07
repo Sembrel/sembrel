@@ -1,0 +1,31 @@
+{
+  "note": "Maps packet case numbers to case ids. Do not give this file to reviewers.",
+  "key": {
+    "Case 01": "c02-rebind-after-store",
+    "Case 02": "c01-rebind-before-store",
+    "Case 03": "c23-same-site-distinct",
+    "Case 04": "c21-private-flag",
+    "Case 05": "c14-converted-key",
+    "Case 06": "c03-sentinel",
+    "Case 07": "c12-remember-flag",
+    "Case 08": "c24-reentrant-overwrite",
+    "Case 09": "c18-escaped-setter",
+    "Case 10": "c11-published-inner",
+    "Case 11": "c05-delegated-store",
+    "Case 12": "c22-overridable-method",
+    "Case 13": "c07-coerce-once",
+    "Case 14": "c10-guarded-input",
+    "Case 15": "c19-never-reassigned",
+    "Case 16": "c16-reset-last",
+    "Case 17": "c15-busy-early-return",
+    "Case 18": "c25-rest-arguments",
+    "Case 19": "c06-coerce-twice",
+    "Case 20": "c09-throw-after-store",
+    "Case 21": "c26-invalidating-callback",
+    "Case 22": "c13-truthy-store",
+    "Case 23": "c20-escaped-flag",
+    "Case 24": "c17-transient-write",
+    "Case 25": "c08-default-or-supplied",
+    "Case 26": "c04-presence"
+  }
+}

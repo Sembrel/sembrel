@@ -1,0 +1,77 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeStatus": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeStatus(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeStatus": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:9:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [notify: any, status: any, work: any]
+
+function makeStatus(notify: any): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %notify: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.notify]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.status]: any
+; input.js:2:14
+       StoreFrameInst %1: environment, "ready": string, [%VS1.status]: any
+; input.js:3:10
+  %6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %work(): functionCode
+; input.js:3:10
+       StoreFrameInst %1: environment, %6: object, [%VS1.work]: any
+; input.js:3:3
+       ReturnInst %6: object
+function_end
+
+scope %VS2 [job: any]
+
+function work(job: any): any 
+source location: [input.js:3:10 ... input.js:8:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %job: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.job]: any
+; input.js:4:12
+       StoreFrameInst %0: environment, "busy": string, [%VS1.status]: any
+; input.js:5:12
+       StoreFrameInst %0: environment, "ready": string, [%VS1.status]: any
+; input.js:6:5
+  %6 = LoadFrameInst (:any) %0: environment, [%VS1.notify]: any
+; input.js:6:12
+  %7 = LoadFrameInst (:any) %1: environment, [%VS2.job]: any
+; input.js:6:11
+  %8 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %7: any
+; input.js:7:12
+  %9 = LoadFrameInst (:any) %1: environment, [%VS2.job]: any
+; input.js:7:5
+        ReturnInst %9: any
+function_end
+

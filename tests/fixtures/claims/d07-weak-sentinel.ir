@@ -1,0 +1,118 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:11:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeWeakLeaf": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeWeakLeaf(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeWeakLeaf": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:11:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [derive: any, results: any, weakLeaf: any]
+
+function makeWeakLeaf(derive: any): any 
+source location: [input.js:1:1 ... input.js:11:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %derive: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.derive]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.results]: any
+; input.js:2:23
+  %5 = TryLoadGlobalPropertyInst (:any) globalObject: object, "WeakMap": string
+; input.js:2:30
+  %6 = CreateThisInst (:any) %5: any, %5: any, empty: any
+; input.js:2:30
+  %7 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, %5: any, %6: any
+; input.js:2:30
+  %8 = GetConstructedObjectInst (:object) %6: any, %7: any
+; input.js:2:17
+       StoreFrameInst %1: environment, %8: object, [%VS1.results]: any
+; input.js:3:10
+  %10 = CreateFunctionInst (:object) %1: environment, %VS1: any, %weakLeaf(): functionCode
+; input.js:3:10
+        StoreFrameInst %1: environment, %10: object, [%VS1.weakLeaf]: any
+; input.js:3:3
+        ReturnInst %10: object
+function_end
+
+scope %VS2 [owner: any, found: any]
+
+function weakLeaf(owner: any): any 
+source location: [input.js:3:10 ... input.js:10:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %owner: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.owner]: any
+; input.js:3:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.found]: any
+; input.js:4:17
+  %5 = LoadFrameInst (:any) %0: environment, [%VS1.results]: any
+; input.js:4:28
+  %6 = LoadPropertyInst (:any) %5: any, "get": string
+; input.js:4:29
+  %7 = LoadFrameInst (:any) %1: environment, [%VS2.owner]: any
+; input.js:4:28
+  %8 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, undefined: undefined, %5: any, %7: any
+; input.js:4:15
+       StoreFrameInst %1: environment, %8: any, [%VS2.found]: any
+; input.js:5:9
+  %10 = LoadFrameInst (:any) %1: environment, [%VS2.found]: any
+; input.js:5:9
+  %11 = BinaryStrictlyEqualInst (:boolean) %10: any, undefined: undefined
+; input.js:5:5
+        CondBranchInst %11: boolean, %BB1, %BB2
+%BB1:
+; input.js:6:15
+  %13 = LoadFrameInst (:any) %0: environment, [%VS1.derive]: any
+; input.js:6:22
+  %14 = LoadFrameInst (:any) %1: environment, [%VS2.owner]: any
+; input.js:6:21
+  %15 = CallInst (:any) %13: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %14: any
+; input.js:6:13
+        StoreFrameInst %1: environment, %15: any, [%VS2.found]: any
+; input.js:7:7
+  %17 = LoadFrameInst (:any) %0: environment, [%VS1.results]: any
+; input.js:7:18
+  %18 = LoadPropertyInst (:any) %17: any, "set": string
+; input.js:7:19
+  %19 = LoadFrameInst (:any) %1: environment, [%VS2.owner]: any
+; input.js:7:26
+  %20 = LoadFrameInst (:any) %1: environment, [%VS2.found]: any
+; input.js:7:18
+  %21 = CallInst (:any) %18: any, empty: any, false: boolean, empty: any, undefined: undefined, %17: any, %19: any, %20: any
+; input.js:5:5
+        BranchInst %BB3
+%BB2:
+; input.js:5:5
+        BranchInst %BB3
+%BB3:
+; input.js:9:12
+  %24 = LoadFrameInst (:any) %1: environment, [%VS2.found]: any
+; input.js:9:5
+        ReturnInst %24: any
+function_end
+

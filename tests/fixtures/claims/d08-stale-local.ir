@@ -1,0 +1,136 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:11:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeStale": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeStale(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeStale": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:11:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [fetch: any, pool: any, stale: any]
+
+function makeStale(fetch: any): any 
+source location: [input.js:1:1 ... input.js:11:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %fetch: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.fetch]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.pool]: any
+; input.js:2:18
+  %5 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Map": string
+; input.js:2:21
+  %6 = CreateThisInst (:any) %5: any, %5: any, empty: any
+; input.js:2:21
+  %7 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, %5: any, %6: any
+; input.js:2:21
+  %8 = GetConstructedObjectInst (:object) %6: any, %7: any
+; input.js:2:12
+       StoreFrameInst %1: environment, %8: object, [%VS1.pool]: any
+; input.js:3:10
+  %10 = CreateFunctionInst (:object) %1: environment, %VS1: any, %stale(): functionCode
+; input.js:3:10
+        StoreFrameInst %1: environment, %10: object, [%VS1.stale]: any
+; input.js:3:3
+        ReturnInst %10: object
+function_end
+
+scope %VS2 [key: any, local: any, value: any]
+
+function stale(key: any): any 
+source location: [input.js:3:10 ... input.js:10:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %key: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.key]: any
+; input.js:3:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.local]: any
+; input.js:3:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.value]: any
+; input.js:4:19
+  %6 = LoadFrameInst (:any) %0: environment, [%VS1.pool]: any
+; input.js:4:17
+       StoreFrameInst %1: environment, %6: any, [%VS2.local]: any
+; input.js:5:9
+  %8 = LoadFrameInst (:any) %1: environment, [%VS2.local]: any
+; input.js:5:18
+  %9 = LoadPropertyInst (:any) %8: any, "has": string
+; input.js:5:19
+  %10 = LoadFrameInst (:any) %1: environment, [%VS2.key]: any
+; input.js:5:18
+  %11 = CallInst (:any) %9: any, empty: any, false: boolean, empty: any, undefined: undefined, %8: any, %10: any
+; input.js:5:5
+        CondBranchInst %11: any, %BB1, %BB2
+%BB1:
+; input.js:5:32
+  %13 = LoadFrameInst (:any) %1: environment, [%VS2.local]: any
+; input.js:5:41
+  %14 = LoadPropertyInst (:any) %13: any, "get": string
+; input.js:5:42
+  %15 = LoadFrameInst (:any) %1: environment, [%VS2.key]: any
+; input.js:5:41
+  %16 = CallInst (:any) %14: any, empty: any, false: boolean, empty: any, undefined: undefined, %13: any, %15: any
+; input.js:5:25
+        ReturnInst %16: any
+%BB2:
+; input.js:5:5
+        BranchInst %BB3
+%BB3:
+; input.js:6:16
+  %19 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Map": string
+; input.js:6:19
+  %20 = CreateThisInst (:any) %19: any, %19: any, empty: any
+; input.js:6:19
+  %21 = CallInst (:any) %19: any, empty: any, false: boolean, empty: any, %19: any, %20: any
+; input.js:6:19
+  %22 = GetConstructedObjectInst (:object) %20: any, %21: any
+; input.js:6:10
+        StoreFrameInst %0: environment, %22: object, [%VS1.pool]: any
+; input.js:7:19
+  %24 = LoadFrameInst (:any) %0: environment, [%VS1.fetch]: any
+; input.js:7:25
+  %25 = LoadFrameInst (:any) %1: environment, [%VS2.key]: any
+; input.js:7:24
+  %26 = CallInst (:any) %24: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %25: any
+; input.js:7:17
+        StoreFrameInst %1: environment, %26: any, [%VS2.value]: any
+; input.js:8:5
+  %28 = LoadFrameInst (:any) %1: environment, [%VS2.local]: any
+; input.js:8:14
+  %29 = LoadPropertyInst (:any) %28: any, "set": string
+; input.js:8:15
+  %30 = LoadFrameInst (:any) %1: environment, [%VS2.key]: any
+; input.js:8:20
+  %31 = LoadFrameInst (:any) %1: environment, [%VS2.value]: any
+; input.js:8:14
+  %32 = CallInst (:any) %29: any, empty: any, false: boolean, empty: any, undefined: undefined, %28: any, %30: any, %31: any
+; input.js:9:12
+  %33 = LoadFrameInst (:any) %1: environment, [%VS2.value]: any
+; input.js:9:5
+        ReturnInst %33: any
+function_end
+

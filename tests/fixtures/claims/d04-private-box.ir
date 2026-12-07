@@ -1,0 +1,69 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:5:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "measurePrivate": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %measurePrivate(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "measurePrivate": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:5:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [hook: any, box: any]
+
+function measurePrivate(hook: any): any 
+source location: [input.js:1:1 ... input.js:5:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %hook: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.hook]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.box]: any
+; input.js:2:15
+  %5 = AllocObjectLiteralInst (:object) empty: any
+; input.js:2:15
+       DefineOwnPropertyInst 0: number, %5: object, "count": string, true: boolean
+; input.js:2:13
+       StoreFrameInst %1: environment, %5: object, [%VS1.box]: any
+; input.js:3:3
+  %8 = LoadFrameInst (:any) %1: environment, [%VS1.hook]: any
+; input.js:3:7
+  %9 = CallInst (:any) %8: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined
+; input.js:4:10
+  %10 = LoadFrameInst (:any) %1: environment, [%VS1.box]: any
+; input.js:4:13
+  %11 = LoadPropertyInst (:any) %10: any, "count": string
+; input.js:4:10
+  %12 = BinaryStrictlyEqualInst (:boolean) %11: any, 0: number
+; input.js:4:10
+        CondBranchInst %12: boolean, %BB2, %BB1
+%BB1:
+; input.js:4:10
+        BranchInst %BB3
+%BB2:
+; input.js:4:10
+        BranchInst %BB3
+%BB3:
+; input.js:4:10
+  %16 = PhiInst (:string) "empty": string, %BB2, "filled": string, %BB1
+; input.js:4:3
+        ReturnInst %16: string
+function_end
+

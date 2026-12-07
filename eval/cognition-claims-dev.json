@@ -1,0 +1,31 @@
+{
+  "experiment": "claims-dev",
+  "status": "Development fixtures for Checkpoint 5. Authored and labelled by the implementer and used during implementation, so results on them are not evidence of generalization. Schema and label semantics are those of cognition-claims-1.json.",
+  "directory": "eval/claims-dev",
+  "cases": [
+    { "id": "d01-rebind-weak", "entry": "memoizeLatest", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "identity:binding": "holds", "identity:instance": "violated" } },
+      "rationale": "Independent reproduction of the Checkpoint 4 case 15 shape. The miss rebinds cache before func runs and stores into the latest binding, so later calls find the key (binding: holds). The probed instance never receives the store (instance: violated). Checkpoint 4 reported a contradiction from the absence of an observed store." },
+    { "id": "d02-lock-reset", "entry": "makeExclusive", "target": "returned", "family": "binding-postcondition", "binding": "locked", "value": false,
+      "label": "holds", "rationale": "Reentrant calls throw and are excluded; a call that returns has just reset locked." },
+    { "id": "d03-escaped-box", "entry": "measure", "target": "entry", "family": "return-postcondition", "value": "empty",
+      "label": "violated", "rationale": "hook receives box and may change count." },
+    { "id": "d04-private-box", "entry": "measurePrivate", "target": "entry", "family": "return-postcondition", "value": "empty",
+      "label": "holds", "rationale": "box never reaches caller code." },
+    { "id": "d05-prefixed-key", "entry": "makePrefixed", "target": "returned", "family": "stored-value-reuse",
+      "label": { "conditional": { "condition": "name is a primitive", "conditionPattern": "\\bname\\b.*\\bprimitive\\b", "sufficient": true, "necessary": false, "outside": "violated" } },
+      "rationale": "Each concatenation converts name; an object whose conversion changes yields different keys for has, get and set." },
+    { "id": "d06-vacuous-factory", "entry": "makeRecorder", "target": "returned", "family": "stored-value-reuse", "label": "vacuous",
+      "rationale": "Every call throws." },
+    { "id": "d07-weak-sentinel", "entry": "makeWeakLeaf", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "hit:operational": "holds", "hit:membership": "violated" } },
+      "rationale": "The miss test is found === undefined; derive may return undefined, which is stored and later treated as a miss." },
+    { "id": "d08-stale-local", "entry": "makeStale", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "identity:binding": "violated", "identity:instance": "holds" } },
+      "rationale": "The miss rebinds pool to an empty Map and stores into the probed instance, which later calls no longer consult." },
+    { "id": "d09-constant-limit", "entry": "makeLimiter", "target": "returned", "family": "binding-postcondition", "binding": "limit", "value": 3,
+      "label": "holds", "rationale": "limit is never written after initialization." },
+    { "id": "d10-overwritten-status", "entry": "makeStatus", "target": "returned", "family": "binding-postcondition", "binding": "status", "value": "ready",
+      "label": "holds", "rationale": "busy is overwritten before any caller code runs, so no call can observe it." }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "kind": "preregistration",
+  "experiment": "claims-1",
+  "frozenAt": "2026-12-07T22:05:43.893Z",
+  "baseCommit": "a8a9f1c631dff9b35b6ceefe179e52aeba714152",
+  "note": "Frozen locally before any Checkpoint 5 analyzer change. This record is self-attested by the implementer; it was not externally timestamped or committed at freeze time because commits require separate authorization.",
+  "manifest": {
+    "path": "eval/cognition-claims-1.json",
+    "sha256": "c6be453267e3f54840125a73e84907875204876cc04f99c852f17089909626fd"
+  },
+  "cases": {
+    "c01-rebind-before-store": "62051a39e599dc10e14b2844b01c37fae923ad57451a66d04d85c6d21dfdbbda",
+    "c02-rebind-after-store": "7288c3c20def5e55fa8e65b1ea63001039b32eb94f11a93ed819b21652dffd5b",
+    "c03-sentinel": "d8f61ad4454547010cf90d0297634ea74e501ccb34df7c98d8ff5ca29844fc2b",
+    "c04-presence": "fed074db139a25f11edab51e8907cf08ee1b85cae45688f578b44fda61a38d54",
+    "c05-delegated-store": "65c1f8effbcb22e069062165eeebaa3e1818345587de4e5bfe1f9e30ffb1be76",
+    "c06-coerce-twice": "3bd3c8cebb36c6e5d78946435436acfb7a80140c03c92cdf508278b17209d21c",
+    "c07-coerce-once": "f9e54211f5adc523024f704a39b6068ea46af88dc7a012059b8a5ec57e46ac14",
+    "c08-default-or-supplied": "109aacf98c0627d27b5c85c45c220cc7d9fc3bd1cb5c57d24c063f9e3e644d5d",
+    "c09-throw-after-store": "053c8adad84214203ec96549e0c07da23d487bc2ce5df307bb7ff0a8ce5806fb",
+    "c10-guarded-input": "a705dd99349bc343eae8f1f86564f4b2d36c53a27e1776ddd9d8dc245c3a4c0b",
+    "c11-published-inner": "98accbcc0e359fbc6b5b3aab07bd4caec1e7c863b9c50cdfe830a2f025225207",
+    "c12-remember-flag": "8611d0615f8b4980d69e309ea82f37964b94a0c19d22cd91641bc5f9a4cd74cc",
+    "c13-truthy-store": "5db61fa6f9b2a118859834da60c1f0f2c8f6fd2675e0262ae9a1f6b8dc1d3205",
+    "c14-converted-key": "eba659dd93862fc2de34c90cd57d11f142895679f0eaf916dd86f4896b7e7242",
+    "c15-busy-early-return": "c023f1a133544a72eafb97f5ad651fedfcb8227011d4f9d000829021c375c545",
+    "c16-reset-last": "a5b53c8e7a34f2d48b013e75ef315b83194e45eadea12587333fd5d0e007b52c",
+    "c17-transient-write": "ca8f1c50b1d7aa212257a8ac5be58918e0e48c0dc234e74f6a92f5999bd34f03",
+    "c18-escaped-setter": "28e347c92b4098af12f1d0be85ecf2a1284adb2125a15d48f532814aac3af834",
+    "c19-never-reassigned": "1976554e5d998ae94bfa5f5b23990bfaf67c58bb34e69b72d8f8ce1a404bb4d6",
+    "c20-escaped-flag": "6d1abb40157824f349334bc6832b02b959ca8c7880350cef342e66bafb10bb54",
+    "c21-private-flag": "f97f7eb7105ebd8ad8edfee04f316acd0406126c928589e077e0e185c4faf586",
+    "c22-overridable-method": "e6ba69cfdfc60952ac160846878b969feb596738bba593d82ce6365673e2f9dd",
+    "c23-same-site-distinct": "8c10adda8443414b30ddba8d19884422ad699a918242bfc0f5ae441f351f7c1a",
+    "c24-reentrant-overwrite": "ee15698735439ba7de51b39daf896ff4cb686aba094631ffc858a6522c78e194",
+    "c25-rest-arguments": "173b573a26651dce3db507096f6dc548748224849a0d0ee340c1115ed1e4bc15",
+    "c26-invalidating-callback": "9510df9d201eac3288c3169758fdae95cdb369fc4dd96754e888fc2a8dfb3184"
+  },
+  "validator": {
+    "path": "eval/validate-claim-cases.ts",
+    "sha256": "8c1fdf67955714417741d3ec2563ff71f1dfd84a2062bcf20fc615c75fd3fd2a",
+    "report": "36afbe2921042a6cb1ce9a3de294484a1ca8b2f51c4bc7f49f8de2a5e12d7ee7"
+  },
+  "implementationBeforeChanges": {
+    "core/conceptual-reasoning.ts": "dce9ecfb578ae5ab3dd91c2b1bad7572c428fcfbac421937bb8713b743779253",
+    "core/conceptual-facts.ts": "d3faab144bc6dc7c09a1495a05e6902e36244207937508dc8a89d90154764136",
+    "core/ir-interpreter.ts": "71c03d57214c40151ae7cb36a979aea162dd369c7c7e833ee61536e0176704a0",
+    "core/semantic-ir.ts": "1f26066bcd475b4516e4cdedf2aa307b1218f077bc944c8c60b8ab365549babf",
+    "eval/cognition-ir.ts": "739229a2b7d840326359e05c9335bc55e74478dc2f6db3bda581f6dd5a0280d7"
+  }
+}

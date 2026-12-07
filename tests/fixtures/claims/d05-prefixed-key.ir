@@ -1,0 +1,126 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makePrefixed": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makePrefixed(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makePrefixed": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:9:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [load: any, seen: any, prefixed: any]
+
+function makePrefixed(load: any): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %load: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.load]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.seen]: any
+; input.js:2:20
+  %5 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Map": string
+; input.js:2:23
+  %6 = CreateThisInst (:any) %5: any, %5: any, empty: any
+; input.js:2:23
+  %7 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, %5: any, %6: any
+; input.js:2:23
+  %8 = GetConstructedObjectInst (:object) %6: any, %7: any
+; input.js:2:14
+       StoreFrameInst %1: environment, %8: object, [%VS1.seen]: any
+; input.js:3:10
+  %10 = CreateFunctionInst (:object) %1: environment, %VS1: any, %prefixed(): functionCode
+; input.js:3:10
+        StoreFrameInst %1: environment, %10: object, [%VS1.prefixed]: any
+; input.js:3:3
+        ReturnInst %10: object
+function_end
+
+scope %VS2 [name: any, result: any]
+
+function prefixed(name: any): any 
+source location: [input.js:3:10 ... input.js:8:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %name: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.name]: any
+; input.js:3:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.result]: any
+; input.js:4:9
+  %5 = LoadFrameInst (:any) %0: environment, [%VS1.seen]: any
+; input.js:4:17
+  %6 = LoadPropertyInst (:any) %5: any, "has": string
+; input.js:4:25
+  %7 = LoadFrameInst (:any) %1: environment, [%VS2.name]: any
+; input.js:4:18
+  %8 = BinaryAddInst (:any) "k:": string, %7: any
+; input.js:4:17
+  %9 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, undefined: undefined, %5: any, %8: any
+; input.js:4:5
+        CondBranchInst %9: any, %BB1, %BB2
+%BB1:
+; input.js:4:39
+  %11 = LoadFrameInst (:any) %0: environment, [%VS1.seen]: any
+; input.js:4:47
+  %12 = LoadPropertyInst (:any) %11: any, "get": string
+; input.js:4:55
+  %13 = LoadFrameInst (:any) %1: environment, [%VS2.name]: any
+; input.js:4:48
+  %14 = BinaryAddInst (:any) "k:": string, %13: any
+; input.js:4:47
+  %15 = CallInst (:any) %12: any, empty: any, false: boolean, empty: any, undefined: undefined, %11: any, %14: any
+; input.js:4:32
+        ReturnInst %15: any
+%BB2:
+; input.js:4:5
+        BranchInst %BB3
+%BB3:
+; input.js:5:20
+  %18 = LoadFrameInst (:any) %0: environment, [%VS1.load]: any
+; input.js:5:25
+  %19 = LoadFrameInst (:any) %1: environment, [%VS2.name]: any
+; input.js:5:24
+  %20 = CallInst (:any) %18: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %19: any
+; input.js:5:18
+        StoreFrameInst %1: environment, %20: any, [%VS2.result]: any
+; input.js:6:5
+  %22 = LoadFrameInst (:any) %0: environment, [%VS1.seen]: any
+; input.js:6:13
+  %23 = LoadPropertyInst (:any) %22: any, "set": string
+; input.js:6:21
+  %24 = LoadFrameInst (:any) %1: environment, [%VS2.name]: any
+; input.js:6:14
+  %25 = BinaryAddInst (:any) "k:": string, %24: any
+; input.js:6:27
+  %26 = LoadFrameInst (:any) %1: environment, [%VS2.result]: any
+; input.js:6:13
+  %27 = CallInst (:any) %23: any, empty: any, false: boolean, empty: any, undefined: undefined, %22: any, %25: any, %26: any
+; input.js:7:12
+  %28 = LoadFrameInst (:any) %1: environment, [%VS2.result]: any
+; input.js:7:5
+        ReturnInst %28: any
+function_end
+

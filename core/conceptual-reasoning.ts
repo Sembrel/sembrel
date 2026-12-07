@@ -5,15 +5,29 @@ import type { SemanticFacts } from "./semantic-facts.ts";
 type Report = ReturnType<typeof composeEffects>;
 type Value = string | number | boolean;
 type Bindings = Record<string, Value>;
-interface Clause { relation: Relation; variables: readonly string[] }
+export interface Clause { relation: Relation; variables: readonly string[] }
 interface Match { bindings: Bindings; evidence: Location[] }
-interface Obligation {
+export interface Obligation {
   scope: Clause;
   complete: Clause;
+  /** Positive evidence of a violation. */
   forbidden?: readonly Clause[];
+  /** Positive evidence that the obligation is met. */
   required?: readonly Clause[];
+  /** Evidence that the outcome may go either way. */
   uncertain?: readonly Clause[];
+  /** Certified evidence that `required` cannot hold on this alternative (a valid counterexample). */
+  refuting?: readonly Clause[];
+  /** Certified evidence that `forbidden` cannot hold on this alternative. */
+  excluded?: readonly Clause[];
 }
+
+/**
+ * How the engine treats an alternative with neither positive nor certified negative evidence.
+ * `closed` (Checkpoint 4 behaviour): a missing required relation is a counterexample, a missing forbidden relation
+ * discharges the obligation. `open`: both are missing evidence, and the finding stays unknown.
+ */
+export type World = "closed" | "open";
 export interface ConceptRule {
   id: string;
   version: number;
@@ -38,7 +52,8 @@ export const guardedMutation: ConceptRule = {
   }],
 };
 
-const storedReuse: ConceptRule = {
+/** The Checkpoint 4 rule, kept unchanged for regression and as architecture A. */
+export const storedReuse: ConceptRule = {
   id: "stored-value-reuse", version: 1, roles: ["probe", "resource", "key"],
   match: [
     { relation: "lookup", variables: ["witness", "probe", "resource", "key", "stored"] },
@@ -122,7 +137,7 @@ function projectScenarios(report: Report): Fact[] {
 
 function validate(rule: ConceptRule) {
   const clauses = [...rule.match, ...rule.obligations.flatMap(item => [item.scope, item.complete,
-    ...item.forbidden ?? [], ...item.required ?? [], ...item.uncertain ?? []])];
+    ...item.forbidden ?? [], ...item.required ?? [], ...item.uncertain ?? [], ...item.refuting ?? [], ...item.excluded ?? []])];
   const sorts = new Map<string, string>();
   if (!rule.match.length || !rule.roles.length || new Set(rule.roles).size !== rule.roles.length ||
       clauses.some(clause => !Object.hasOwn(relations, clause.relation) || relations[clause.relation].length !== clause.variables.length))
@@ -151,7 +166,7 @@ export function evaluateConcept(report: Report, rule: ConceptRule = guardedMutat
     assumptions: report.assumptions, dependencies: report.dependencies };
 }
 
-export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule) {
+export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule, world: World = "closed") {
   validate(rule);
   const byRelation = new Map(Object.keys(relations).map(relation => [relation, facts.filter(fact => fact.relation === relation)]));
   let remaining = 50_000;
@@ -175,8 +190,8 @@ export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule) 
   };
   const findings = new Map<string, { roles: Bindings; verdict: "supported" | "contradicted" | "unknown";
     witness: Location[]; supportingScope: Location[]; opposingScope: Location[]; unresolvedScope: Location[];
-    inquiries: { status: "no-alternative" | "coverage-gap" | "unresolved-relation" | "counterexample" | "discharged";
-      relations: Relation[]; evidence: Location[] }[] }>();
+    inquiries: { status: "no-alternative" | "coverage-gap" | "unresolved-relation" | "counterexample" | "discharged" | "missing-evidence";
+      relations: Relation[]; evidence: Location[]; path?: number }[] }>();
   let findingLimit = false;
   for (const match of solve(rule.match, { bindings: {}, evidence: [] })) {
     const roles = Object.fromEntries(rule.roles.map(role => [role, match.bindings[role]]));
@@ -184,7 +199,7 @@ export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule) 
     if (findings.has(key)) continue;
     if (findings.size >= 64) { findingLimit = true; break; }
     const binding = { bindings: roles, evidence: [] };
-    let unknown = false;
+    let unknown = false, contradicted = false;
     const supportingScope: Location[] = [], opposingScope: Location[] = [], unresolvedScope: Location[] = [];
     const inquiries: NonNullable<ReturnType<typeof findings.get>>["inquiries"] = [];
     for (const obligation of rule.obligations) {
@@ -195,36 +210,48 @@ export function evaluateConceptFacts(facts: readonly Fact[], rule: ConceptRule) 
         inquiries.push({ status: "no-alternative", relations: [obligation.scope.relation], evidence: uniqueEvidence(match.evidence) });
       }
       for (const alternative of alternatives) {
+        const path = typeof alternative.bindings.alternative === "number" ? alternative.bindings.alternative : undefined;
+        const at = path === undefined ? {} : { path };
         const complete = solve([obligation.complete], alternative)[0];
         if (!complete) {
           unknown = true;
           unresolvedScope.push(...alternative.evidence);
-          inquiries.push({ status: "coverage-gap", relations: [obligation.complete.relation], evidence: uniqueEvidence(alternative.evidence) });
+          inquiries.push({ status: "coverage-gap", relations: [obligation.complete.relation], evidence: uniqueEvidence(alternative.evidence), ...at });
           continue;
         }
         const opposing = obligation.forbidden && solve(obligation.forbidden, complete)[0];
         const required = obligation.required && solve(obligation.required, complete)[0];
         const uncertain = obligation.uncertain && solve(obligation.uncertain, complete)[0];
-        if (opposing) {
-          opposingScope.push(...opposing.evidence);
-          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(opposing.evidence) });
-        } else if (required || (obligation.forbidden && !uncertain && remaining >= 0)) {
-          const evidence = (required ?? complete).evidence;
+        const refuted = world === "open" && obligation.refuting && solve(obligation.refuting, complete)[0];
+        const absent = world === "open" && obligation.excluded && solve(obligation.excluded, complete)[0];
+        if (opposing || refuted) {
+          const evidence = (opposing || refuted as Match).evidence;
+          contradicted = true;
+          opposingScope.push(...evidence);
+          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(evidence), ...at });
+        } else if (required || absent || (world === "closed" && obligation.forbidden && !uncertain && remaining >= 0)) {
+          const evidence = (required || absent || complete).evidence;
           supportingScope.push(...evidence);
-          inquiries.push({ status: "discharged", relations: requiredRelations, evidence: uniqueEvidence(evidence) });
+          inquiries.push({ status: "discharged", relations: requiredRelations, evidence: uniqueEvidence(evidence), ...at });
         }
         else if (uncertain || remaining < 0) {
           unknown = true;
-          const evidence = (uncertain ?? alternative).evidence;
+          const evidence = (uncertain || alternative).evidence;
           unresolvedScope.push(...evidence);
-          inquiries.push({ status: "unresolved-relation", relations: requiredRelations, evidence: uniqueEvidence(evidence) });
+          inquiries.push({ status: "unresolved-relation", relations: requiredRelations, evidence: uniqueEvidence(evidence), ...at });
+        } else if (world === "open") {
+          // Open world: no positive evidence and no certified counterexample. Absence of a fact is not evidence.
+          unknown = true;
+          unresolvedScope.push(...complete.evidence);
+          inquiries.push({ status: "missing-evidence", relations: requiredRelations, evidence: uniqueEvidence(complete.evidence), ...at });
         } else {
+          contradicted = true;
           opposingScope.push(...complete.evidence);
-          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(complete.evidence) });
+          inquiries.push({ status: "counterexample", relations: requiredRelations, evidence: uniqueEvidence(complete.evidence), ...at });
         }
       }
     }
-    findings.set(key, { roles, verdict: opposingScope.length ? "contradicted" : unknown || remaining < 0 ? "unknown" : "supported",
+    findings.set(key, { roles, verdict: contradicted ? "contradicted" : unknown || remaining < 0 ? "unknown" : "supported",
       witness: uniqueEvidence(match.evidence), supportingScope: uniqueEvidence(supportingScope),
       opposingScope: uniqueEvidence(opposingScope), unresolvedScope: uniqueEvidence(unresolvedScope), inquiries });
     if (remaining < 0) break;

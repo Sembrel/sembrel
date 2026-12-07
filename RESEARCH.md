@@ -120,3 +120,12 @@ contradiction. The incorrect contradiction is on a cache that is rebound before 
 is unresolved, the obligation counted absent evidence as a counterexample. The comparative result stands, but "no
 incorrect conclusions" does not. Claims also need to state their hit, value and identity readings.
 [Reconciliation](docs/checkpoint-4-reconciliation.md)
+
+Checkpoint 5 traced that error to a closed-world assumption and to conflating a variable with its value. It added
+structured claims with explicit readings, an open-world engine in which a counterexample needs a certified negative
+fact, identity and state modelling, and condition discovery. On a pre-registered set of 29 implementer-labelled units,
+run once, the full combination made 21 correct definitive and 4 correct conditional conclusions, with no incorrect
+definitive conclusions or invalid counterexamples. The Checkpoint 4 rules made 6 incorrect definitive conclusions,
+3 of them invalid counterexamples. Open-world reasoning alone abstained more; state modelling alone kept the
+closed-world errors. Human expert review of the labels is outstanding.
+[Epistemic reasoning](docs/epistemic-reasoning.md) · [Recorded measurements](EVALUATION.md#phase-iii--epistemic-claims-checkpoint-5)

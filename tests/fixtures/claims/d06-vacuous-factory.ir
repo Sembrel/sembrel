@@ -1,0 +1,126 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeRecorder": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeRecorder(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeRecorder": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:9:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [produce: any, log: any, record: any]
+
+function makeRecorder(produce: any): any 
+source location: [input.js:1:1 ... input.js:9:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %produce: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.produce]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.log]: any
+; input.js:2:19
+  %5 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Map": string
+; input.js:2:22
+  %6 = CreateThisInst (:any) %5: any, %5: any, empty: any
+; input.js:2:22
+  %7 = CallInst (:any) %5: any, empty: any, false: boolean, empty: any, %5: any, %6: any
+; input.js:2:22
+  %8 = GetConstructedObjectInst (:object) %6: any, %7: any
+; input.js:2:13
+       StoreFrameInst %1: environment, %8: object, [%VS1.log]: any
+; input.js:3:10
+  %10 = CreateFunctionInst (:object) %1: environment, %VS1: any, %record(): functionCode
+; input.js:3:10
+        StoreFrameInst %1: environment, %10: object, [%VS1.record]: any
+; input.js:3:3
+        ReturnInst %10: object
+function_end
+
+scope %VS2 [id: any, entry: any]
+
+function record(id: any): any 
+source location: [input.js:3:10 ... input.js:8:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %id: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.id]: any
+; input.js:3:10
+       StoreFrameInst %1: environment, undefined: undefined, [%VS2.entry]: any
+; input.js:4:9
+  %5 = LoadFrameInst (:any) %0: environment, [%VS1.log]: any
+; input.js:4:16
+  %6 = LoadPropertyInst (:any) %5: any, "has": string
+; input.js:4:17
+  %7 = LoadFrameInst (:any) %1: environment, [%VS2.id]: any
+; input.js:4:16
+  %8 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, undefined: undefined, %5: any, %7: any
+; input.js:4:5
+       CondBranchInst %8: any, %BB1, %BB2
+%BB1:
+; input.js:4:32
+  %10 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Error": string
+; input.js:4:37
+  %11 = CreateThisInst (:any) %10: any, %10: any, empty: any
+; input.js:4:37
+  %12 = CallInst (:any) %10: any, empty: any, false: boolean, empty: any, %10: any, %11: any, "seen": string
+; input.js:4:37
+  %13 = GetConstructedObjectInst (:object) %11: any, %12: any
+; input.js:4:22
+        ThrowInst %13: object
+%BB2:
+; input.js:4:5
+        BranchInst %BB3
+%BB3:
+; input.js:5:19
+  %16 = LoadFrameInst (:any) %0: environment, [%VS1.produce]: any
+; input.js:5:27
+  %17 = LoadFrameInst (:any) %1: environment, [%VS2.id]: any
+; input.js:5:26
+  %18 = CallInst (:any) %16: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %17: any
+; input.js:5:17
+        StoreFrameInst %1: environment, %18: any, [%VS2.entry]: any
+; input.js:6:5
+  %20 = LoadFrameInst (:any) %0: environment, [%VS1.log]: any
+; input.js:6:12
+  %21 = LoadPropertyInst (:any) %20: any, "set": string
+; input.js:6:13
+  %22 = LoadFrameInst (:any) %1: environment, [%VS2.id]: any
+; input.js:6:17
+  %23 = LoadFrameInst (:any) %1: environment, [%VS2.entry]: any
+; input.js:6:12
+  %24 = CallInst (:any) %21: any, empty: any, false: boolean, empty: any, undefined: undefined, %20: any, %22: any, %23: any
+; input.js:7:15
+  %25 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Error": string
+; input.js:7:20
+  %26 = CreateThisInst (:any) %25: any, %25: any, empty: any
+; input.js:7:20
+  %27 = CallInst (:any) %25: any, empty: any, false: boolean, empty: any, %25: any, %26: any, "recorded": string
+; input.js:7:20
+  %28 = GetConstructedObjectInst (:object) %26: any, %27: any
+; input.js:7:5
+        ThrowInst %28: object
+function_end
+

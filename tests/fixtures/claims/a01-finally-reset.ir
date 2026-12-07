@@ -1,0 +1,87 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeGuarded": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeGuarded(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeGuarded": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:8:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [work: any, busy: any, guarded: any]
+
+function makeGuarded(work: any): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %work: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.work]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.busy]: any
+; input.js:2:12
+       StoreFrameInst %1: environment, false: boolean, [%VS1.busy]: any
+; input.js:3:10
+  %6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %guarded(): functionCode
+; input.js:3:10
+       StoreFrameInst %1: environment, %6: object, [%VS1.guarded]: any
+; input.js:3:3
+       ReturnInst %6: object
+function_end
+
+scope %VS2 []
+
+function guarded(): any 
+source location: [input.js:3:10 ... input.js:7:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:4:10
+       StoreFrameInst %0: environment, true: boolean, [%VS1.busy]: any
+; input.js:5:5
+       TryStartInst %BB1, %BB3
+%BB1:
+; input.js:5:29
+  %4 = CatchInst (:any)
+; input.js:5:36
+       StoreFrameInst %0: environment, false: boolean, [%VS1.busy]: any
+; input.js:5:45
+       ThrowInst %4: any
+%BB2:
+; input.js:6:12
+  %7 = LoadFrameInst (:any) %0: environment, [%VS1.busy]: any
+; input.js:6:5
+       ReturnInst %7: any
+%BB3:
+; input.js:5:11
+  %9 = LoadFrameInst (:any) %0: environment, [%VS1.work]: any
+; input.js:5:15
+  %10 = CallInst (:any) %9: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined
+; input.js:5:19
+        TryEndInst %BB1, %BB4
+%BB4:
+; input.js:5:36
+        StoreFrameInst %0: environment, false: boolean, [%VS1.busy]: any
+; input.js:5:45
+        BranchInst %BB2
+function_end
+

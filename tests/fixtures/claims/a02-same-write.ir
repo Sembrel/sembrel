@@ -1,0 +1,69 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeStamp": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeStamp(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeStamp": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:8:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [callback: any, stamp: any, touch: any]
+
+function makeStamp(callback: any): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %callback: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.callback]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.stamp]: any
+; input.js:2:13
+       StoreFrameInst %1: environment, 0: number, [%VS1.stamp]: any
+; input.js:3:10
+  %6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %touch(): functionCode
+; input.js:3:10
+       StoreFrameInst %1: environment, %6: object, [%VS1.touch]: any
+; input.js:3:3
+       ReturnInst %6: object
+function_end
+
+scope %VS2 []
+
+function touch(): any 
+source location: [input.js:3:10 ... input.js:7:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:4:11
+       StoreFrameInst %0: environment, 1: number, [%VS1.stamp]: any
+; input.js:5:5
+  %3 = LoadFrameInst (:any) %0: environment, [%VS1.callback]: any
+; input.js:5:13
+  %4 = CallInst (:any) %3: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined
+; input.js:6:12
+  %5 = LoadFrameInst (:any) %0: environment, [%VS1.stamp]: any
+; input.js:6:5
+       ReturnInst %5: any
+function_end
+

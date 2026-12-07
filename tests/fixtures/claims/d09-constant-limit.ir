@@ -1,0 +1,73 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:7:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeLimiter": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeLimiter(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeLimiter": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:7:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [report: any, limit: any, check: any]
+
+function makeLimiter(report: any): any 
+source location: [input.js:1:1 ... input.js:7:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %report: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.report]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.limit]: any
+; input.js:2:13
+       StoreFrameInst %1: environment, 3: number, [%VS1.limit]: any
+; input.js:3:10
+  %6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %check(): functionCode
+; input.js:3:10
+       StoreFrameInst %1: environment, %6: object, [%VS1.check]: any
+; input.js:3:3
+       ReturnInst %6: object
+function_end
+
+scope %VS2 [value: any]
+
+function check(value: any): any 
+source location: [input.js:3:10 ... input.js:6:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %value: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.value]: any
+; input.js:4:5
+  %4 = LoadFrameInst (:any) %0: environment, [%VS1.report]: any
+; input.js:4:12
+  %5 = LoadFrameInst (:any) %1: environment, [%VS2.value]: any
+; input.js:4:11
+  %6 = CallInst (:any) %4: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %5: any
+; input.js:5:12
+  %7 = LoadFrameInst (:any) %0: environment, [%VS1.limit]: any
+; input.js:5:5
+       ReturnInst %7: any
+function_end
+

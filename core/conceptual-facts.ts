@@ -9,6 +9,24 @@ export const relations = {
   returns: ["path", "value"], storesAfter: ["path", "probe", "resource", "key", "value"],
   mayStoreAfter: ["path", "probe", "resource", "key", "value"],
   reuse: ["probe", "resource", "key"],
+  // Checkpoint 5 (evaluator-only). Negative relations are certified absences produced by an analysis that can
+  // justify them; the rule engine never derives them from missing facts in open-world mode.
+  noStoreAfter: ["path", "probe", "resource", "key", "value"],
+  storesToBinding: ["path", "probe", "resource", "key", "value"],
+  mayStoreToBinding: ["path", "probe", "resource", "key", "value"],
+  noStoreToBinding: ["path", "probe", "resource", "key", "value"],
+  sentinelProbe: ["path", "probe"],
+  storesUndefined: ["resource"],
+  neverStoresUndefined: ["resource"],
+  exitValue: ["path", "resource", "value"],
+  mayExitValue: ["path", "resource", "value"],
+  exitNotValue: ["path", "resource", "value"],
+  mayReturn: ["path", "value"],
+  returnsNot: ["path", "value"],
+  /** A call in the scope of a postcondition: it returned normally or its outcome is unknown (throws are excluded). */
+  quantified: ["path"],
+  asserts: ["resource", "value"],
+  assertsReturn: ["value"],
 } as const;
 
 type Columns = {

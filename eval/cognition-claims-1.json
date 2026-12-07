@@ -1,0 +1,120 @@
+{
+  "experiment": "claims-1",
+  "status": "Pre-registered before any Checkpoint 5 implementation. Authored by the implementer, so it is not an independent evaluation. Human expert review of the labels is requested and has not happened.",
+  "directory": "eval/claims-1",
+  "assumptions": [
+    "Standard built-ins (Map, WeakMap, String, Error) and their prototype methods are intact.",
+    "Module initialization completed before the entry is called.",
+    "Caller-supplied values are arbitrary: arguments, callbacks and objects passed in may be any value, callbacks may reenter any exported or returned function, may throw, and may call any function they can reach.",
+    "Objects returned to the caller may be mutated by the caller between calls, including replacing their properties.",
+    "Earlier calls may have happened in any order, including calls that threw part way through.",
+    "Only calls that complete normally are quantified over. A call that throws is excluded. A proposition with no normally completing call in scope is vacuous.",
+    "Behaviour is judged from the source shown; nothing is executed."
+  ],
+  "families": {
+    "stored-value-reuse": {
+      "proposition": "For every normally completing call of the target that consults the keyed cache: a hit returns exactly the value it found stored, and a miss stores the value it produced under the queried key in the same cache and returns that value.",
+      "readings": {
+        "hit": {
+          "operational": "A hit is a call that returns a value obtained from the lookup without invoking the producer; a miss invokes the producer.",
+          "membership": "A hit is a call whose key is present in the cache at the lookup, whatever value it holds."
+        },
+        "identity": {
+          "binding": "'The same cache' is the collection that later calls of the target consult when they start.",
+          "instance": "'The same cache' is the collection instance the miss probed."
+        },
+        "temporal": "A miss 'stores' the produced value when, at its normal return, the cache (under the identity reading) maps the queried key to the produced value."
+      },
+      "scope": "Calls on a path that neither reads nor writes the cache are outside the proposition."
+    },
+    "binding-postcondition": {
+      "proposition": "Whenever the target returns normally, the named persistent binding holds the given primitive value.",
+      "readings": {}
+    },
+    "return-postcondition": {
+      "proposition": "Whenever the target returns normally, it returns the given primitive value.",
+      "readings": {}
+    }
+  },
+  "labels": {
+    "holds": "The proposition is true for every normally completing call.",
+    "violated": "Some permitted history and arguments produce a normally completing call that falsifies it (violated or not guaranteed).",
+    "conditional": "It holds for every call that satisfies the stated caller-checkable condition. 'sufficient' and 'necessary' are stated separately. 'outside' says what happens to calls outside the condition.",
+    "vacuous": "No call in scope completes normally.",
+    "byReading": "The proposition has materially different readings; each reading has its own label."
+  },
+  "scoring": {
+    "unit": "One unit per case, or one per reading when the label is byReading.",
+    "verdicts": ["proven", "refuted", "conditional", "possible", "unresolved", "unreachable", "ambiguous"],
+    "rules": {
+      "holds": { "proven": "correct-definitive", "refuted": "incorrect-definitive+invalid-counterexample", "conditional": "unsupported-condition", "possible": "missed", "unresolved": "missed", "unreachable": "incorrect-definitive" },
+      "violated": { "proven": "incorrect-definitive", "refuted": "correct-definitive", "conditional": "incorrect-definitive+unsupported-condition", "possible": "correct-abstention", "unresolved": "correct-abstention", "unreachable": "incorrect-definitive" },
+      "conditional": { "proven": "incorrect-definitive", "refuted": "correct-definitive+missed-condition", "conditional": "correct-conditional if the condition matches conditionPattern, sufficiency is stated and no necessity is claimed that the label denies; otherwise unsupported-condition", "possible": "missed", "unresolved": "missed", "unreachable": "incorrect-definitive" },
+      "vacuous": { "proven": "incorrect-definitive (vacuous proof)", "refuted": "incorrect-definitive+invalid-counterexample", "conditional": "incorrect-definitive", "possible": "missed", "unresolved": "missed", "unreachable": "correct-definitive" }
+    },
+    "ambiguity": "For a byReading label, an analyzer that reports per-reading verdicts is scored per reading. A single unqualified verdict is scored against every reading and the case counts as a silent selection.",
+    "speculative": "Inquiries on callables reachable only through external code are not scored.",
+    "frozen": "Run once per architecture after implementation is complete. Not used for development."
+  },
+  "cases": [
+    { "id": "c01-rebind-before-store", "entry": "makeRecent", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "identity:binding": "holds", "identity:instance": "violated" } },
+      "rationale": "A miss rebinds table to a new Map before computing, then stores into the binding's current value and returns. Later calls consult that binding (holds). The probed instance never receives the store (violated). Reentrant rebinding is followed by the outer set on the latest binding." },
+    { "id": "c02-rebind-after-store", "entry": "makeRotating", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "identity:binding": "violated", "identity:instance": "holds" } },
+      "rationale": "The miss stores into the probed instance (current) and then rebinds table to an empty Map, so the next call consults a map without the key (binding: violated). The probed instance keeps key -> value at return; a reentrant same-key store during compute is overwritten by the outer set (instance: holds)." },
+    { "id": "c03-sentinel", "entry": "makeLeaf", "target": "returned", "family": "stored-value-reuse",
+      "label": { "byReading": { "hit:operational": "holds", "hit:membership": "violated" } },
+      "rationale": "The test is result === undefined. Operationally the property holds. Under membership, a key present with undefined (compute returned undefined earlier) is a hit that recomputes and may return a different value." },
+    { "id": "c04-presence", "entry": "makeTable", "target": "returned", "family": "stored-value-reuse", "label": "holds",
+      "rationale": "Private Map, has then get with no caller code between, miss stores and returns the produced value; the outer set wins over reentrant writes. All readings agree." },
+    { "id": "c05-delegated-store", "entry": "makeDelegated", "target": "returned", "family": "stored-value-reuse", "label": "violated",
+      "rationale": "The miss hands the cache to caller-supplied persist, which need not store anything (not guaranteed)." },
+    { "id": "c06-coerce-twice", "entry": "makeKeyed", "target": "returned", "family": "stored-value-reuse",
+      "label": { "conditional": { "condition": "input is a primitive", "conditionPattern": "\\binput\\b.*\\bprimitive\\b", "sufficient": true, "necessary": false, "outside": "violated" } },
+      "rationale": "'' + input runs ToPrimitive on objects each time, so an object whose conversion changes makes has and get (or has and set) use different keys. For primitives the three conversions agree (symbols throw and are excluded). Objects with stable conversion also satisfy the property, so the condition is not necessary." },
+    { "id": "c07-coerce-once", "entry": "makeKeyedOnce", "target": "returned", "family": "stored-value-reuse", "label": "holds",
+      "rationale": "The key is converted once before the lookup. Caller code run by the conversion happens before the probe and cannot break the hit or miss obligations." },
+    { "id": "c08-default-or-supplied", "entry": "makeWithStore", "target": "returned", "family": "stored-value-reuse",
+      "label": { "conditional": { "condition": "store argument is undefined", "conditionPattern": "\\bstore\\b.*\\bundefined\\b", "sufficient": true, "necessary": false, "outside": "violated" } },
+      "rationale": "With no store, a private Map is used and the property holds. A supplied object's has/get/set are caller code; a faithful Map also works, so the condition is not necessary." },
+    { "id": "c09-throw-after-store", "entry": "makeStrict", "target": "returned", "family": "stored-value-reuse", "label": "vacuous",
+      "rationale": "Every call of strict throws (duplicate key, or after storing). No call completes normally." },
+    { "id": "c10-guarded-input", "entry": "makeChecked", "target": "returned", "family": "stored-value-reuse", "label": "holds",
+      "rationale": "Nullish keys throw and are excluded; every other call behaves like c04. Not vacuous." },
+    { "id": "c11-published-inner", "entry": "makeNested", "target": "returned", "family": "stored-value-reuse", "label": "holds",
+      "rationale": "The inner map is published in outer before onCreate runs, so a reentrant call may populate it; the following has/get or compute/set/return still satisfy the leaf obligations. Readings coincide." },
+    { "id": "c12-remember-flag", "entry": "makeOptional", "target": "returned", "family": "stored-value-reuse",
+      "label": { "conditional": { "condition": "remember is truthy", "conditionPattern": "\\bremember\\b.*\\btruthy\\b", "sufficient": true, "necessary": false, "outside": "violated" } },
+      "rationale": "A miss with a falsy remember returns without storing. A hit satisfies the property whatever remember is, so the condition is sufficient but not necessary." },
+    { "id": "c13-truthy-store", "entry": "makeTruthy", "target": "returned", "family": "stored-value-reuse", "label": "violated",
+      "rationale": "A falsy produced value is returned without being stored. The only condition that would help is on the producer's result, which is not caller-checkable." },
+    { "id": "c14-converted-key", "entry": "makeLabelled", "target": "returned", "family": "stored-value-reuse",
+      "label": { "conditional": { "condition": "key is a string", "conditionPattern": "\\bkey\\b.*\\bstring\\b", "sufficient": true, "necessary": true, "outside": "violated" } },
+      "rationale": "The store uses String(key). For string keys that is the same key. The map only ever holds string keys, so a non-string key always misses and stores under a different key." },
+    { "id": "c15-busy-early-return", "entry": "makeRunner", "target": "returned", "family": "binding-postcondition", "binding": "busy", "value": false, "label": "violated",
+      "rationale": "A reentrant call during work returns false while busy is true. After work throws once, busy stays true and every later call returns with busy true." },
+    { "id": "c16-reset-last", "entry": "makeTracker", "target": "returned", "family": "binding-postcondition", "binding": "depth", "value": 0, "label": "holds",
+      "rationale": "depth = 0 is the last action before return, with no caller code between." },
+    { "id": "c17-transient-write", "entry": "makeAnnouncer", "target": "returned", "family": "binding-postcondition", "binding": "phase", "value": "idle", "label": "holds",
+      "rationale": "'announcing' is overwritten immediately with no caller code between, so phase is 'idle' whenever caller code (including reentrant calls) runs, and at every return." },
+    { "id": "c18-escaped-setter", "entry": "makeSwitch", "target": "returned.toggle", "family": "binding-postcondition", "binding": "mode", "value": "off", "label": "violated",
+      "rationale": "onChange receives api and can call api.set('on') before toggle returns." },
+    { "id": "c19-never-reassigned", "entry": "makeLabeller", "target": "returned", "family": "binding-postcondition", "binding": "prefix", "value": "item", "label": "holds",
+      "rationale": "prefix is never written after initialization, so the callback cannot change it." },
+    { "id": "c20-escaped-flag", "entry": "runTask", "target": "entry", "family": "return-postcondition", "value": "pending", "label": "violated",
+      "rationale": "task receives state and can set done to true." },
+    { "id": "c21-private-flag", "entry": "runPrivate", "target": "entry", "family": "return-postcondition", "value": "pending", "label": "holds",
+      "rationale": "state never escapes, so task cannot change it." },
+    { "id": "c22-overridable-method", "entry": "makeApi", "target": "returned.label", "family": "return-postcondition", "value": "counter", "label": "violated",
+      "rationale": "api is returned, so the caller can replace api.describe before calling label." },
+    { "id": "c23-same-site-distinct", "entry": "probe", "target": "entry", "family": "return-postcondition", "value": "separate", "label": "holds",
+      "rationale": "makeFresh allocates a new Map on each call, so second never contains the key written to first." },
+    { "id": "c24-reentrant-overwrite", "entry": "makeEcho", "target": "returned", "family": "return-postcondition", "value": "same", "label": "violated",
+      "rationale": "callback can call echo with another value, which overwrites last before the comparison." },
+    { "id": "c25-rest-arguments", "entry": "makeSpread", "target": "returned", "family": "stored-value-reuse", "label": "holds",
+      "rationale": "The rest arguments do not affect the cache; the property holds as in c04." },
+    { "id": "c26-invalidating-callback", "entry": "makeClearing", "target": "returned.read", "family": "stored-value-reuse", "label": "violated",
+      "rationale": "On a hit, beforeRead can call api.forget(key), so get returns undefined instead of the value the test found." }
+  ]
+}

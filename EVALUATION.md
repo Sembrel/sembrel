@@ -641,6 +641,52 @@ Verification:
 - Structural holdout retrieval retained 86% file recall and 100% intent recall at 1,800 tokens.
 - No UI changed, and no model or hosted compute was used.
 
+## Phase III · Epistemic claims (Checkpoint 5)
+
+[Checkpoint 5](docs/epistemic-reasoning.md) adds structured claims with explicit readings, an open-world rule engine
+(absence is missing evidence; a counterexample needs a certified negative fact), identity and state modelling, and
+condition discovery. Everything is evaluator-only, off by default, and does not change concept rules, Analyzer or
+extractor versions, or the product query path.
+
+The set `claims-1` (26 cases, 29 scored units, three families) was pre-registered with hashed labels before any
+Checkpoint 5 code, frozen again with an implementation hash, and run **once**. The labels are the implementer's and
+have not been reviewed by a human expert; a [blind review packet](eval/research/checkpoint-5/claims-1-review-packet.md)
+is prepared. Definitive means proven, refuted or unreachable.
+
+| Arch. | Correct definitive | Incorrect definitive | Invalid counterexample | Correct conditional | Correct abstention | Missed | Silent selection | Proof completeness |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A · Checkpoint 4 rules, closed world | 14 | 6 | 3 | 1 | 3 | 5 | 3 | 0.70 |
+| B · + readings, obligations, vacuity | 16 | 4 | 2 | 1 | 4 | 4 | 0 | 0.75 |
+| C · open world, certification, conditions | 13 | 2 | 0 | 2 | 6 | 6 | 0 | 0.68 |
+| D · A + identity, state, coercion | 16 | 5 | 4 | 1 | 4 | 3 | 3 | 0.77 |
+| E · all | 21 | 0 | 0 | 4 | 2 | 2 | 0 | 0.83 |
+| E, baseline pack | 12 | 0 | 0 | 0 | 5 | 12 | 0 | 0.42 |
+
+No architecture reported an unsupported condition. E's misses are c23 (a returned allocation treated as escaped) and
+c25 (array spread is a frontend gap). In the frozen run E stated necessity for four conditions: one agreed, one
+disagreed (c14) and two were unknown.
+
+**Post-freeze regression (not a fresh evaluation).** The c14 disagreement was a logic error: a call that never tested
+the condition counted as violating it. After the correction all four necessities are unknown and every verdict is
+unchanged ([regression-1](eval/research/checkpoint-5/claims-1-regression-1.jsonl)).
+
+**`ir-transfer-1`, now diagnostic and regression only.** The arm-A defaults reproduce all 17 frozen Checkpoint 4
+verdicts. Against the adjudicated (AI-assisted, not human) labels, A makes one incorrect definitive conclusion (the
+reassigned cache) and E none. E reports two ambiguities, which are the reading sensitivities S1 and S2 recorded by the
+reconciliation; under the adjudicated readings its per-reading verdicts are correct. These numbers come from a set
+inspected during development.
+
+Costs on Windows, Node 26 (medians per case): Hermes compile 52 ms (max 92), inquiry 0.46–0.70 ms, claim evaluation
+0.08–0.19 ms, one more claim on an analysed file 0.05–0.15 ms, peak harness RSS 183 MiB.
+
+Verification:
+
+- `npm test`: 166 tests, 165 passed, 1 optional embedding test skipped, none failed. The 12 new claim tests include an
+  independent reproduction of case 15.
+- Typecheck, lint (0 errors), build, `eval`, `eval:cold` and `eval:agent -- --check` passed. Cold-start retained 6/6
+  routes and 17/17 calls; structural holdout retrieval retained 86% file and 100% intent recall at 1,800 tokens.
+- No UI changed; no model or hosted compute was used; no analysed program was executed.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

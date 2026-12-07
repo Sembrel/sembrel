@@ -150,7 +150,9 @@ client. No paid model calls or live validation against private repositories were
 - [x] Run the hosted JSIR probe and compare its region IR on the same fixtures.
 - [x] Return the independent holdout review, then compare it with the frozen labels and rescore under both label sets. (AI-assisted review; [reconciliation](docs/checkpoint-4-reconciliation.md).)
 - [ ] Obtain human expert review of the frozen and adjudicated `ir-transfer-1` labels.
-- [ ] State hit, value and identity readings on every reuse claim, and replace closed-world contradictions on unresolved receivers with may-stores or coverage gaps. Evaluate on new cases.
+- [x] State hit, value and identity readings on every reuse claim, and replace closed-world contradictions on unresolved receivers with may-stores or coverage gaps. Evaluate on new cases. ([Checkpoint 5](docs/epistemic-reasoning.md), evaluator-only.)
+- [ ] Obtain human expert review of the pre-registered `claims-1` labels, then evaluate on a fresh, independently authored claim set.
+- [ ] Flow-sensitive escape analysis, conjunctive and producer-side conditions, and incremental reuse of claim analysis across edits.
 - [ ] Acquire `Function.prototype.call`/`apply` contracts, summarize loops by widening, and evaluate candidate cross-module edges without treating them as guarantees.
 - [ ] Compare documentation, compiler and source-derived acquisition on independently selected operations and versions.
 - [ ] Expand the semantic subset for closures, library and dynamic dispatch. Evaluate inquiry and composition on a fresh, independently reviewed split.

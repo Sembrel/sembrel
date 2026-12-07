@@ -1,0 +1,20 @@
+{
+  "kind": "implementation-freeze",
+  "experiment": "claims-1",
+  "frozenAt": "2026-12-07T22:39:01.085Z",
+  "note": "Implementation state immediately before the single run of the pre-registered claims-1 set. Self-attested by the implementer. Development used only eval/claims-dev, tests/fixtures/claims and the ir-transfer-1 diagnostic; claims-1 sources and labels were not run against any Checkpoint 5 analyzer before this point.",
+  "harnessInterpretations": [
+    "An ambiguous verdict on a single-label case is scored like possible and counted as a spurious ambiguity.",
+    "For a conditional label, stated necessity is reported separately as agree, disagree or unknown."
+  ],
+  "files": {
+    "core/claims.ts": "98babad08af02cc20326fe0988d546b6152b2f8545876793e2d0a1d02b8238ab",
+    "core/ir-interpreter.ts": "3e058bde55838c1aef32196c7175786af944763dfc17f6c8b4985bf78973e32e",
+    "core/conceptual-reasoning.ts": "319b0de13b3c49237c39d12f27d21417adb8c8d8e29d8f77ab9fe6895fbbc793",
+    "core/conceptual-facts.ts": "62e2153285a9bfb54961d427571a1a31c2db2a446cbed6f43291b4270376933e",
+    "core/semantic-ir.ts": "1f26066bcd475b4516e4cdedf2aa307b1218f077bc944c8c60b8ab365549babf",
+    "eval/frontends/hermes-ir.ts": "03d66b6226fba5bf6aa5362ef678a559da8efdd441d959c5c4b847e1fab56be3",
+    "eval/cognition-claims.ts": "9e645e5608dd41b2b8cd2a990c6b656fa9d1e0676e8982fd31f922bd6a356051",
+    "eval/cognition-claims-1.json": "c6be453267e3f54840125a73e84907875204876cc04f99c852f17089909626fd"
+  }
+}

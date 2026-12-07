@@ -1,0 +1,96 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeModal": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeModal(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeModal": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:8:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [observer: any, mode: any, api: any, ?obj: object]
+
+function makeModal(observer: any): any 
+source location: [input.js:1:1 ... input.js:8:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %observer: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.observer]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.mode]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.api]: any
+; input.js:2:12
+       StoreFrameInst %1: environment, "view": string, [%VS1.mode]: any
+; input.js:3:15
+  %7 = AllocObjectLiteralInst (:object) empty: any
+; input.js:3:15
+       StoreFrameInst %1: environment, %7: object, [%VS1.?obj]: object
+; input.js:3:15
+  %9 = CreateFunctionInst (:object) %1: environment, %VS1: any, %edit(): functionCode
+; input.js:3:15
+        DefineOwnPropertyInst %9: object, %7: object, "edit": string, true: boolean
+; input.js:3:15
+  %11 = CreateFunctionInst (:object) %1: environment, %VS1: any, %current(): functionCode
+; input.js:3:15
+        DefineOwnPropertyInst %11: object, %7: object, "current": string, true: boolean
+; input.js:3:13
+        StoreFrameInst %1: environment, %7: object, [%VS1.api]: any
+; input.js:7:10
+  %14 = LoadFrameInst (:any) %1: environment, [%VS1.api]: any
+; input.js:7:3
+        ReturnInst %14: any
+function_end
+
+scope %VS2 []
+
+method edit(): any 
+source location: [input.js:4:5 ... input.js:4:30)
+%BB0:
+; input.js:4:5
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:4:5
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:4:19
+       StoreFrameInst %0: environment, "edit": string, [%VS1.mode]: any
+; input.js:4:29
+       ReturnInst undefined: undefined
+function_end
+
+scope %VS3 []
+
+method current(): any 
+source location: [input.js:5:5 ... input.js:5:43)
+%BB0:
+; input.js:5:5
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:5:5
+  %1 = CreateScopeInst (:environment) %VS3: any, %0: environment
+; input.js:5:17
+  %2 = LoadFrameInst (:any) %0: environment, [%VS1.observer]: any
+; input.js:5:25
+  %3 = CallInst (:any) %2: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined
+; input.js:5:36
+  %4 = LoadFrameInst (:any) %0: environment, [%VS1.mode]: any
+; input.js:5:29
+       ReturnInst %4: any
+function_end
+

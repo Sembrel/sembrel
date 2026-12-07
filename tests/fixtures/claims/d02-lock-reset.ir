@@ -1,0 +1,96 @@
+scope %VS0 []
+
+function global(): any 
+source location: [input.js:1:1 ... input.js:10:2)
+%BB0:
+; input.js:1:1
+  %0 = CreateScopeInst (:environment) %VS0: any, empty: any
+; input.js:1:1
+       DeclareGlobalVarInst "makeExclusive": string
+; input.js:1:1
+  %2 = CreateFunctionInst (:object) %0: environment, %VS0: any, %makeExclusive(): functionCode
+; input.js:1:1
+       StorePropertyLooseInst %2: object, globalObject: object, "makeExclusive": string
+; input.js:1:1
+  %4 = AllocStackInst (:any) $?anon_0_ret: any
+; input.js:1:1
+       StoreStackInst undefined: undefined, %4: any
+; input.js:1:1
+  %6 = LoadStackInst (:any) %4: any
+; input.js:10:1
+       ReturnInst %6: any
+function_end
+
+scope %VS1 [task: any, locked: any, exclusive: any]
+
+function makeExclusive(task: any): any 
+source location: [input.js:1:1 ... input.js:10:2)
+%BB0:
+; input.js:1:1
+  %0 = GetParentScopeInst (:environment) %VS0: any, %parentScope: environment
+; input.js:1:1
+  %1 = CreateScopeInst (:environment) %VS1: any, %0: environment
+; input.js:1:1
+  %2 = LoadParamInst (:any) %task: any
+; input.js:1:1
+       StoreFrameInst %1: environment, %2: any, [%VS1.task]: any
+; input.js:1:1
+       StoreFrameInst %1: environment, undefined: undefined, [%VS1.locked]: any
+; input.js:2:14
+       StoreFrameInst %1: environment, false: boolean, [%VS1.locked]: any
+; input.js:3:10
+  %6 = CreateFunctionInst (:object) %1: environment, %VS1: any, %exclusive(): functionCode
+; input.js:3:10
+       StoreFrameInst %1: environment, %6: object, [%VS1.exclusive]: any
+; input.js:3:3
+       ReturnInst %6: object
+function_end
+
+scope %VS2 [input: any]
+
+function exclusive(input: any): any 
+source location: [input.js:3:10 ... input.js:9:4)
+%BB0:
+; input.js:3:10
+  %0 = GetParentScopeInst (:environment) %VS1: any, %parentScope: environment
+; input.js:3:10
+  %1 = CreateScopeInst (:environment) %VS2: any, %0: environment
+; input.js:3:10
+  %2 = LoadParamInst (:any) %input: any
+; input.js:3:10
+       StoreFrameInst %1: environment, %2: any, [%VS2.input]: any
+; input.js:4:9
+  %4 = LoadFrameInst (:any) %0: environment, [%VS1.locked]: any
+; input.js:4:5
+       CondBranchInst %4: any, %BB1, %BB2
+%BB1:
+; input.js:4:27
+  %6 = TryLoadGlobalPropertyInst (:any) globalObject: object, "Error": string
+; input.js:4:32
+  %7 = CreateThisInst (:any) %6: any, %6: any, empty: any
+; input.js:4:32
+  %8 = CallInst (:any) %6: any, empty: any, false: boolean, empty: any, %6: any, %7: any, "reentered": string
+; input.js:4:32
+  %9 = GetConstructedObjectInst (:object) %7: any, %8: any
+; input.js:4:17
+        ThrowInst %9: object
+%BB2:
+; input.js:4:5
+        BranchInst %BB3
+%BB3:
+; input.js:5:12
+        StoreFrameInst %0: environment, true: boolean, [%VS1.locked]: any
+; input.js:6:5
+  %13 = LoadFrameInst (:any) %0: environment, [%VS1.task]: any
+; input.js:6:10
+  %14 = LoadFrameInst (:any) %1: environment, [%VS2.input]: any
+; input.js:6:9
+  %15 = CallInst (:any) %13: any, empty: any, false: boolean, empty: any, undefined: undefined, undefined: undefined, %14: any
+; input.js:7:12
+        StoreFrameInst %0: environment, false: boolean, [%VS1.locked]: any
+; input.js:8:12
+  %17 = LoadFrameInst (:any) %1: environment, [%VS2.input]: any
+; input.js:8:5
+        ReturnInst %17: any
+function_end
+
