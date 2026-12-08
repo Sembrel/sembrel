@@ -133,6 +133,18 @@ See the [design and coverage limits](conceptual-reasoning.md#typed-identity-and-
 
 The response reports whether an artifact was stored, reused or recomputed. It includes the derivation revision and the current published revision used to validate it. Recomputed summaries identify changed dependency blobs or semantic profile components. A summary request during source publication returns incomplete until analysis has published the current revision. [Persistence and invalidation](persistent-semantic-intelligence.md)
 
+Select `--knowledge ecma262-2025` to add the experimental `semanticEvidence` view. The same field is available as
+`knowledge` on a `summary` query in MCP and the authorized web API. It reports the reviewed pack, its applications
+and source citations, and open-world proof obligations for the selected entry. Read typed verdicts under
+`semanticEvidence.assumptions` and its coverage gaps. The durable procedure summary has separate assumptions,
+paths, evidence and cache provenance. The experimental evidence is computed for that request.
+
+```sh
+sembrel intelligence summary 'src/cache.ts#load' --knowledge ecma262-2025
+```
+
+See the [verified CLI, MCP and web API examples](cognition-guide.md) for the same inquiry on each surface.
+
 ## Feature candidates, subsystems, patterns and invariants
 
 - **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.

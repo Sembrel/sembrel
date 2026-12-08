@@ -71,7 +71,10 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "status" } })).status, 404, "outsiders cannot read code analysis");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "outcomes", from: "index.ts#save" } })).status, 404, "outsiders cannot read conditional outcomes");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "effects", from: "index.ts#save" } })).status, 404, "outsiders cannot read composed effects or inquiries");
-  assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "summary", from: "index.ts#save" } })).status, 404, "outsiders cannot read behavioral summaries");
+  for (const knowledge of [undefined, "ecma262-2025"]) {
+    assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id,
+      query: { operation: "summary", from: "index.ts#save", knowledge } })).status, 404, "outsiders cannot read behavioral summaries");
+  }
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "concepts", from: "index.ts#save" } })).status, 404, "outsiders cannot read symbolic findings");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence-control", workspace: repo.id, operation: "cancel" })).status, 404, "outsiders cannot control intelligence jobs");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence-source", workspace: repo.id, query: { operation: "ranges", ranges: [{ path: "index.ts", start: 1, lines: 8 }] } })).status, 404, "outsiders cannot read intelligence evidence");

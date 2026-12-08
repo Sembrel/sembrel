@@ -94,15 +94,15 @@ const reuseThroughAlias: ConceptRule = {
   obligations: [],
 };
 
-export function interpretConcepts(semantic: SemanticFacts) {
-  const reuse = evaluateConceptFacts(semantic.facts, storedReuse);
+export function interpretConcepts(semantic: SemanticFacts, world: World = "closed") {
+  const reuse = evaluateConceptFacts(semantic.facts, storedReuse, world);
   const supportedReuse: Fact[] = reuse.findings.filter(item => item.verdict === "supported").map(item => ({
     relation: "reuse", values: [Number(item.roles.probe), String(item.roles.resource), String(item.roles.key)],
     evidence: [...item.witness, ...item.supportingScope],
   }));
-  const composed = evaluateConceptFacts([...semantic.facts, ...supportedReuse], reuseThroughAlias);
+  const composed = evaluateConceptFacts([...semantic.facts, ...supportedReuse], reuseThroughAlias, world);
   return { assumptions: semantic.assumptions, gaps: semantic.gaps, paths: semantic.paths,
-    concepts: [reuse, evaluateConceptFacts(semantic.facts, parameterWrite), composed] };
+    concepts: [reuse, evaluateConceptFacts(semantic.facts, parameterWrite, world), composed] };
 }
 
 function projectScenarios(report: Report): Fact[] {

@@ -1,0 +1,334 @@
+{
+  "protocol": "869fa2916d154f48d00d9f4609550104d5d15e08b6807cbc3187401bfe9f3ac9",
+  "baseline": {
+    "revision": "e988a73196c81b13a9d631651268175027ab9531",
+    "operations": [
+      "status",
+      "overview",
+      "search",
+      "symbols",
+      "symbol",
+      "references",
+      "entry-points",
+      "path",
+      "subsystems",
+      "subsystem",
+      "features",
+      "patterns",
+      "invariants",
+      "uncertainty"
+    ]
+  },
+  "fixtureHash": "633b49a12617480ea1214a939e27dd499aa23404b051337778087f1f706389e2",
+  "environment": {
+    "node": "v26.13.0",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "trials": [
+    {
+      "cases": [
+        {
+          "from": "entry.ts#route",
+          "structural": {
+            "calls": 2,
+            "bytes": 2206,
+            "ms": 4.352999999999838,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-attempt",
+            "evidenceSites": 3,
+            "contractApplications": 0,
+            "bytes": 5184,
+            "coldMs": 67.78930000000014,
+            "warmMs": 4.482499999999845
+          }
+        },
+        {
+          "from": "ledger.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3889,
+            "ms": 2.0661999999999807,
+            "resolvedEdges": 2,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-reuse",
+            "evidenceSites": 1,
+            "contractApplications": 2,
+            "bytes": 8301,
+            "coldMs": 17.78300000000013,
+            "warmMs": 4.1409000000001015,
+            "packComparison": {
+              "expectedBaseline": "unknown",
+              "observedBaseline": "conditional-reuse",
+              "criterionMet": false,
+              "baselineApplications": 2
+            }
+          }
+        },
+        {
+          "from": "opaque.ts#invoke",
+          "structural": {
+            "calls": 2,
+            "bytes": 2117,
+            "ms": 1.6156000000000859,
+            "resolvedEdges": 0,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 0,
+            "bytes": 3615,
+            "coldMs": 12.169199999999819,
+            "warmMs": 4.254799999999932
+          }
+        },
+        {
+          "from": "partial.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3313,
+            "ms": 1.622000000000071,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 1,
+            "bytes": 5717,
+            "coldMs": 13.845499999999902,
+            "warmMs": 4.146399999999858
+          }
+        }
+      ],
+      "indexMs": 71,
+      "publicationMs": 164,
+      "restart": {
+        "queryMs": 49.768299999999954,
+        "openMs": 3.8840000000000146,
+        "status": "reused",
+        "derived": 0,
+        "processMs": 1319.3020999999999
+      },
+      "unrelatedMs": 155.83240000000023,
+      "relevantMs": 173.10969999999998,
+      "changedDerived": 3,
+      "initialBytes": 815104,
+      "finalBytes": 827392,
+      "payloadBytes": 4188
+    },
+    {
+      "cases": [
+        {
+          "from": "entry.ts#route",
+          "structural": {
+            "calls": 2,
+            "bytes": 2206,
+            "ms": 2.7138999999997395,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-attempt",
+            "evidenceSites": 3,
+            "contractApplications": 0,
+            "bytes": 5184,
+            "coldMs": 21.515199999999822,
+            "warmMs": 4.371300000000247
+          }
+        },
+        {
+          "from": "ledger.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3889,
+            "ms": 2.8164999999999054,
+            "resolvedEdges": 2,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-reuse",
+            "evidenceSites": 1,
+            "contractApplications": 2,
+            "bytes": 8301,
+            "coldMs": 14.844099999999798,
+            "warmMs": 5.380000000000109,
+            "packComparison": {
+              "expectedBaseline": "unknown",
+              "observedBaseline": "conditional-reuse",
+              "criterionMet": false,
+              "baselineApplications": 2
+            }
+          }
+        },
+        {
+          "from": "opaque.ts#invoke",
+          "structural": {
+            "calls": 2,
+            "bytes": 2117,
+            "ms": 2.396900000000187,
+            "resolvedEdges": 0,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 0,
+            "bytes": 3615,
+            "coldMs": 22.289999999999964,
+            "warmMs": 3.8985999999999876
+          }
+        },
+        {
+          "from": "partial.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3313,
+            "ms": 2.7148999999999432,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 1,
+            "bytes": 5717,
+            "coldMs": 12.378900000000158,
+            "warmMs": 4.4804000000003725
+          }
+        }
+      ],
+      "indexMs": 44,
+      "publicationMs": 197,
+      "restart": {
+        "queryMs": 39.59720000000004,
+        "openMs": 2.459799999999973,
+        "status": "reused",
+        "derived": 0,
+        "processMs": 1120.3967000000002
+      },
+      "unrelatedMs": 155.83070000000043,
+      "relevantMs": 159.1840000000002,
+      "changedDerived": 3,
+      "initialBytes": 815104,
+      "finalBytes": 827392,
+      "payloadBytes": 4188
+    },
+    {
+      "cases": [
+        {
+          "from": "entry.ts#route",
+          "structural": {
+            "calls": 2,
+            "bytes": 2206,
+            "ms": 2.1643999999996595,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-attempt",
+            "evidenceSites": 3,
+            "contractApplications": 0,
+            "bytes": 5184,
+            "coldMs": 25.499800000000505,
+            "warmMs": 3.576799999999821
+          }
+        },
+        {
+          "from": "ledger.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3889,
+            "ms": 2.6549999999997453,
+            "resolvedEdges": 2,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "conditional-reuse",
+            "evidenceSites": 1,
+            "contractApplications": 2,
+            "bytes": 8301,
+            "coldMs": 13.046800000000076,
+            "warmMs": 4.0659999999998035,
+            "packComparison": {
+              "expectedBaseline": "unknown",
+              "observedBaseline": "conditional-reuse",
+              "criterionMet": false,
+              "baselineApplications": 2
+            }
+          }
+        },
+        {
+          "from": "opaque.ts#invoke",
+          "structural": {
+            "calls": 2,
+            "bytes": 2117,
+            "ms": 2.118800000000192,
+            "resolvedEdges": 0,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 0,
+            "bytes": 3615,
+            "coldMs": 10.758300000000418,
+            "warmMs": 3.3337000000001353
+          }
+        },
+        {
+          "from": "partial.ts#resolve",
+          "structural": {
+            "calls": 2,
+            "bytes": 3313,
+            "ms": 2.0646999999999025,
+            "resolvedEdges": 1,
+            "proposition": "unknown"
+          },
+          "cognition": {
+            "calls": 1,
+            "status": "unknown",
+            "evidenceSites": 0,
+            "contractApplications": 1,
+            "bytes": 5717,
+            "coldMs": 11.276899999999841,
+            "warmMs": 3.4503999999997177
+          }
+        }
+      ],
+      "indexMs": 38,
+      "publicationMs": 160,
+      "restart": {
+        "queryMs": 42.73519999999996,
+        "openMs": 2.7818999999999505,
+        "status": "reused",
+        "derived": 0,
+        "processMs": 1032.1715999999997
+      },
+      "unrelatedMs": 160.7377000000006,
+      "relevantMs": 152.36059999999998,
+      "changedDerived": 3,
+      "initialBytes": 815104,
+      "finalBytes": 827392,
+      "payloadBytes": 4188
+    }
+  ],
+  "peakRssMiB": 169.44140625
+}

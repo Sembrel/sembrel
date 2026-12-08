@@ -1,0 +1,10 @@
+{
+  "package": "lodash-es@4.17.21",
+  "file": "tap.js",
+  "url": "https://cdn.jsdelivr.net/npm/lodash-es@4.17.21/tap.js",
+  "sha256": "adc395245a0aaf4a5635b68441bb5fde116035c1c43738840d9792d7c862c477",
+  "entry": "tap.js#tap",
+  "proposition": "A synchronous entry attempts to invoke the second argument with the first argument. The selected scope must leave callback effects and unconditional continuation unresolved.",
+  "criteria": "An attempted callback on positional argument 1 with exactly positional argument 0, evidence bound to the entire released file, and an unresolved exit. Record structural call resolution and any lack of evidence.",
+  "scope": "Separate public source probe selected after the product implementation was fixed and before analysis. The expected proposition was implementer-labelled. No source edits, conditioning on oracle inputs, or tuning."
+}

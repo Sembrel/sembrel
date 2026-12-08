@@ -141,3 +141,7 @@ Derived summary reuse checks the complete transitive source vector and semantic 
 ## Phase III · Automatic concept formation (Checkpoint 8)
 
 Connected typed fragments discovered two reusable source-backed relations from six authored inputs. Both transferred to separate authored examples under stated assumptions; the newly pinned upstream example remained unresolved. The research lane freezes definitions and revises witness support by blob identity. [Research and release boundary](docs/concept-formation.md) · [Blind review packet](eval/research/checkpoint-8/review-packet.md)
+
+## Phase III · Final consolidation (Checkpoint 9)
+
+The durable inquiry exposes revision-aware procedure summaries. An explicitly requested semantic view shows scoped acquired contract applications, open-world obligations and evidence from that same publication. The frozen comparison retained two scoped conclusions, two abstentions and a failed Map acquisition ablation. The pinned WeakMap experiment remains the evidence for added spec-derived behavior. Hermes and learned abstractions remain research-only. [Final report](docs/cognition-final.md)

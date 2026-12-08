@@ -416,6 +416,10 @@ test("read-only MCP agents get intrinsic intelligence and no mutation tools", as
     const effects = await call({ operation: "effects", from: "src/auth/sessions.ts#requireSession" });
     assert.equal(effects.approved, false);
     assert.equal(effects.scope, "function-and-one-resolved-call-depth");
+    const summary = await call({ operation: "summary", from: "src/auth/sessions.ts#requireSession", knowledge: "baseline" });
+    assert.equal((summary.semanticEvidence as Json).reasoning, "open-world");
+    assert.equal((summary.semanticEvidence as Json).persistence, "transient");
+    assert.equal(summary.approved, false);
     const invalid = await client.callTool({ name: "inspect_intelligence", arguments: { query: { operation: "path", from: "x", steps: 100_000 } } });
     assert.equal(invalid.isError, true, "budgets are validated");
     const briefing = JSON.parse(((await client.callTool({ name: "get_project_briefing", arguments: {} })).content as { text: string }[])[0].text) as Json;

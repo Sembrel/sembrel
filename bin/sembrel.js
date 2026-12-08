@@ -43,7 +43,8 @@ Repositories
                                patterns, invariants, entry-points, uncertainty, search QUERY, symbols NAME,
                               Control local analysis with pause, resume, cancel, or retry.
                                symbol PATH#NAME, references PATH#NAME, path "ROUTE or question", subsystem KEY,
-                               outcomes "PATH#NAME or ROUTE", effects "PATH#NAME or ROUTE" [--depth 1..4], summary "PATH#NAME",
+                               outcomes "PATH#NAME or ROUTE", effects "PATH#NAME or ROUTE" [--depth 1..4],
+                               summary "PATH#NAME" [--knowledge baseline|ecma262-2025],
                                concepts "PATH#NAME or ROUTE" [--explain] [--knowledge baseline|ecma262-2025]
 
 Knowledge
@@ -271,6 +272,7 @@ try {
           if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
           return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}),
             ...(operation === "effects" && values.depth !== undefined ? { depth: Number(values.depth) } : {}),
+            ...(operation === "summary" && values.knowledge !== undefined ? { knowledge: values.knowledge } : {}),
             ...(operation === "concepts" ? { includeFacts: values.explain, knowledge: values.knowledge } : {}) });
         }
         case "briefing": {

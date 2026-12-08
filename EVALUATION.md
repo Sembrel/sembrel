@@ -747,6 +747,27 @@ A development-only edit removed the learned receiver/return relation. The weaker
 
 Verification passed 170 tests with one optional embedding test skipped. Typecheck, build, cold-start, retrieval, and the offline agent check passed. Lint reported zero errors and the 67 previously reviewed fixture warnings. Final artifact regeneration after a type-only correction produced the same learned definitions, witness evidence and transfer decisions as the first frozen run.
 
+## Phase III · Final consolidation (Checkpoint 9)
+
+The [frozen protocol](eval/research/checkpoint-9/protocol.md) used four implementation-authored propositions and three fresh SQLite workspaces. The [machine-readable results](eval/research/checkpoint-9/results.json) give the fixture and protocol hashes, per-query responses by size and status, and the pinned pre-Cognition schema inventory. The historical revision was inspected as Git data. Timing compares current inquiries, with exact same subject IDs for both arms.
+
+| Authored proposition | Structural symbol and references | Opt-in Cognition summary |
+| --- | --- | --- |
+| Guarded assignment through two calls | First call edge available | Conditional assignment attempt on the entry argument, with three immutable source sites |
+| Same-key Map stored-value reuse | Two resolved edges available | Conditional reuse under modeled intrinsics, with two contract applications |
+| Behavior after an opaque callback | Unresolved callee | Open exit. Later write remains unresolved |
+| Complete stored-value reuse with an opaque miss | A resolved edge and a partial structural view | A lookup application and an unresolved reuse obligation |
+
+The Map result failed the frozen acquisition-improvement criterion in all three runs. Both reviewed profiles already model Map and both produced the same conclusion. A supplementary replay of the Checkpoint 1 harness reproduced the collection pack from the pinned specification and retained the WeakMap differences with the interpreter fixed across both arms. The first Checkpoint 9 integration attempt also exposed an import coverage limit. The procedure frontend abstained on the extensionless fixture imports. The final composed fixture uses explicit relative extensions, which the documented bounded model supports. The frozen proposition and criterion stayed in place.
+
+The final run used Windows with Node 26.13.0. Indexing seven authored source files took 38–71 ms and publishing intelligence took 160–197 ms. Two structural calls per case took 1.6–4.4 ms and returned 2,117–3,889 bytes of JSON. The single opt-in summary call took 10.8–67.8 ms on the first read, and 3.3–5.4 ms when repeated. It returned 3,615–8,301 bytes. The restart inquiry reused the transitive summary with zero bodies re-derived and took 39.6–49.8 ms after opening SQLite. The fresh subprocess took 1.03–1.32 s including startup. An unrelated edit preserved the summary and took 156–161 ms to refresh. A leaf edit refreshed in 152–173 ms, re-derived three bodies, and produced the replacement property and blob. The final summary payloads totaled 4,188 bytes. Logical database allocation across indexing, inquiries and both edits increased from 815,104 to 827,392 bytes. The parent process peaked at 169.4 MiB RSS. These small local samples describe the tested path including its opt-in layer. They provide no server capacity or comparative external-agent timing estimate.
+
+The unchanged Checkpoint 8 definitions reproduced all 16 authored membership verdicts and witnesses. The pinned public `memoize-one` replay again gave two unresolved memberships. Neither run provides independently verified positive abstraction transfer. Tests covered the authorized transport gate, source identity and pending publication, open-world unknowns, transitive invalidation and read-only MCP. Scratch CLI and authorized web API requests confirmed the same structured option. The web request ran through the intelligence worker. The full suite passed 171 tests with one optional embedding test skipped. Typecheck, production build, lint, cold-start, retrieval, and the offline agent check passed. Lint retained the 67 historical fixture warnings and reported zero errors. No external agent was measured. [Final research and security report](docs/cognition-final.md)
+
+The supplementary public probe used the full, hash-pinned `tap.js` from `lodash-es@4.17.21`. The authored label expected a callback attempt with positional argument 0 delivered to argument 1 and an unknown continuation. Structural retrieval exposed the unresolved call and its source line. The summary abstained before deriving the procedure. Its stability guard treats the separate default export as a use it cannot certify. This is a missed answerable proposition in the frozen scope. [Public probe pin](eval/research/checkpoint-9/upstream.json) · [Observed result](eval/research/checkpoint-9/upstream-results.json)
+
+A separate rerun of the 12 authored Checkpoint 6 cases used the pinned Windows Hermes executable. Launch, compile and IR output took 89.6–411.0 ms per case, with a 127.0 ms median and 176.3 MiB peak RSS for the evaluator process. Other verification was running on the machine during the replay. The original isolated research timing is preserved above. The product timings exclude native compiler work. [Compiler reproduction](docs/behavioral-summaries.md)
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

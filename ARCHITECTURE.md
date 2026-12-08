@@ -206,6 +206,12 @@ The `summary` inquiry derives conditional behavioral paths from the current publ
 read snapshot validates the profile and vector. A separate short transaction verifies the publication again before writing.
 These artifacts are derived data outside portable knowledge exports and human approval. See [semantic persistence](docs/persistent-semantic-intelligence.md).
 
+A summary request can select a reviewed `knowledge` profile to read experimental typed semantic evidence alongside
+the durable procedure summary. Both views select source inside the same published read transaction. The typed view
+uses open-world obligations, records contract provenance and gaps, and is recomputed on request. The durable
+summary's profile records its own dependencies and contains no collection contract pack. Hermes IR and
+learned abstractions remain offline research. [Final architecture and readiness](docs/cognition-final.md)
+
 ## Context retrieval
 
 The graph is a presentation of the same authorized repository snapshot. Its design, layout evaluation and browser measurements

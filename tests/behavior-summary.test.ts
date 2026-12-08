@@ -5,6 +5,24 @@ import { SummarySession } from "../core/behavior-summary.ts";
 import { summarySource } from "../core/behavior-summary-source.ts";
 import { coldWorkspace } from "../eval/cold-start.ts";
 
+test("optional summary semantics leave a missing same-key write unresolved", () => {
+  const project = coldWorkspace({ "ledger.ts": "const ledger = new Map(); export function resolve(key: string) { const prior = ledger.get(key); if (prior !== undefined) return prior; ledger.set('other', 11); return 11; }" });
+  try {
+    const from = "ledger.ts#resolve";
+    const plain = project.ask({ operation: "summary", from });
+    assert.equal(plain.semanticEvidence, undefined);
+    const reply = project.ask({ operation: "summary", from, knowledge: "ecma262-2025" });
+    assert.deepEqual(reply.paths, plain.paths);
+    assert.equal(reply.sourceRevision, plain.sourceRevision);
+    const semantic = reply.semanticEvidence as { concepts: { rule: string; findings: { verdict: string; inquiries: { status: string }[] }[] }[] };
+    const findings = semantic.concepts.find(concept => concept.rule === "stored-value-reuse")!.findings;
+    assert.ok(findings.length);
+    assert.ok(findings.every(finding => finding.verdict === "unknown"));
+    assert.ok(findings.some(finding => finding.inquiries.some(inquiry =>
+      ["coverage-gap", "unresolved-relation", "missing-evidence"].includes(inquiry.status))));
+  } finally { project.dispose(); }
+});
+
 test("summary substitution traces a cross-module assignment and invalidates transitive dependencies", () => {
   const files = new Map([
     ["start.js", "import {mid} from './mid.js'; export function start(a,b) { mid(b); }"],

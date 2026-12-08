@@ -5,7 +5,7 @@ import { projectBriefing } from "./briefing.ts";
 import type { ProjectBriefingOptions } from "./briefing.ts";
 import { analyzerVersion } from "./code-analysis.ts";
 import type { Basis, Fact } from "./code-analysis.ts";
-import { evaluateConcept, interpretConcepts } from "./conceptual-reasoning.ts";
+import { evaluateConcept, interpretConcepts, type World } from "./conceptual-reasoning.ts";
 import { composeEffects } from "./effect-composition.ts";
 import { SummarySession } from "./behavior-summary.ts";
 import { loadSummary, saveSummary, summaryRevision, summaryProfile } from "./behavior-summary-cache.ts";
@@ -451,6 +451,7 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
 const tool = <T>(value: T) => ({ ...value, notice: analysisNotice });
 const page = { limit: z.number().int().min(1).max(50).default(20), offset: z.number().int().min(0).max(100_000).default(0) };
 const text = z.string().trim().min(1).max(300);
+type SemanticProfile = typeof semanticProfiles[number];
 export const intelligenceInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("status") }),
   z.object({ operation: z.literal("overview"), depth: z.enum(["compact", "standard"]).default("compact") }),
@@ -463,7 +464,7 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
     includeOutcomes: z.boolean().optional(), includeEffects: z.boolean().optional(), effectDepth: z.number().int().min(1).max(4).optional() }),
   z.object({ operation: z.literal("outcomes"), from: text }),
   z.object({ operation: z.literal("effects"), from: text, depth: z.number().int().min(1).max(4).optional() }),
-  z.object({ operation: z.literal("summary"), from: text }),
+  z.object({ operation: z.literal("summary"), from: text, knowledge: z.enum(semanticProfiles).optional() }),
   z.object({ operation: z.literal("concepts"), from: text, includeFacts: z.boolean().default(false),
     knowledge: z.enum(semanticProfiles).default("ecma262-2025") }),
   z.object({ operation: z.literal("subsystems"), query: text.optional(), ...page }),
@@ -600,7 +601,7 @@ export function projectOverview(intel: Intelligence, depth: "compact" | "standar
 /** Read one consistent published generation across CLI, HTTP and MCP. */
 export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery): object {
   const input = intelligenceInput.parse(raw);
-  if (input.operation === "summary") return inspectSummary(store, workspace, input.from);
+  if (input.operation === "summary") return inspectSummary(store, workspace, input.from, input.knowledge);
   return store.transaction(() => {
     const job = intelligenceState(store, workspace);
     if (input.operation === "status") return analysisStatus(store, workspace);
@@ -620,15 +621,37 @@ export function inspectIntelligence(store: Store, workspace: string, raw: Intell
   }, false);
 }
 
-function inspectSummary(store: Store, workspace: string, from: string) {
+function inspectSemanticKnowledge(intel: Intelligence, ref: SymbolRef, profile: SemanticProfile, world: World, includeFacts = false) {
+  const info = intel.symbol(ref);
+  if (!info) throw new Error("No analysed symbol has that id.");
+  const source = intel.evidence(ref.path, info.line);
+  const body = intel.publishedText(ref.path);
+  const pack = profile === "baseline" ? baselineSemanticPack : bundledSemanticPack;
+  const facts = body === undefined ? { facts: [], paths: 0, assumptions: [], applications: [], exceptions: [],
+    gaps: [{ reason: "The analyzed source bytes are unavailable or exceed the semantic analysis budget.", source }] }
+    : semanticFacts(source, ref.name, body, pack);
+  return { ...interpretConcepts(facts, world),
+    ...(includeFacts ? { facts: facts.facts.slice(0, 80).map(fact => ({ ...fact, inference: "derived" })), totalFacts: facts.facts.length } : {}),
+    symbol: symbolId(ref), source, semanticVersion: 3,
+    knowledge: { profile, runtime: pack.runtime, format: pack.format, ...pack.source,
+      packHash: createHash("sha256").update(JSON.stringify(pack)).digest("hex") },
+    applications: facts.applications, exceptions: facts.exceptions };
+}
+
+function inspectSummary(store: Store, workspace: string, from: string, knowledge?: SemanticProfile) {
   const observed = store.transaction(() => {
     const revision = summaryRevision(store, workspace);
     if (!revision) return { kind: "pending" as const, analysis: analysisStatus(store, workspace) };
     const intel = new Intelligence(store, workspace);
     const { ref, alternatives } = resolveStart(intel, from);
     const cached = loadSummary(store, workspace, ref);
+    const semantics = knowledge === undefined ? {} : {
+      semanticEvidence: { status: "experimental", reasoning: "open-world", scope: "entry-source",
+        persistence: "transient", inference: "derived", contractUse: "local-typed-analysis",
+        ...inspectSemanticKnowledge(intel, ref, knowledge, "open") } };
     const common = { ...provenance, alternatives, inference: "derived", summaryVersion: 1, ...revision,
-      freshness: "current", assumptions: "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open." };
+      freshness: "current", ...semantics,
+      assumptions: "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open." };
     if (cached && "summary" in cached) return { kind: "cached" as const, ready: { ...cached.summary, ...common,
       metrics: { reused: 1, derived: 0, invalidated: 0 }, persistence: { status: "reused", artifactId: cached.id,
         derivedRevision: cached.derivedRevision, derivedSource: cached.derivedSource, profile: summaryProfile } } };
@@ -711,22 +734,9 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
       }
       case "concepts": {
         const start = resolveStart(intel, input.from);
-        const info = intel.symbol(start.ref);
-        if (!info) throw new Error("No analysed symbol has that id.");
-        const source = intel.evidence(start.ref.path, info.line);
-        const body = intel.publishedText(start.ref.path);
-        const pack = input.knowledge === "baseline" ? baselineSemanticPack : bundledSemanticPack;
-        const facts = body === undefined ? { facts: [], paths: 0, assumptions: [], applications: [], exceptions: [],
-          gaps: [{ reason: "The analyzed source bytes are unavailable or exceed the semantic analysis budget.", source }] }
-          : semanticFacts(source, start.ref.name, body, pack);
-        const interpreted = interpretConcepts(facts);
+        const interpreted = inspectSemanticKnowledge(intel, start.ref, input.knowledge, "closed", input.includeFacts);
         return tool({ ...interpreted, concepts: [evaluateConcept(composeEffects(intel, start.ref, 3)), ...interpreted.concepts],
-          ...(input.includeFacts ? { facts: facts.facts.slice(0, 80).map(fact => ({ ...fact, inference: "derived" })),
-            totalFacts: facts.facts.length } : {}),
-          symbol: symbolId(start.ref), source, alternatives: start.alternatives, ...provenance, semanticVersion: 3,
-          knowledge: { profile: input.knowledge, runtime: pack.runtime, format: pack.format, ...pack.source,
-            packHash: createHash("sha256").update(JSON.stringify(pack)).digest("hex") }, applications: facts.applications,
-          exceptions: facts.exceptions });
+          alternatives: start.alternatives, ...provenance });
       }
       case "subsystems": {
         const index = subsystemIndex(intel), groups = index.groups.filter(([key]) => !input.query || key.toLowerCase().includes(input.query.toLowerCase()));
