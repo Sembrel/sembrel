@@ -39,6 +39,16 @@ type Trace = {
 const at = (source: Evidence) => `${source.path}:${source.line}`;
 const Tag = ({ children }: { children: string }) => <span className="chip">{children}</span>;
 const reason = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+const entryPointLabels: Readonly<Record<string, string>> = {
+  "http-route": "HTTP routes",
+  "mcp-tool": "MCP tools",
+  middleware: "Middleware",
+  "ui-component": "UI components",
+  "next-route": "Next.js routes",
+  "next-page": "Next.js pages",
+  "server-action": "Server actions",
+  "cli-command": "CLI commands",
+};
 
 function SourceExcerpt({ workspace, source }: { workspace: string; source: Evidence }) {
   const [excerpt, setExcerpt] = useState<string>();
@@ -251,7 +261,7 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
     {unsupported && <p>No published source is available for analysis in this project.</p>}
     {files && progress && !unsupported && <>
       <p className="page-meta">{files.analysed.toLocaleString()} of {files.supportedLanguage.toLocaleString()} supported files analyzed
-        {" · "}{progress.symbols.toLocaleString()} symbols{current && overview ? ` · ${entries.toLocaleString()} entry points` : ""}</p>
+        {" · "}{progress.symbols.toLocaleString()} symbols</p>
       {files.indexed > files.supportedLanguage && <p className="page-meta">{(files.indexed - files.supportedLanguage).toLocaleString()} outside the supported source types.</p>}
       {files.contentUnavailable > 0 && <p className="page-meta">{files.contentUnavailable.toLocaleString()} indexed files could not be analyzed.</p>}
       {!files.supportedLanguage && <p>No supported TypeScript or JavaScript source files in this index.</p>}
@@ -319,10 +329,16 @@ export function CodeUnderstanding({ workspace, canAdmin }: { workspace: string; 
           {details.uncertainty.notes.map(note => <p key={note} className="page-meta">{note}</p>)}
         </div>}</>}</Section>
 
-      <Section title="Entry points" items={overview.entryPoints}>{group => <>
-        <strong>{group.type}</strong> <span className="page-meta">{group.total}</span>
-        <div className="understanding-alternatives">{group.examples.map(name =>
-          <button key={name} type="button" className="button mono" disabled={!current || busy} onClick={() => void run(name)}>{name}</button>)}</div></>}</Section>
+      {overview.entryPoints.length > 0 && <section className="understanding-section understanding-entry-points" aria-labelledby="understanding-entry-points">
+        <h3 id="understanding-entry-points" className="understanding-entry-heading">Entry points <span className="page-meta">{entries.toLocaleString()}</span></h3>
+        <ul className="understanding-list">{overview.entryPoints.map(group => <li key={group.type}>
+          <h4 className="understanding-entry-heading">{Object.hasOwn(entryPointLabels, group.type) ? entryPointLabels[group.type] : group.type.replaceAll("-", " ")} <span className="page-meta">{group.total.toLocaleString()}</span></h4>
+          {group.examples.length > 0 ? <div className="understanding-alternatives">
+            {group.examples.map(name => <button key={name} type="button" className="button mono" disabled={!current || busy} onClick={() => void run(name)}>{name}</button>)}
+            {group.examples.length < group.total && <span className="page-meta">Showing {group.examples.length.toLocaleString()} of {group.total.toLocaleString()}</span>}
+          </div> : <p className="page-meta">No examples in this overview.</p>}
+        </li>)}</ul>
+      </section>}
 
       <Section title="Data written" items={overview.persistence}>{item => <><span className="mono">{item.table}</span>
         <SourceExcerpt workspace={workspace} source={item.firstWrite} /></>}</Section>

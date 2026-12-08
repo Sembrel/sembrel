@@ -964,6 +964,14 @@ pre.instructions { max-height: 260px; white-space: pre-wrap; }
 .understanding-source pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .understanding-alternatives { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .understanding-alternatives .button { max-width: 100%; overflow-wrap: anywhere; height: auto; min-height: var(--control); white-space: normal; text-align: start; }
+.understanding-entry-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.code-understanding .understanding-entry-points { margin-bottom: 24px; }
+.code-understanding .understanding-entry-points > .understanding-list { margin-block: 4px; padding-inline-start: 0; }
+.understanding-entry-points .understanding-list > li { padding-block: 6px; }
+.understanding-entry-points h4 { margin: 0; font-size: 13px; }
+.understanding-entry-points .page-meta { display: inline; margin: 0; }
+.understanding-entry-points .understanding-list p, .understanding-entry-points .understanding-alternatives { margin: 4px 0 0; }
+.understanding-entry-points .understanding-alternatives { align-items: center; }
 
 
 /* Keep pending link feedback outside the label's layout. */
