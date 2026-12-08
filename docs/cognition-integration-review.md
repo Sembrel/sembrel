@@ -1,5 +1,7 @@
 # Project Cognition branch integration assessment
 
+The candidate's former summary redaction blocker is addressed by the [disclosure and cache migration](cognition-disclosure.md). The remainder of this document records the original Checkpoint 9 review and release gates.
+
 The research branch is ready for final review. The bounded read-only inquiry is suitable for integration into main after the maintainer reviews this diff and verifies the release candidate. The default experience continues to use Sembrel's existing repository index, retrieval and authorization. This assessment grants no merge, deployment or release approval.
 
 | Area | Assessment |

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { acceptInvitation, authorizeRepository, createSession, createTeam, deleteAccount, invite, removeMember, setRole,
@@ -15,9 +15,10 @@ import { authenticateMcp, issueCredential } from "../core/mcp-access.ts";
 import { migrations } from "../core/migrations.ts";
 import { exportTeam, importBundle } from "../core/portable.ts";
 import { resetLimits } from "../core/rate-limit.ts";
-import { purgeWorkspace, seedDemo } from "../core/service.ts";
+import { openLiveProject, purgeWorkspace, seedDemo } from "../core/service.ts";
 import { Store, withStore } from "../core/store.ts";
 import { ensureQuota, record } from "../core/usage.ts";
+import { finishIntelligence } from "../eval/cold-start.ts";
 
 process.env.SEMA_LOG_LEVEL ??= "error";
 const origin = "http://127.0.0.1:4400";
@@ -42,6 +43,60 @@ async function call(route: (request: Request) => Promise<Response>, token: strin
   } }));
   return { status: response.status, body: await response.json() };
 }
+
+test("summary disclosure is shared by viewers and owners and cannot outlive their repository access", async t => {
+  const db = hosted(t);
+  const { POST } = await import("../app/api/workspace/route.ts");
+  const { createMcp } = await import("../core/mcp.ts");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  const secret = "AK" + "IA" + "2".repeat(16);
+  const folder = join(dirname(db), "source");
+  mkdirSync(folder);
+  const path = join(folder, "literal.ts");
+  writeFileSync(path, `export function literal() { return "${secret}"; }`);
+  const setup = withStore(store => {
+    const owner = signInWithGitHub(store, { id: 601, login: "fixture-owner" });
+    const viewer = signInWithGitHub(store, { id: 602, login: "fixture-viewer" });
+    const team = createTeam(store, owner, "Disclosure fixture");
+    acceptInvitation(store, viewer, invite(store, owner, team.id, "viewer").token);
+    const workspace = openLiveProject(store, { paths: [path], team: team.id }).id;
+    finishIntelligence(store, workspace);
+    const credential = issueCredential(store, workspace, "test", 1, "read", viewer.id);
+    return { workspace, owner, viewer, team, credential, ownerSession: createSession(store, owner.id), viewerSession: createSession(store, viewer.id) };
+  }, db);
+  const { workspace, ownerSession, viewerSession } = setup;
+  const query = { operation: "summary", from: "literal.ts#literal" };
+  const plain = { action: "code-intelligence", workspace, query };
+  const experimental = { ...plain, query: { ...query, knowledge: "ecma262-2025" } };
+  const responses = await Promise.all([call(POST, ownerSession, plain), call(POST, viewerSession, experimental),
+    call(POST, viewerSession, plain)]);
+  for (const response of responses) {
+    assert.equal(response.status, 200);
+    assert.ok(!JSON.stringify(response.body).includes(secret));
+    assert.equal(response.body.result.paths[0].exit.value.kind, "opaque-literal");
+  }
+  const cached = await call(POST, viewerSession, plain);
+  assert.equal(cached.body.result.persistence.status, "reused");
+  const server = createMcp(workspace, db, { scope: "read", actor: "fixture-viewer", transport: "stdio" });
+  const client = new Client({ name: "disclosure-test", version: "1" });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  try {
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    for (const ask of [query, experimental.query]) {
+      const result = await client.callTool({ name: "inspect_intelligence", arguments: { query: ask } });
+      assert.ok(!result.isError && !JSON.stringify(result).includes(secret));
+      assert.match(JSON.stringify(result), /opaque-literal/);
+    }
+  } finally { await client.close(); await server.close(); }
+  withStore(store => {
+    assert.ok(!String(store.get("SELECT payload FROM intel_behavior_summaries WHERE workspace_id=?", workspace)?.payload).includes(secret));
+    removeMember(store, setup.owner, setup.team.id, setup.viewer.id);
+    assert.equal(authenticateMcp(store, `Bearer ${setup.credential.token}`), null);
+  }, db);
+  for (const request of [plain, experimental]) assert.equal((await call(POST, viewerSession, request)).status, 404);
+  assert.equal((await call(POST, ownerSession, plain)).body.result.persistence.status, "reused");
+});
 
 test("hosted roles, tenant isolation, invitations, scoped credentials and account deletion", async t => {
   const db = hosted(t);

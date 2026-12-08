@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import ts from "typescript";
 import type { BehaviorSummary, Reference } from "./behavior-summary.ts";
 import { analyzerVersion } from "./code-analysis.ts";
+import { derivedDisclosure, discloseDerived, discloseSummary, type DisclosedSummary } from "./derived-disclosure.ts";
 import { intelligenceState } from "./intelligence-state.ts";
 import type { Store } from "./store.ts";
 
 // Bump the corresponding component when lowering, transfer rules, serialization or assumptions change.
-export const summaryProfile = { format: 1, compiler: `typescript@${ts.version}`, analyzer: analyzerVersion,
-  adapter: "published-lexical-1", rules: "bounded-effects-1", contractPack: "none", assumptions: "synchronous-entry-1" };
+export const summaryProfile = { format: 2, compiler: `typescript@${ts.version}`, analyzer: analyzerVersion,
+  adapter: "published-lexical-1", rules: "bounded-effects-1", contractPack: "none", assumptions: "synchronous-entry-1",
+  disclosure: derivedDisclosure };
 export type SummaryProfile = typeof summaryProfile;
 export type SummaryRevision = { revision: number; sourceRevision: string | null; generation: number };
 type Change = { path: string; previous: string | null; current: string | null; unavailable: boolean };
@@ -38,7 +40,7 @@ function dependencyChanges(store: Store, workspace: string, dependencies: Behavi
 }
 
 export function loadSummary(store: Store, workspace: string, ref: Reference, profile = summaryProfile):
-  { summary: BehaviorSummary; id: string; derivedRevision: number; derivedSource: string | null } | Rejection | undefined {
+  { summary: DisclosedSummary; id: string; derivedRevision: number; derivedSource: string | null } | Rejection | undefined {
   const row = store.get(`SELECT profile,artifact_id,derived_revision,derived_source,payload FROM intel_behavior_summaries
     WHERE workspace_id=? AND path=? AND name=?`, workspace, ref.path, ref.name);
   if (!row) return;
@@ -51,27 +53,33 @@ export function loadSummary(store: Store, workspace: string, ref: Reference, pro
   }
   const payload = String(row.payload);
   if (row.artifact_id !== artifactId(encoded, payload)) return { reason: "invalid-artifact" };
-  let summary: BehaviorSummary;
-  try { summary = JSON.parse(payload); } catch { return { reason: "invalid-artifact" }; }
-  if (summary?.procedure?.path !== ref.path || summary.procedure?.name !== ref.name ||
-      !Array.isArray(summary.paths) || !Array.isArray(summary.dependencies) ||
-      !summary.dependencies.some(dep => dep.path === ref.path && dep.blob && dep.blob === summary.source?.blob))
-    return { reason: "invalid-artifact" };
+  let summary: DisclosedSummary;
+  try {
+    summary = JSON.parse(payload);
+    if (summary?.procedure?.path !== ref.path || summary.procedure?.name !== ref.name ||
+        !Array.isArray(summary.paths) || !Array.isArray(summary.dependencies) ||
+        !summary.dependencies.some(dep => dep.path === ref.path && dep.blob && dep.blob === summary.source?.blob) ||
+        JSON.stringify(discloseDerived(discloseSummary(summary))) !== payload) return { reason: "invalid-artifact" };
+  } catch { return { reason: "invalid-artifact" }; }
   const changes = dependencyChanges(store, workspace, summary.dependencies);
   return changes.length ? { reason: "dependencies", changes } : { summary, id: String(row.artifact_id),
     derivedRevision: Number(row.derived_revision), derivedSource: typeof row.derived_source === "string" ? row.derived_source : null };
 }
 
 /** Publish only while the originating revision is current. A row holds the payload and complete dependency vector. */
-export function saveSummary(store: Store, workspace: string, expected: SummaryRevision, summary: BehaviorSummary, profile = summaryProfile) {
+export function saveSummary(store: Store, workspace: string, expected: SummaryRevision, summary: BehaviorSummary | DisclosedSummary, profile = summaryProfile) {
   if (!summary.source.blob || !summary.paths.length || summary.paths.some(path => path.exit.kind === "unresolved" &&
       /budget|fixed point|is unavailable/.test(path.exit.reason))) return { status: "unsupported" } as const;
   let serializable = true;
-  const payload = JSON.stringify(summary, (_key, value: unknown) => {
+  const projected = discloseSummary(summary);
+  const payload = JSON.stringify(projected, (_key, value: unknown) => {
     if (typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))) serializable = false;
     return value;
   });
-  if (!serializable || Buffer.byteLength(payload) > maxPayload) return { status: "unsupported" } as const;
+  // If metadata needs redaction, keep the answer transient. The cache depends on exact paths
+  // and symbol identities. Rewriting those would make its dependency checks unreliable.
+  if (!serializable || Buffer.byteLength(payload) > maxPayload || JSON.stringify(discloseDerived(projected)) !== payload)
+    return { status: "unsupported" } as const;
   const encoded = JSON.stringify(profile), id = artifactId(encoded, payload);
   const write = () => store.transaction(() => {
     const current = summaryRevision(store, workspace);

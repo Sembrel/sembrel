@@ -34,4 +34,9 @@ impact, and a description using synthetic data. Keep private source, credentials
   closed schema. Its interpretation grants no execution or network capability. Applying a contract yields revision-scoped
   evidence under the existing repository read role. [Semantic acquisition](docs/semantic-acquisition.md#security-and-licensing)
 
+- Behavioral summaries and typed semantic findings withhold derived string contents while retaining response-local identity.
+  The persistent summary cache stores this projected form and rejects obsolete artifact versions. Original indexed source,
+  old database pages, backups and external client logs have their own retention boundaries.
+  [Disclosure and cache migration](docs/cognition-disclosure.md)
+
 See [RELEASE.md](RELEASE.md) for the preview audit and remaining deployment checks.

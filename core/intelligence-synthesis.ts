@@ -10,6 +10,7 @@ import { composeEffects } from "./effect-composition.ts";
 import { SummarySession } from "./behavior-summary.ts";
 import { loadSummary, saveSummary, summaryRevision, summaryProfile } from "./behavior-summary-cache.ts";
 import { summarySource } from "./behavior-summary-source.ts";
+import { discloseDerived, discloseSummary } from "./derived-disclosure.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
 import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
@@ -601,8 +602,8 @@ export function projectOverview(intel: Intelligence, depth: "compact" | "standar
 /** Read one consistent published generation across CLI, HTTP and MCP. */
 export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery): object {
   const input = intelligenceInput.parse(raw);
-  if (input.operation === "summary") return inspectSummary(store, workspace, input.from, input.knowledge);
-  return store.transaction(() => {
+  if (input.operation === "summary") return discloseDerived(inspectSummary(store, workspace, input.from, input.knowledge));
+  return discloseDerived(store.transaction(() => {
     const job = intelligenceState(store, workspace);
     if (input.operation === "status") return analysisStatus(store, workspace);
     if (!job.compact) {
@@ -618,7 +619,7 @@ export function inspectIntelligence(store: Store, workspace: string, raw: Intell
     }
     return { ...readIntelligence(new Intelligence(store, workspace), input), sourceRevision: job.sourceRevision,
       freshness: job.freshness, generation: store.get("SELECT generation FROM intel_state WHERE workspace_id=?", workspace)?.generation };
-  }, false);
+  }, false));
 }
 
 function inspectSemanticKnowledge(intel: Intelligence, ref: SymbolRef, profile: SemanticProfile, world: World, includeFacts = false) {
@@ -660,7 +661,7 @@ function inspectSummary(store: Store, workspace: string, from: string, knowledge
       return text === undefined ? undefined : { blob: intel.blob(path), text };
     } });
     const session = new SummarySession(source);
-    const summary = session.query(ref);
+    const summary = discloseSummary(session.query(ref));
     return { kind: "computed" as const, summary, common, revision, cached, metrics: { ...session.metrics, invalidated: cached ? 1 : 0 } };
   }, false);
   if (observed.kind === "pending") return { incomplete: "Behavioral summaries require a current published source revision.", analysis: observed.analysis, ...provenance };

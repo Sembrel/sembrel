@@ -548,4 +548,17 @@ CREATE TABLE intel_behavior_summaries (
   payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 65536),
   PRIMARY KEY(workspace_id,path,name)
 ) WITHOUT ROWID, STRICT;
+`, `
+-- Derived artifacts are disposable. A format check also rejects writes by an old process
+-- that opened the database before the migration and still holds a connection.
+DROP TABLE intel_behavior_summaries;
+CREATE TABLE intel_behavior_summaries (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  path TEXT NOT NULL, name TEXT NOT NULL,
+  profile TEXT NOT NULL CHECK(coalesce(json_type(profile, '$.format') = 'integer' AND json_extract(profile, '$.format') >= 2, 0)),
+  artifact_id TEXT NOT NULL,
+  derived_revision INTEGER NOT NULL, derived_source TEXT,
+  payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 65536),
+  PRIMARY KEY(workspace_id,path,name)
+) WITHOUT ROWID, STRICT;
 `];

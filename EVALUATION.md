@@ -768,6 +768,10 @@ The supplementary public probe used the full, hash-pinned `tap.js` from `lodash-
 
 A separate rerun of the 12 authored Checkpoint 6 cases used the pinned Windows Hermes executable. Launch, compile and IR output took 89.6–411.0 ms per case, with a 127.0 ms median and 176.3 MiB peak RSS for the evaluator process. Other verification was running on the machine during the replay. The original isolated research timing is preserved above. The product timings exclude native compiler work. [Compiler reproduction](docs/behavioral-summaries.md)
 
+## Behavioral summary release remediation
+
+The original pre-integration check reproduced an unredacted synthetic string through the viewer API and persistent read-only MCP response. The fix projects derived string values and typed string identities after inference, before cache or transport. Permanent tests cover the ordinary and opt-in paths, transitive effects, concurrent readers, membership revocation, logical deletion of legacy rows, the old writer constraint and reuse after reopening. The frozen Checkpoint 9 results above remain historical. [Disclosure and migration](docs/cognition-disclosure.md)
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

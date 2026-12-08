@@ -49,6 +49,7 @@ const { result } = await response.json();
 - `sourceRevision` identifies the published source view. `paths` shows the bounded procedure findings and their evidence. An unresolved exit leaves subsequent behavior open. An assignment attempt leaves completion open.
 - `persistence` and `metrics` describe reuse or recomputation of the procedural summary. An in-progress publication may return `incomplete`.
 - `semanticEvidence` appears only when requested. Read the experimental findings with their own assumptions, applied contract citations, gaps and unresolved obligations. The typed view is calculated for that request.
+- A value of kind `opaque-literal` with type `string` uses a response-local reference. It preserves equality without exposing the string. [Disclosure and cache migration](cognition-disclosure.md)
 
 We verified all three interfaces on the same indexed fixture. On the fixture below, the review profile produced two grounded WeakMap applications and a scoped reuse finding. The Map-only profile had no applications and left reuse unresolved. The ordinary summary response omitted `semanticEvidence`.
 
