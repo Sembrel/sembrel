@@ -131,6 +131,8 @@ See the [design and coverage limits](conceptual-reasoning.md#typed-identity-and-
 
 `sembrel intelligence summary "path.js#function"` shows derived input relationships, conditional assignment attempts, callbacks and completion across bounded direct calls. The `summary` operation is also available under the existing read-only code-intelligence HTTP and MCP queries. It uses published source and leaves unknown effects open. [Supported source and evidence](behavioral-summaries.md)
 
+The response reports whether an artifact was stored, reused or recomputed. It includes the derivation revision and the current published revision used to validate it. Recomputed summaries identify changed dependency blobs or semantic profile components. A summary request during source publication returns incomplete until analysis has published the current revision. [Persistence and invalidation](persistent-semantic-intelligence.md)
+
 ## Feature candidates, subsystems, patterns and invariants
 
 - **Source groups** (called subsystems in the API) are directory-based heuristics; a flat directory with more than 14 files is split by shared file-name prefix.

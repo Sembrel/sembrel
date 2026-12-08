@@ -133,3 +133,7 @@ closed-world errors. Human expert review of the labels is outstanding.
 ## Phase III · Behavioral summaries (Checkpoint 6)
 
 A bounded procedure model composes argument identity, guards, returns, throws, and assignment attempts across direct calls. The read-only inquiry shares the published code-intelligence generation. The research variant also tests specification-derived `call` dispatch. The 12 authored cases exercised only a small subset, with no external expert rating or independently selected holdout. [Design and results](docs/behavioral-summaries.md)
+
+## Phase III · Persistent semantic intelligence (Checkpoint 7)
+
+Derived summary reuse checks the complete transitive source vector and semantic profile against the published view. Restart, unrelated edit, source and profile changes, incomplete indexing and interrupted publication were exercised on an authored engineering protocol. The working model leaves alternate proof maintenance and entity-level tracking open. [Design and concept discovery plan](docs/persistent-semantic-intelligence.md)

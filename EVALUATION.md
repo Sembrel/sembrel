@@ -707,6 +707,25 @@ The [raw evaluation](eval/research/checkpoint-6/results.jsonl) records dependenc
 
 Verification passed 167 tests with the optional embedding test skipped. Typecheck, production build, cold-start, retrieval, and the offline agent check passed. Lint reported zero errors and 67 fixture warnings. The tenant test rejects an outsider's summary request, and the published-source query test checks branch evidence against the indexed blob.
 
+## Phase III · Persistent semantic intelligence (Checkpoint 7)
+
+The [frozen engineering protocol](eval/research/checkpoint-7/protocol.md) uses authored source and checks exact dependency, path and evidence relationships. It does not provide independent behavior labels. The version mismatch test installs prior profile fingerprints for the compiler, contract pack and rules, then verifies recomputation independently for each. The production summary profile uses no callable contract pack. The process interruption test exits with an uncommitted cache write, and another process can then fill and reuse the cache.
+
+| Inquiry | Bodies analyzed | Query in new process | Next inquiry in same process |
+| --- | ---: | ---: | ---: |
+| First derivation | 3 | 52.32 ms | 0.82 ms |
+| Reopen and reuse | 0 | 2.63 ms | 0.35 ms |
+| Reuse after unrelated file edit | 0 | 3.17 ms | 0.47 ms |
+| Recompute after transitive leaf edit | 3 | 45.38 ms | 0.65 ms |
+| Recompute after direct root edit | 1 | 28.01 ms | 0.57 ms |
+| Unrelated declaration added to contributing file | 3 | 40.63 ms | 0.71 ms |
+
+Initial structural indexing took 31 ms and intelligence publication took 69 ms. The unrelated publication took 28.81 ms after an initial partial step, and the transitive edit publication took 44.01 ms. End-to-end child process time included module loading and took roughly 0.53–0.73 s. The measured processes peaked at roughly 131–137 MiB RSS. Four retained payloads occupied 2,312 bytes. SQLite grew by 16 KiB across the complete sequence, which included source publication and cache inserts. This was one local Windows run over a small corpus. Timings are descriptive and the body counters establish reuse.
+
+The warm read preserved the assignment guard and open exit. The transitive edit replaced the assignment observation with a throw cited to the new blob. The independent cached result survived. The negative import dependency changed from unresolved to returning once the missing file was published. Queries withheld results during partial indexing. Two workers both computed the same uncached request and left one reusable row. The recursive obligation stayed open and was not stored. [Raw results and source fingerprints](eval/research/checkpoint-7/results.json) · [Design, limits and reproducer](docs/persistent-semantic-intelligence.md)
+
+The full test suite passed 169 tests with one optional embedding test skipped. Typecheck, production build, the cold-start and retrieval evaluations, and the offline agent check passed. Lint reported zero errors and the same 67 historical fixture warnings. Focused tests verified workspace isolation, file and profile invalidation, interruption, concurrent access and immutable evidence.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

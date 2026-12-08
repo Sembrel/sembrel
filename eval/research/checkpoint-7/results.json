@@ -1,0 +1,1277 @@
+{
+  "platform": "win32",
+  "node": "v26.13.0",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-1335U",
+  "memoryBytes": 68388864000,
+  "fingerprints": {
+    "core/behavior-summary-cache.ts": "30a6040e83ba668131c27a10611874f77af9399f75040f756aa6f7733b74ee8a",
+    "core/behavior-summary.ts": "279367f3929ad29833bf5995797aebf610ab9d11d28b1f2cd2db8cef23725d78",
+    "core/behavior-summary-source.ts": "4fc3155e4eebede828fd90a0c88ad1570614f54bc409e946e40f250a6393340b",
+    "core/intelligence-synthesis.ts": "7318fd7f33d255cbf6a98908c5931d4084a64f5d09ff7152cac7427e8f97ced5",
+    "core/migrations.ts": "3b7946a72c9112e38531fe3bb86135cd147a62ef070f6beb6acf606385234754",
+    "eval/cognition-summary-persistence.ts": "b2a8b327eb79a2736343395d9fd2668b6acc7bd158deab5b6674721a7bc4599c",
+    "eval/research/checkpoint-7/protocol.md": "6f9b74f8ddabda86408d95ee81710e638627c1f46ec0d771e479b3f7868285ba"
+  },
+  "first": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": true
+            }
+          ],
+          "effects": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "kind": "write-attempt",
+              "receiver": {
+                "argument": 0
+              },
+              "key": "flag",
+              "value": {
+                "literal": true
+              }
+            }
+          ],
+          "exit": {
+            "source": {
+              "path": "leaf.js",
+              "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "kind": "unresolved",
+            "reason": "Assignment completion and heap effects are open."
+          }
+        },
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": false
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "derivedFrom": [
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              },
+              {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              }
+            ],
+            "kind": "return",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c"
+        },
+        {
+          "path": "relay.js",
+          "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314"
+        },
+        {
+          "path": "leaf.js",
+          "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 1,
+      "sourceRevision": "sha256:48175a66c57dc3d4ab1e1465748d269bf3a9f32c8973917aee9969bc5247bfa0",
+      "generation": 2,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 0,
+        "derived": 3,
+        "invalidated": 0
+      },
+      "persistence": {
+        "status": "stored",
+        "artifactId": "a509e8329b35b44c261f2edf25cd61bd6cc35dcb12b546882328003cfb210607",
+        "derivedRevision": 1,
+        "derivedSource": "sha256:48175a66c57dc3d4ab1e1465748d269bf3a9f32c8973917aee9969bc5247bfa0",
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.4419000000000324,
+    "queryMs": 52.32489999999996,
+    "warmMs": 0.8248000000000957,
+    "peakRss": 137756672,
+    "processMs": 641.8777
+  },
+  "reopened": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": true
+            }
+          ],
+          "effects": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "kind": "write-attempt",
+              "receiver": {
+                "argument": 0
+              },
+              "key": "flag",
+              "value": {
+                "literal": true
+              }
+            }
+          ],
+          "exit": {
+            "source": {
+              "path": "leaf.js",
+              "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "kind": "unresolved",
+            "reason": "Assignment completion and heap effects are open."
+          }
+        },
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": false
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "derivedFrom": [
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              },
+              {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              }
+            ],
+            "kind": "return",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c"
+        },
+        {
+          "path": "relay.js",
+          "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314"
+        },
+        {
+          "path": "leaf.js",
+          "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 1,
+      "sourceRevision": "sha256:48175a66c57dc3d4ab1e1465748d269bf3a9f32c8973917aee9969bc5247bfa0",
+      "generation": 2,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 1,
+        "derived": 0,
+        "invalidated": 0
+      },
+      "persistence": {
+        "status": "reused",
+        "artifactId": "a509e8329b35b44c261f2edf25cd61bd6cc35dcb12b546882328003cfb210607",
+        "derivedRevision": 1,
+        "derivedSource": "sha256:48175a66c57dc3d4ab1e1465748d269bf3a9f32c8973917aee9969bc5247bfa0",
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.4745000000000346,
+    "queryMs": 2.6322000000000116,
+    "warmMs": 0.3491999999999962,
+    "peakRss": 136851456,
+    "processMs": 538.0147999999999
+  },
+  "unrelated": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": true
+            }
+          ],
+          "effects": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "kind": "write-attempt",
+              "receiver": {
+                "argument": 0
+              },
+              "key": "flag",
+              "value": {
+                "literal": true
+              }
+            }
+          ],
+          "exit": {
+            "source": {
+              "path": "leaf.js",
+              "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "kind": "unresolved",
+            "reason": "Assignment completion and heap effects are open."
+          }
+        },
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": false
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "derivedFrom": [
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              },
+              {
+                "path": "leaf.js",
+                "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+                "line": 1
+              }
+            ],
+            "kind": "return",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c"
+        },
+        {
+          "path": "relay.js",
+          "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314"
+        },
+        {
+          "path": "leaf.js",
+          "blob": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 2,
+      "sourceRevision": "sha256:a5990d9cd36392a741731456dfc130b8fbc0d4b542f45583ee115b209afa75f6",
+      "generation": 4,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 1,
+        "derived": 0,
+        "invalidated": 0
+      },
+      "persistence": {
+        "status": "reused",
+        "artifactId": "a509e8329b35b44c261f2edf25cd61bd6cc35dcb12b546882328003cfb210607",
+        "derivedRevision": 1,
+        "derivedSource": "sha256:48175a66c57dc3d4ab1e1465748d269bf3a9f32c8973917aee9969bc5247bfa0",
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.393000000000029,
+    "queryMs": 3.169300000000021,
+    "warmMs": 0.47239999999999327,
+    "peakRss": 136990720,
+    "processMs": 527.1659999999997
+  },
+  "relevant": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": true
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "leaf.js",
+              "blob": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "kind": "throw",
+            "value": {
+              "argument": 0
+            }
+          }
+        },
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": false
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "derivedFrom": [
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              },
+              {
+                "path": "leaf.js",
+                "blob": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+                "line": 1
+              }
+            ],
+            "kind": "return",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c"
+        },
+        {
+          "path": "relay.js",
+          "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314"
+        },
+        {
+          "path": "leaf.js",
+          "blob": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 3,
+      "sourceRevision": "sha256:9a376af823a2229a62190256117731e40222770c5f02248ad6112de32de5455c",
+      "generation": 6,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 0,
+        "derived": 3,
+        "invalidated": 1
+      },
+      "persistence": {
+        "status": "recomputed",
+        "artifactId": "1ffab404bcbb1fa04cdda35cf9fdfed33871d350af42f150c9234137f32e1a3b",
+        "derivedRevision": 3,
+        "derivedSource": "sha256:9a376af823a2229a62190256117731e40222770c5f02248ad6112de32de5455c",
+        "invalidation": {
+          "reason": "dependencies",
+          "changes": [
+            {
+              "path": "leaf.js",
+              "previous": "05787b4c9c702e66a616e228bd4ea923423e3b9c8ccc02f2a27c3de51689c45f",
+              "current": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+              "unavailable": false
+            }
+          ]
+        },
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.4879999999999995,
+    "queryMs": 45.377500000000055,
+    "warmMs": 0.6520999999999049,
+    "peakRss": 143335424,
+    "processMs": 594.1203
+  },
+  "concurrent": [
+    {
+      "response": {
+        "procedure": {
+          "path": "race.js",
+          "name": "race"
+        },
+        "source": {
+          "path": "race.js",
+          "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765",
+          "line": 1
+        },
+        "paths": [
+          {
+            "conditions": [],
+            "effects": [],
+            "exit": {
+              "source": {
+                "path": "race.js",
+                "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765",
+                "line": 1
+              },
+              "calls": [],
+              "contracts": [],
+              "kind": "return",
+              "value": {
+                "argument": 0
+              }
+            }
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "race.js",
+            "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765"
+          }
+        ],
+        "origin": "intrinsic-analysis",
+        "analyzer": "sembrel-code-analysis@5",
+        "approved": false,
+        "alternatives": [],
+        "inference": "derived",
+        "summaryVersion": 1,
+        "revision": 4,
+        "sourceRevision": "sha256:2cf06e800a3588343645d78c929b9428aa2fbad141cc0a06af38231578cf349c",
+        "generation": 8,
+        "freshness": "current",
+        "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+        "metrics": {
+          "reused": 0,
+          "derived": 1,
+          "invalidated": 0
+        },
+        "persistence": {
+          "status": "stored",
+          "artifactId": "0ab11e77d53fc32452fb13015694e7f323e60e7bea7b65626c2dfa6996f50a50",
+          "derivedRevision": 4,
+          "derivedSource": "sha256:2cf06e800a3588343645d78c929b9428aa2fbad141cc0a06af38231578cf349c",
+          "profile": {
+            "format": 1,
+            "compiler": "typescript@5.9.3",
+            "analyzer": 5,
+            "adapter": "published-lexical-1",
+            "rules": "bounded-effects-1",
+            "contractPack": "none",
+            "assumptions": "synchronous-entry-1"
+          }
+        },
+        "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+      },
+      "openMs": 5.301199999999994,
+      "queryMs": 101.6191,
+      "warmMs": 0.9009999999999536,
+      "peakRss": 137539584,
+      "processMs": 1013.9142000000002
+    },
+    {
+      "response": {
+        "procedure": {
+          "path": "race.js",
+          "name": "race"
+        },
+        "source": {
+          "path": "race.js",
+          "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765",
+          "line": 1
+        },
+        "paths": [
+          {
+            "conditions": [],
+            "effects": [],
+            "exit": {
+              "source": {
+                "path": "race.js",
+                "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765",
+                "line": 1
+              },
+              "calls": [],
+              "contracts": [],
+              "kind": "return",
+              "value": {
+                "argument": 0
+              }
+            }
+          }
+        ],
+        "dependencies": [
+          {
+            "path": "race.js",
+            "blob": "fab97e5acccd6937835704a950a34281851d30a114d3cc269308c5d4aac05765"
+          }
+        ],
+        "origin": "intrinsic-analysis",
+        "analyzer": "sembrel-code-analysis@5",
+        "approved": false,
+        "alternatives": [],
+        "inference": "derived",
+        "summaryVersion": 1,
+        "revision": 4,
+        "sourceRevision": "sha256:2cf06e800a3588343645d78c929b9428aa2fbad141cc0a06af38231578cf349c",
+        "generation": 8,
+        "freshness": "current",
+        "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+        "metrics": {
+          "reused": 0,
+          "derived": 1,
+          "invalidated": 0
+        },
+        "persistence": {
+          "status": "stored",
+          "artifactId": "0ab11e77d53fc32452fb13015694e7f323e60e7bea7b65626c2dfa6996f50a50",
+          "derivedRevision": 4,
+          "derivedSource": "sha256:2cf06e800a3588343645d78c929b9428aa2fbad141cc0a06af38231578cf349c",
+          "profile": {
+            "format": 1,
+            "compiler": "typescript@5.9.3",
+            "analyzer": 5,
+            "adapter": "published-lexical-1",
+            "rules": "bounded-effects-1",
+            "contractPack": "none",
+            "assumptions": "synchronous-entry-1"
+          }
+        },
+        "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+      },
+      "openMs": 6.42960000000005,
+      "queryMs": 73.51829999999995,
+      "warmMs": 1.622600000000034,
+      "peakRss": 136986624,
+      "processMs": 1011.4110999999998
+    }
+  ],
+  "unrelatedRefreshMs": 28.80510000000004,
+  "relevantRefreshMs": 44.00559999999996,
+  "initialIndexMs": 31,
+  "initialRefreshMs": 69,
+  "baseline": {
+    "rows": 0,
+    "payloadBytes": 0,
+    "pages": 198,
+    "pageSize": 4096
+  },
+  "final": {
+    "rows": 4,
+    "payloadBytes": 2312,
+    "pages": 202,
+    "pageSize": 4096
+  },
+  "testedProfiles": [
+    "compiler",
+    "contractPack",
+    "rules"
+  ],
+  "sameFileDiagnostic": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": true
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "leaf.js",
+              "blob": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "kind": "throw",
+            "value": {
+              "argument": 0
+            }
+          }
+        },
+        {
+          "conditions": [
+            {
+              "source": {
+                "path": "leaf.js",
+                "blob": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8",
+                "line": 1
+              },
+              "calls": [
+                {
+                  "path": "entry.js",
+                  "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                  "line": 1
+                },
+                {
+                  "path": "relay.js",
+                  "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                  "line": 1
+                }
+              ],
+              "contracts": [],
+              "argument": 1,
+              "truthy": false
+            }
+          ],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "line": 1
+            },
+            "calls": [
+              {
+                "path": "entry.js",
+                "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+                "line": 1
+              },
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              }
+            ],
+            "contracts": [],
+            "derivedFrom": [
+              {
+                "path": "relay.js",
+                "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314",
+                "line": 1
+              },
+              {
+                "path": "leaf.js",
+                "blob": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8",
+                "line": 1
+              }
+            ],
+            "kind": "return",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c"
+        },
+        {
+          "path": "relay.js",
+          "blob": "5fffd9b554a645b4d5063e99dab0c1e2f86893a303190033776f7425ebaf1314"
+        },
+        {
+          "path": "leaf.js",
+          "blob": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 5,
+      "sourceRevision": "sha256:15acbbdbadbeb49fa2d7c1c22fb9daa78f693555c533a33952d9ccda2f2f2843",
+      "generation": 10,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 0,
+        "derived": 3,
+        "invalidated": 1
+      },
+      "persistence": {
+        "status": "recomputed",
+        "artifactId": "46af578983355cea2cb4d7e817e1c2476149f4fff2e9fc0cb72710aa787d671e",
+        "derivedRevision": 5,
+        "derivedSource": "sha256:15acbbdbadbeb49fa2d7c1c22fb9daa78f693555c533a33952d9ccda2f2f2843",
+        "invalidation": {
+          "reason": "dependencies",
+          "changes": [
+            {
+              "path": "leaf.js",
+              "previous": "c6294c96c7abc4f71a96b3d38c6aca90e71fe3330a1c6ddcd3ceb6e2e6ab7d2e",
+              "current": "c280fc5fc67f510d972bf292747b4bb85115792043493f550a6b25e8d4ed36f8",
+              "unavailable": false
+            }
+          ]
+        },
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.6891999999999143,
+    "queryMs": 40.630300000000034,
+    "warmMs": 0.7113000000000511,
+    "peakRss": 143417344,
+    "processMs": 718.4354999999996
+  },
+  "direct": {
+    "response": {
+      "procedure": {
+        "path": "entry.js",
+        "name": "entry"
+      },
+      "source": {
+        "path": "entry.js",
+        "blob": "1f703293428a39ba891f1eda0a9176ecea76d88551fb358744b8179655308686",
+        "line": 1
+      },
+      "paths": [
+        {
+          "conditions": [],
+          "effects": [],
+          "exit": {
+            "source": {
+              "path": "entry.js",
+              "blob": "1f703293428a39ba891f1eda0a9176ecea76d88551fb358744b8179655308686",
+              "line": 1
+            },
+            "calls": [],
+            "contracts": [],
+            "kind": "return",
+            "value": {
+              "argument": 0
+            }
+          }
+        }
+      ],
+      "dependencies": [
+        {
+          "path": "entry.js",
+          "blob": "1f703293428a39ba891f1eda0a9176ecea76d88551fb358744b8179655308686"
+        }
+      ],
+      "origin": "intrinsic-analysis",
+      "analyzer": "sembrel-code-analysis@5",
+      "approved": false,
+      "alternatives": [],
+      "inference": "derived",
+      "summaryVersion": 1,
+      "revision": 6,
+      "sourceRevision": "sha256:da9d9d6fb2717e5f5b24048225f5c3e8ab6285091fc7c41449e3dbb3b0566758",
+      "generation": 12,
+      "freshness": "current",
+      "assumptions": "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open.",
+      "metrics": {
+        "reused": 0,
+        "derived": 1,
+        "invalidated": 1
+      },
+      "persistence": {
+        "status": "recomputed",
+        "artifactId": "bd19bf90f384dd0391eb50d028787cc8bc874f69e40e234130c44db0465222f5",
+        "derivedRevision": 6,
+        "derivedSource": "sha256:da9d9d6fb2717e5f5b24048225f5c3e8ab6285091fc7c41449e3dbb3b0566758",
+        "invalidation": {
+          "reason": "dependencies",
+          "changes": [
+            {
+              "path": "entry.js",
+              "previous": "f58203fbcfa908a78834fbcc8f6f3edaa98d549b3d94c55059e0c3578455d38c",
+              "current": "1f703293428a39ba891f1eda0a9176ecea76d88551fb358744b8179655308686",
+              "unavailable": false
+            }
+          ]
+        },
+        "profile": {
+          "format": 1,
+          "compiler": "typescript@5.9.3",
+          "analyzer": 5,
+          "adapter": "published-lexical-1",
+          "rules": "bounded-effects-1",
+          "contractPack": "none",
+          "assumptions": "synchronous-entry-1"
+        }
+      },
+      "notice": "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification."
+    },
+    "openMs": 1.7559999999999718,
+    "queryMs": 28.010099999999966,
+    "warmMs": 0.5653999999999542,
+    "peakRss": 137310208,
+    "processMs": 728.7147999999997
+  }
+}

@@ -539,4 +539,13 @@ CREATE INDEX file_index_blob_lookup ON file_index(workspace_id,path,blob);
 CREATE INDEX review_maintenance_candidates ON entities(workspace_id) WHERE archived_at IS NULL
   AND (extractor_key IS NULL OR kind IN ('decision','requirement'));
 CREATE INDEX archived_entity_browse ON entities(workspace_id,name COLLATE NOCASE,id) WHERE archived_at IS NOT NULL;
+`, `
+CREATE TABLE intel_behavior_summaries (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  path TEXT NOT NULL, name TEXT NOT NULL,
+  profile TEXT NOT NULL, artifact_id TEXT NOT NULL,
+  derived_revision INTEGER NOT NULL, derived_source TEXT,
+  payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 65536),
+  PRIMARY KEY(workspace_id,path,name)
+) WITHOUT ROWID, STRICT;
 `];

@@ -8,6 +8,7 @@ import type { Basis, Fact } from "./code-analysis.ts";
 import { evaluateConcept, interpretConcepts } from "./conceptual-reasoning.ts";
 import { composeEffects } from "./effect-composition.ts";
 import { SummarySession } from "./behavior-summary.ts";
+import { loadSummary, saveSummary, summaryRevision, summaryProfile } from "./behavior-summary-cache.ts";
 import { summarySource } from "./behavior-summary-source.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
@@ -599,6 +600,7 @@ export function projectOverview(intel: Intelligence, depth: "compact" | "standar
 /** Read one consistent published generation across CLI, HTTP and MCP. */
 export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery): object {
   const input = intelligenceInput.parse(raw);
+  if (input.operation === "summary") return inspectSummary(store, workspace, input.from);
   return store.transaction(() => {
     const job = intelligenceState(store, workspace);
     if (input.operation === "status") return analysisStatus(store, workspace);
@@ -618,7 +620,40 @@ export function inspectIntelligence(store: Store, workspace: string, raw: Intell
   }, false);
 }
 
-function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof intelligenceInput.parse>, { operation: "status" | "overview" }>) {
+function inspectSummary(store: Store, workspace: string, from: string) {
+  const observed = store.transaction(() => {
+    const revision = summaryRevision(store, workspace);
+    if (!revision) return { kind: "pending" as const, analysis: analysisStatus(store, workspace) };
+    const intel = new Intelligence(store, workspace);
+    const { ref, alternatives } = resolveStart(intel, from);
+    const cached = loadSummary(store, workspace, ref);
+    const common = { ...provenance, alternatives, inference: "derived", summaryVersion: 1, ...revision,
+      freshness: "current", assumptions: "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open." };
+    if (cached && "summary" in cached) return { kind: "cached" as const, ready: { ...cached.summary, ...common,
+      metrics: { reused: 1, derived: 0, invalidated: 0 }, persistence: { status: "reused", artifactId: cached.id,
+        derivedRevision: cached.derivedRevision, derivedSource: cached.derivedSource, profile: summaryProfile } } };
+    const source = summarySource({ identity: path => intel.blob(path) || null, source: path => {
+      const text = intel.publishedText(path);
+      return text === undefined ? undefined : { blob: intel.blob(path), text };
+    } });
+    const session = new SummarySession(source);
+    const summary = session.query(ref);
+    return { kind: "computed" as const, summary, common, revision, cached, metrics: { ...session.metrics, invalidated: cached ? 1 : 0 } };
+  }, false);
+  if (observed.kind === "pending") return { incomplete: "Behavioral summaries require a current published source revision.", analysis: observed.analysis, ...provenance };
+  if (observed.kind === "cached") return tool(observed.ready);
+  const { summary, common, revision, cached, metrics } = observed;
+  const saved = saveSummary(store, workspace, revision, summary);
+  if (saved.status === "superseded" || saved.status === "busy") return {
+    incomplete: saved.status === "busy" ? "The summary could not be stored while another SQLite transaction held the database." :
+      "The published source changed or a dependency was unavailable while storing the summary.",
+    ...provenance, persistence: { status: saved.status } };
+  return tool({ ...summary, ...common, metrics, persistence: { status: saved.status === "stored" ? cached ? "recomputed" : "stored" : saved.status,
+    ...(saved.status === "stored" ? { artifactId: saved.id, derivedRevision: revision.revision, derivedSource: revision.sourceRevision } : {}),
+    ...(cached ? { invalidation: cached } : {}), profile: summaryProfile } });
+}
+
+function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof intelligenceInput.parse>, { operation: "status" | "overview" | "summary" }>) {
   const { store, workspace } = intel;
   const result = (): object => {
     switch (input.operation) {
@@ -673,16 +708,6 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
         const start = resolveStart(intel, input.from);
         return tool({ ...composeEffects(intel, start.ref, input.depth), ...(start.selection ? { startSelection: start.selection } : {}),
           alternatives: start.alternatives, ...provenance });
-      }
-      case "summary": {
-        const { ref, alternatives } = resolveStart(intel, input.from);
-        const source = summarySource({ identity: path => intel.blob(path) || null, source: path => {
-          const text = intel.publishedText(path);
-          return text === undefined ? undefined : { blob: intel.blob(path), text };
-        } });
-        const session = new SummarySession(source);
-        return tool({ ...session.query(ref), ...provenance, alternatives, inference: "derived", metrics: session.metrics,
-          summaryVersion: 1, assumptions: "Synchronous entry after module initialization. Direct local or relative named calls only. Assignment observations assume an object receiver and describe attempts. Assignment completion, successful mutation and unsupported effects remain open." });
       }
       case "concepts": {
         const start = resolveStart(intel, input.from);

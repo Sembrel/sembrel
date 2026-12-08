@@ -201,6 +201,11 @@ pinned ECMAScript source. The read-time interpreter evaluates a reviewed offline
 contract evidence together. Contract acquisition does not modify published analysis, approved intent or repository
 permissions. Selecting the baseline profile removes the added contracts from that query.
 
+The `summary` inquiry derives conditional behavioral paths from the current published source. Its workspace-scoped
+`intel_behavior_summaries` cache stores evidence and the transitive file dependency vector in one row. A consistent
+read snapshot validates the profile and vector. A separate short transaction verifies the publication again before writing.
+These artifacts are derived data outside portable knowledge exports and human approval. See [semantic persistence](docs/persistent-semantic-intelligence.md).
+
 ## Context retrieval
 
 The graph is a presentation of the same authorized repository snapshot. Its design, layout evaluation and browser measurements
