@@ -137,3 +137,7 @@ A bounded procedure model composes argument identity, guards, returns, throws, a
 ## Phase III · Persistent semantic intelligence (Checkpoint 7)
 
 Derived summary reuse checks the complete transitive source vector and semantic profile against the published view. Restart, unrelated edit, source and profile changes, incomplete indexing and interrupted publication were exercised on an authored engineering protocol. The working model leaves alternate proof maintenance and entity-level tracking open. [Design and concept discovery plan](docs/persistent-semantic-intelligence.md)
+
+## Phase III · Automatic concept formation (Checkpoint 8)
+
+Connected typed fragments discovered two reusable source-backed relations from six authored inputs. Both transferred to separate authored examples under stated assumptions; the newly pinned upstream example remained unresolved. The research lane freezes definitions and revises witness support by blob identity. [Research and release boundary](docs/concept-formation.md) · [Blind review packet](eval/research/checkpoint-8/review-packet.md)

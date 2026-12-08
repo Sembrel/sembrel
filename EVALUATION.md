@@ -726,6 +726,27 @@ The warm read preserved the assignment guard and open exit. The transitive edit 
 
 The full test suite passed 169 tests with one optional embedding test skipped. Typecheck, production build, the cold-start and retrieval evaluations, and the offline agent check passed. Lint reported zero errors and the same 67 historical fixture warnings. Focused tests verified workspace isolation, file and profile invalidation, interruption, concurrent access and immutable evidence.
 
+## Phase III · Automatic concept formation (Checkpoint 8)
+
+[The frozen protocol](eval/research/checkpoint-8/protocol.md) used six discovery programs, including two distractors, and eight separate authored transfer probes. It measured two expected scoped matches and six confusable cases. The implementation labels have not received independent expert review. Both the definition artifact and the [transfer results](eval/research/checkpoint-8/results.json) retain their hashes, witnesses and abstentions.
+
+| Arm | Expected transfer memberships matched | Confusable cases matched by any candidate |
+| --- | ---: | ---: |
+| A · Syntactic anti-unification | 2/2 | 6/6 |
+| B · Normalized operation feature intersection | 1/2 | 5/6 |
+| C · Exact whole behavioral structure | 1/2 | 0/6 |
+| D · Closed unary behavioral features | 2/2 | 4/6 |
+| E · Connected typed fragments | 2/2 | 0/6 |
+| F · Typed fragments with evidence checks | 2/2 | 0/6 |
+
+Both F matches are conditional. The opposing controls were unresolved in F and did not produce violation verdicts. E and F coincided in this corpus because each positive relational match had source evidence. The matcher with evidence checks abstained in an explicit missing-evidence unit test. The predefined rule supported one positive (`t1`), abstained on the guarded identity case, contradicted the wrong-receiver case and left the wrong-key and opaque computation cases unknown. These predefined verdicts are scored separately from learned memberships.
+
+The miner enumerated 204 candidates, of which 96 had repeated support and two were retained. The definition artifact occupied 22,673 bytes. The local discovery run used about 40 ms for source analysis and 8 ms for mining and baseline construction. Transfer scoring after extraction ranged from roughly 0.19 to 1.02 ms per authored case for the combined comparison machinery. Its process peaked at roughly 168 MiB RSS. These are single-run local costs. Identifier renaming preserved the verified match and the guarded relationship transferred across a different call structure. The supplementary pinned public `memoize-one` case abstained at callable perception, so there is no independently authored positive transfer result.
+
+A development-only edit removed the learned receiver/return relation. The weaker frequent fragment still matched and the stricter one abstained. Revalidation marked the edited supporting blob stale and the guarded definition tentative while retaining one live support. The unrevised keyed definition retained both supports. [Research design, source and reproduction](docs/concept-formation.md)
+
+Verification passed 170 tests with one optional embedding test skipped. Typecheck, build, cold-start, retrieval, and the offline agent check passed. Lint reported zero errors and the 67 previously reviewed fixture warnings. Final artifact regeneration after a type-only correction produced the same learned definitions, witness evidence and transfer decisions as the first frozen run.
+
 ## Proposal curation check (2026-12-05)
 
 Compared the pre-curation checkout (`60fb4d6`, 156 indexed Sembrel files) with the curation checkout (160 files)

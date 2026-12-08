@@ -1,0 +1,8 @@
+[
+  {"id":"d1","entry":"take","source":"const vault = new WeakMap();\nexport function take(token: object) {\n const prior = vault.get(token);\n if (prior !== undefined) return prior;\n vault.set(token, 7);\n return 7;\n}","view":"facts"},
+  {"id":"d2","entry":"load","source":"const table = Object.create(null);\nexport function load(name: string) {\n const found = table[name];\n if (found === undefined) { table[name] = 4; return 4; }\n return found;\n}","view":"facts"},
+  {"id":"d3","entry":"publish","source":"function apply(target) { target.visible = true; }\nexport function publish(item, allowed) {\n if (allowed) apply(item);\n return item;\n}","view":"procedure"},
+  {"id":"d4","entry":"select","source":"export function select(subject, permitted) {\n if (permitted) subject.active = true;\n return subject;\n}","view":"procedure"},
+  {"id":"d5","entry":"reflect","source":"export function reflect(value) { return value; }","view":"procedure"},
+  {"id":"d6","entry":"forward","source":"export function forward(notify, value) { return notify(value); }","view":"procedure"}
+]

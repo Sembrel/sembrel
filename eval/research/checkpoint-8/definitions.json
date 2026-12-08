@@ -1,0 +1,745 @@
+{
+  "profile": {
+    "algorithm": "connected-typed-fragments-1",
+    "compiler": "5.9.3",
+    "adapter": "c3-facts+c6-procedure-1",
+    "pack": "6e0375db8c8468c738a2f4b2148cc4635f10b2bd8903152870aa241bc71c9860",
+    "implementation": {
+      "../core/semantic-facts.ts": "0c81dde97c4be28fec527474a4538f4946c4abbda33b95603a575bf59a2f1468",
+      "../core/behavior-summary.ts": "279367f3929ad29833bf5995797aebf610ab9d11d28b1f2cd2db8cef23725d78",
+      "../core/behavior-summary-source.ts": "4fc3155e4eebede828fd90a0c88ad1570614f54bc409e946e40f250a6393340b",
+      "../core/conceptual-facts.ts": "62e2153285a9bfb54961d427571a1a31c2db2a446cbed6f43291b4270376933e",
+      "./relational-discovery.ts": "e3cc207355e82856c2cf2a9dc297b7932c99b937c70b6c171865008d33b60978",
+      "./cognition-discovery.ts": "dc882cd9755d8c4a34362ae26e21576f7a569999ca633f1fc2587ff6727917f8"
+    }
+  },
+  "definitions": [
+    {
+      "id": "23e45913b9488b55c4dd",
+      "atoms": [
+        {
+          "relation": "hit",
+          "roles": [
+            "path:0",
+            "probe:0"
+          ]
+        },
+        {
+          "relation": "lookup",
+          "roles": [
+            "path:0",
+            "probe:0",
+            "resource:0",
+            "key:0",
+            "value:0"
+          ]
+        },
+        {
+          "relation": "lookup",
+          "roles": [
+            "path:1",
+            "probe:0",
+            "resource:0",
+            "key:0",
+            "value:0"
+          ]
+        },
+        {
+          "relation": "miss",
+          "roles": [
+            "path:1",
+            "probe:0"
+          ]
+        },
+        {
+          "relation": "returns",
+          "roles": [
+            "path:0",
+            "value:0"
+          ]
+        },
+        {
+          "relation": "returns",
+          "roles": [
+            "path:1",
+            "value:1"
+          ]
+        },
+        {
+          "relation": "storesAfter",
+          "roles": [
+            "path:1",
+            "probe:0",
+            "resource:0",
+            "key:0",
+            "value:1"
+          ]
+        }
+      ],
+      "support": [
+        {
+          "id": "d1",
+          "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+          "evidence": [
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 1,
+              "offset": 14,
+              "endLine": 1,
+              "contract": {
+                "runtime": "ecma262-2025",
+                "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                "algorithmHash": "999549f195fab41c4a0509a1d33d983f819664b8d0836465464c5a45db4fedb0",
+                "clause": "sec-weakmap-iterable",
+                "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap-iterable"
+              }
+            },
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 3,
+              "offset": 82,
+              "endLine": 3,
+              "contract": {
+                "runtime": "ecma262-2025",
+                "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+                "clause": "sec-weakmap.prototype.get",
+                "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+              }
+            },
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 4,
+              "offset": 105,
+              "endLine": 4
+            },
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 4,
+              "offset": 126,
+              "endLine": 4
+            },
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 5,
+              "offset": 141,
+              "endLine": 5,
+              "contract": {
+                "runtime": "ecma262-2025",
+                "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+                "clause": "sec-weakmap.prototype.set",
+                "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+              }
+            },
+            {
+              "path": "d1.ts",
+              "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+              "line": 6,
+              "offset": 163,
+              "endLine": 6
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+          "evidence": [
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 1,
+              "offset": 14,
+              "endLine": 1
+            },
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 3,
+              "offset": 87,
+              "endLine": 3
+            },
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 4,
+              "offset": 105,
+              "endLine": 4
+            },
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 5,
+              "offset": 158,
+              "endLine": 5
+            },
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 4,
+              "offset": 128,
+              "endLine": 4
+            },
+            {
+              "path": "d2.ts",
+              "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+              "line": 4,
+              "offset": 145,
+              "endLine": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4a3fb3bdf8a3486ad9f9",
+      "atoms": [
+        {
+          "relation": "conditionFalse",
+          "roles": [
+            "path:0",
+            "value:0"
+          ]
+        },
+        {
+          "relation": "conditionTrue",
+          "roles": [
+            "path:1",
+            "value:0"
+          ]
+        },
+        {
+          "relation": "returns",
+          "roles": [
+            "path:0",
+            "value:1"
+          ]
+        },
+        {
+          "relation": "write-attempt",
+          "roles": [
+            "path:1",
+            "value:1",
+            "key:0",
+            "value:2"
+          ]
+        }
+      ],
+      "support": [
+        {
+          "id": "d3",
+          "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+          "evidence": [
+            {
+              "path": "d3.ts",
+              "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+              "line": 3
+            },
+            {
+              "path": "d3.ts",
+              "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+              "line": 1
+            },
+            {
+              "path": "d3.ts",
+              "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+              "line": 4
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "blob": "9e5d2c75db0f1edc401fca6de3361133a47008b7",
+          "evidence": [
+            {
+              "path": "d4.ts",
+              "blob": "9e5d2c75db0f1edc401fca6de3361133a47008b7",
+              "line": 2
+            },
+            {
+              "path": "d4.ts",
+              "blob": "9e5d2c75db0f1edc401fca6de3361133a47008b7",
+              "line": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hierarchy": [
+    {
+      "specific": "23e45913b9488b55c4dd",
+      "general": {
+        "id": "03723d9f4065ab376be6",
+        "atoms": [
+          {
+            "relation": "hit",
+            "roles": [
+              "path:0",
+              "probe:0"
+            ]
+          },
+          {
+            "relation": "lookup",
+            "roles": [
+              "path:0",
+              "probe:0",
+              "resource:0",
+              "key:0",
+              "value:0"
+            ]
+          },
+          {
+            "relation": "miss",
+            "roles": [
+              "path:1",
+              "probe:0"
+            ]
+          },
+          {
+            "relation": "returns",
+            "roles": [
+              "path:0",
+              "value:0"
+            ]
+          },
+          {
+            "relation": "returns",
+            "roles": [
+              "path:1",
+              "value:1"
+            ]
+          },
+          {
+            "relation": "storesAfter",
+            "roles": [
+              "path:1",
+              "probe:0",
+              "resource:0",
+              "key:0",
+              "value:1"
+            ]
+          }
+        ],
+        "support": [
+          {
+            "id": "d1",
+            "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+            "evidence": [
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 1,
+                "offset": 14,
+                "endLine": 1,
+                "contract": {
+                  "runtime": "ecma262-2025",
+                  "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                  "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                  "algorithmHash": "999549f195fab41c4a0509a1d33d983f819664b8d0836465464c5a45db4fedb0",
+                  "clause": "sec-weakmap-iterable",
+                  "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap-iterable"
+                }
+              },
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 3,
+                "offset": 82,
+                "endLine": 3,
+                "contract": {
+                  "runtime": "ecma262-2025",
+                  "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                  "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                  "algorithmHash": "994ebf81a68013f74588a1121e4afda8381b2a057025c7288624c46888a6c470",
+                  "clause": "sec-weakmap.prototype.get",
+                  "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.get"
+                }
+              },
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 4,
+                "offset": 105,
+                "endLine": 4
+              },
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 4,
+                "offset": 126,
+                "endLine": 4
+              },
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 5,
+                "offset": 141,
+                "endLine": 5,
+                "contract": {
+                  "runtime": "ecma262-2025",
+                  "revision": "84b38ad852ff426795fa29cebc06949027336c64",
+                  "sourceHash": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+                  "algorithmHash": "19a294c2a1466507879309022cd43ac7d6faa0d161fa6122a4ced72567502297",
+                  "clause": "sec-weakmap.prototype.set",
+                  "url": "https://tc39.es/ecma262/2025/multipage/keyed-collections.html#sec-weakmap.prototype.set"
+                }
+              },
+              {
+                "path": "d1.ts",
+                "blob": "11566f3ead47d8d032b25e1f6860a66004256d66",
+                "line": 6,
+                "offset": 163,
+                "endLine": 6
+              }
+            ]
+          },
+          {
+            "id": "d2",
+            "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+            "evidence": [
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 1,
+                "offset": 14,
+                "endLine": 1
+              },
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 3,
+                "offset": 87,
+                "endLine": 3
+              },
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 4,
+                "offset": 105,
+                "endLine": 4
+              },
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 5,
+                "offset": 158,
+                "endLine": 5
+              },
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 4,
+                "offset": 128,
+                "endLine": 4
+              },
+              {
+                "path": "d2.ts",
+                "blob": "e06a286bf5897ef36c74a795923540b21f42d2da",
+                "line": 4,
+                "offset": 145,
+                "endLine": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "specific": "4a3fb3bdf8a3486ad9f9",
+      "general": {
+        "id": "33a02885747304ebc1ef",
+        "atoms": [
+          {
+            "relation": "conditionFalse",
+            "roles": [
+              "path:0",
+              "value:0"
+            ]
+          },
+          {
+            "relation": "conditionTrue",
+            "roles": [
+              "path:1",
+              "value:0"
+            ]
+          },
+          {
+            "relation": "write-attempt",
+            "roles": [
+              "path:1",
+              "value:1",
+              "key:0",
+              "value:2"
+            ]
+          }
+        ],
+        "support": [
+          {
+            "id": "d3",
+            "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+            "evidence": [
+              {
+                "path": "d3.ts",
+                "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+                "line": 3
+              },
+              {
+                "path": "d3.ts",
+                "blob": "ade4389cd87d91648fa6dae409b2ae8592c21dc6",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "id": "d4",
+            "blob": "9e5d2c75db0f1edc401fca6de3361133a47008b7",
+            "evidence": [
+              {
+                "path": "d4.ts",
+                "blob": "9e5d2c75db0f1edc401fca6de3361133a47008b7",
+                "line": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "candidateCount": 204,
+  "frequentCount": 96,
+  "unary": [
+    {
+      "terms": [
+        "hit",
+        "lookup",
+        "miss",
+        "returns",
+        "storesAfter"
+      ],
+      "support": [
+        "d1",
+        "d2"
+      ]
+    },
+    {
+      "terms": [
+        "conditionFalse",
+        "conditionTrue",
+        "parameter",
+        "returns",
+        "write-attempt"
+      ],
+      "support": [
+        "d3",
+        "d4"
+      ]
+    }
+  ],
+  "baselines": [
+    {
+      "definition": "23e45913b9488b55c4dd",
+      "syntax": {
+        "tag": "SourceFile",
+        "arguments": [
+          {
+            "tag": "FirstStatement",
+            "arguments": [
+              {
+                "tag": "VariableDeclarationList",
+                "arguments": [
+                  {
+                    "tag": "VariableDeclaration",
+                    "arguments": [
+                      {
+                        "tag": "Identifier",
+                        "arguments": []
+                      },
+                      {
+                        "variable": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "FunctionDeclaration",
+            "arguments": [
+              {
+                "tag": "ExportKeyword",
+                "arguments": []
+              },
+              {
+                "tag": "Identifier",
+                "arguments": []
+              },
+              {
+                "tag": "Parameter",
+                "arguments": [
+                  {
+                    "tag": "Identifier",
+                    "arguments": []
+                  },
+                  {
+                    "variable": 1
+                  }
+                ]
+              },
+              {
+                "variable": 2
+              }
+            ]
+          },
+          {
+            "tag": "EndOfFileToken",
+            "arguments": []
+          }
+        ]
+      },
+      "operations": [
+        "bind",
+        "evaluate",
+        "guard",
+        "local",
+        "return",
+        "unknown",
+        "value"
+      ],
+      "unary": [
+        "hit",
+        "lookup",
+        "miss",
+        "returns",
+        "storesAfter"
+      ]
+    },
+    {
+      "definition": "4a3fb3bdf8a3486ad9f9",
+      "syntax": {
+        "variable": 0
+      },
+      "operations": [
+        "guard",
+        "local",
+        "return"
+      ],
+      "whole": "[{\"relation\":\"conditionFalse\",\"roles\":[\"path:0\",\"value:0\"]},{\"relation\":\"conditionTrue\",\"roles\":[\"path:1\",\"value:0\"]},{\"relation\":\"parameter\",\"roles\":[\"resource:0\"]},{\"relation\":\"parameter\",\"roles\":[\"resource:1\"]},{\"relation\":\"returns\",\"roles\":[\"path:0\",\"value:1\"]},{\"relation\":\"write-attempt\",\"roles\":[\"path:1\",\"value:1\",\"key:0\",\"value:2\"]}]",
+      "unary": [
+        "conditionFalse",
+        "conditionTrue",
+        "parameter",
+        "returns",
+        "write-attempt"
+      ]
+    }
+  ],
+  "analysisMs": 39.6773,
+  "miningMs": 7.807199999999966,
+  "assumptions": {
+    "procedure": "Synchronous entry after initialization with stable direct calls. A write attempt assumes an object receiver and leaves assignment completion open.",
+    "facts": [
+      {
+        "id": "d1",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": []
+      },
+      {
+        "id": "d2",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": []
+      },
+      {
+        "id": "d3",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": [
+          "The control flow is outside the semantic model."
+        ]
+      },
+      {
+        "id": "d4",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": [
+          "The control flow is outside the semantic model."
+        ]
+      },
+      {
+        "id": "d5",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": []
+      },
+      {
+        "id": "d6",
+        "assumptions": [
+          "A synchronous entry is analyzed after module initialization, with standard built-ins and parameter types respected.",
+          "Presence tests compare a captured lookup result with undefined. A hit model covers defined values only.",
+          "Dictionary indices modeled here are string literals or string-typed parameters under their input contract.",
+          "Property writes to parameters are assignment attempts. Runtime setters, proxies and failures are outside the model."
+        ],
+        "gaps": [
+          "The operation is outside the semantic model or may have unknown effects."
+        ]
+      }
+    ]
+  },
+  "rows": [
+    [
+      "d1",
+      8
+    ],
+    [
+      "d2",
+      8
+    ],
+    [
+      "d3",
+      6
+    ],
+    [
+      "d4",
+      6
+    ],
+    [
+      "d5",
+      3
+    ],
+    [
+      "d6",
+      3
+    ]
+  ]
+}

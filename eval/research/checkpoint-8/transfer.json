@@ -1,0 +1,10 @@
+[
+  {"id":"t1","entry":"resolve","source":"const ledger = new Map();\nexport function resolve(code: string) {\n const cached = ledger.get(code);\n if (cached !== undefined) return cached;\n const result = 11;\n ledger.set(code, result);\n return result;\n}","view":"facts","expected":"keyed"},
+  {"id":"t2","entry":"route","source":"function setReady(obj) { obj.ready = true; }\nfunction relay(on, obj) { if (on) setReady(obj); return obj; }\nexport function route(ready, input) { return relay(ready, input); }","view":"procedure","expected":"guarded"},
+  {"id":"t3","entry":"resolve","source":"const ledger = new Map();\nexport function resolve(code: string) {\n const cached = ledger.get(code);\n if (cached !== undefined) return cached;\n const result = 11;\n ledger.set('wrong', result);\n return result;\n}","view":"facts","expected":"open"},
+  {"id":"t4","entry":"resolve","source":"const ledger = new Map();\nconst side = new Map();\nexport function resolve(code: string) {\n const cached = ledger.get(code);\n if (cached !== undefined) return cached;\n side.set(code, 11);\n return 11;\n}","view":"facts","expected":"open"},
+  {"id":"t5","entry":"resolve","source":"const ledger = new Map();\nexport function resolve(code: string) {\n const cached = ledger.get(code);\n if (cached !== undefined) return 0;\n ledger.set(code, 11);\n return 11;\n}","view":"facts","expected":"open"},
+  {"id":"t6","entry":"route","source":"export function route(run, obj, enabled) {\n run(obj);\n if (enabled) obj.ready = true;\n return obj;\n}","view":"procedure","expected":"open"},
+  {"id":"t7","entry":"route","source":"export function route(ready, input) {\n if (ready) input.ready = true;\n return false;\n}","view":"procedure","expected":"open"},
+  {"id":"t8","entry":"resolve","source":"const ledger = new Map();\nexport function resolve(code: string, cb: () => number) {\n const cached = ledger.get(code);\n if (cached !== undefined) return cached;\n const result = cb();\n ledger.set(code, result);\n return result;\n}","view":"facts","expected":"open"}
+]

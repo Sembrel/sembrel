@@ -153,6 +153,8 @@ client. No paid model calls or live validation against private repositories were
 - [x] State hit, value and identity readings on every reuse claim, and replace closed-world contradictions on unresolved receivers with may-stores or coverage gaps. Evaluate on new cases. ([Checkpoint 5](docs/epistemic-reasoning.md), evaluator-only.)
 - [x] Compose guarded assignment attempts, argument identity and explicit exits across resolved procedures. Publish an optional read-only inquiry over published source and test transitive summary invalidation. ([Checkpoint 6](docs/behavioral-summaries.md).)
 - [x] Reuse bounded derived summaries across processes with published-blob and semantic-profile checks. ([Checkpoint 7](docs/persistent-semantic-intelligence.md).)
+- [x] Discover and freeze symbolic behavioral abstractions in an offline research lane. Measure conditional transfer, confusable controls and supporting blob invalidation. ([Checkpoint 8](docs/concept-formation.md).)
+- [ ] Consolidate the revision-aware read inquiry as the initial Project Cognition release. Seek human review and independently authored positive transfer before exposing learned abstractions.
 - [ ] Validate summary composition on independently selected code. Investigate heap footprints, callback retention, convergent loop and recursion summaries, and finer-grained invalidation.
 - [ ] Obtain human expert review of the pre-registered `claims-1` labels, then evaluate on a fresh, independently authored claim set.
 - [ ] Flow-sensitive escape analysis, conjunctive and producer-side conditions, and incremental reuse of claim analysis across edits.

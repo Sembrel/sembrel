@@ -1,0 +1,8 @@
+{
+  "repository": "alexreardon/memoize-one",
+  "commit": "d5acc5343970ee4b615d4d1d5da85c2436752a79",
+  "path": "src/memoize-one.ts",
+  "entry": "memoizeOne",
+  "sha256": "5d4b84a3f500aa604f1ed2bf7887b603e6f09e603117b43201e0d5f101f55e78",
+  "scope": "Supplementary upstream coverage probe pinned after the main protocol and before any analyzer run. This probe has no independently reviewed expected label."
+}
