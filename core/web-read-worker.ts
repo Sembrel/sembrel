@@ -15,7 +15,7 @@ export type WebReadRequest = Scope & (
   | { action: "knowledge-coverage"; focus?: string }
   | { action: "view-details"; view: "coverage" | "maintenance" }
 );
-type Reply = { id: number; data?: unknown; error?: { message: string; status?: AccessError["status"] } };
+type Reply = { id: number; data?: unknown; error?: { message: string; status?: AccessError["status"]; internal?: boolean } };
 type Job = { resolve: (result: unknown) => void; reject: (error: Error) => void };
 type Lane = { worker: Worker; pending: Map<number, Job>; next: number };
 type LaneName = "graph" | "retrieval" | "intelligence" | "views";
@@ -34,8 +34,14 @@ function createLane(name: LaneName) {
     const job = lane.pending.get(reply.id);
     if (!job) return;
     lane.pending.delete(reply.id);
-    if (reply.error) job.reject(reply.error.status ? new AccessError(reply.error.message, reply.error.status) : new Error(reply.error.message));
-    else job.resolve(reply.data);
+    if (reply.error) {
+      if (reply.error.status) job.reject(new AccessError(reply.error.message, reply.error.status));
+      else if (reply.error.internal) {
+        const err = new Error(reply.error.message) as NodeJS.ErrnoException;
+        err.code = "ERR_WORKER_INTERNAL";
+        job.reject(err);
+      } else job.reject(new Error(reply.error.message));
+    } else job.resolve(reply.data);
     if (!lane.pending.size) worker.unref();
   });
   worker.on("error", fail);

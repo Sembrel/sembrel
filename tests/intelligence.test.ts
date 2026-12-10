@@ -23,6 +23,336 @@ import { depthFixture, pathologicalFixture } from "../eval/cognition-depth.ts";
 type Json = Record<string, unknown>;
 type Effects = ReturnType<typeof composeEffects>;
 
+test("route arrows retain their class receiver, while ordinary callbacks and computed calls stay open", () => {
+  const project = coldWorkspace({
+    "server.ts": `class Parent {
+      handle(req) { if (req) return 1; return 0; }
+    }
+    class Server extends Parent {
+      private own(req) { if (req) return 2; return 3; }
+      handle(req) { return -1; }
+      start(app, transport) {
+        app.get("/mcp", req => this.own(req));
+        app.post("/mcp", req => super.handle(req));
+        app.get("/other", function (req) { return this.own(req); });
+        app.get("/computed", (req, key) => this[key](req));
+        app.get("/transport", req => transport.send(req));
+      }
+    }`,
+    "unrelated.ts": "class Impostor { own(req) { return req; } }",
+  });
+  try {
+    const ask = (from: string) => project.ask({ operation: "path", from, includeOutcomes: true }) as unknown as
+      ReturnType<typeof import("../core/intelligence-synthesis.ts").behaviorPath>;
+    const direct = ask("GET /mcp");
+    assert.ok(direct.participatingSymbols.includes("server.ts#Server.own"));
+    assert.equal(direct.conditionalOutcomes?.symbol, "server.ts#Server.own");
+    assert.equal(direct.conditionalOutcomes?.delegatedFrom?.line, 8);
+    assert.equal(direct.coverage.authorizationObserved, false);
+    assert.equal(direct.coverage.httpMiddlewareScope, true);
+    const parent = ask("POST /mcp");
+    assert.ok(parent.participatingSymbols.includes("server.ts#Parent.handle"));
+    assert.ok(!parent.participatingSymbols.includes("server.ts#Server.handle"));
+    assert.equal(parent.conditionalOutcomes?.outcomes.length, 2);
+    for (const route of ["GET /other", "GET /computed", "GET /transport"]) {
+      const open = ask(route);
+      assert.equal(open.coverage.incomplete, true, route);
+      assert.equal(open.conditionalOutcomes?.delegatedFrom, undefined, route);
+    }
+  } finally { project.dispose(); }
+});
+
+test("Electron boundaries require an import and literal channel; event candidates cite observed trace evidence", () => {
+  const project = coldWorkspace({
+    "main.ts": `import { ipcMain as inbound } from "electron";
+      import * as electron from "electron";
+      function alpha(event, payload) { bus.emit("changed", payload); }
+      function beta(event, payload) { bus.emit("changed", payload); }
+      inbound.handle("alpha", alpha);
+      electron.ipcMain.once("beta", beta);
+      inbound.on(channel, alpha);
+      impostor.handle("fake", alpha);
+      function shadow(inbound) { inbound.handle("shadowed", alpha); }
+    `,
+  });
+  try {
+    const result = project.ask({ operation: "entry-points", type: "ipc-handler" }) as { items: { name: string; handler: string }[] };
+    assert.deepEqual(result.items.map(item => [item.name, item.handler]), [["handle alpha", "main.ts#alpha"], ["once beta", "main.ts#beta"]]);
+    const features = project.ask({ operation: "features" }) as { features: { id: string; groupedBecause: string }[] };
+    assert.match(features.features.find(item => item.id === "feature:event:changed")?.groupedBecause ?? "", /Shared emitter identity and delivery are unverified/);
+  } finally { project.dispose(); }
+});
+
+test("entry headings account for examples omitted because they are in test files", () => {
+  const project = coldWorkspace({
+    "ui/demo.test.tsx": "export function Example() { return <button onClick={() => 1}>Example</button>; }",
+  });
+  try {
+    const overview = project.ask({ operation: "overview", depth: "standard" }) as {
+      entryPoints: { type: string; total: number; testEntries?: number; examples: string[] }[];
+    };
+    assert.deepEqual(overview.entryPoints, [{ type: "ui-component", total: 1, testEntries: 1, examples: [] }]);
+  } finally { project.dispose(); }
+});
+
+test("investigation separates inventories and architecture from exact traces and weak guesses", () => {
+  const project = coldWorkspace({
+    "lint.ts": "export function isReaderMethodCall() { return true; }",
+    "protocol.ts": `import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+      const server = new McpServer({ name: "Example" });
+      server.registerTool("inventory", () => 1);
+      export function createMCPSession() { if (!token) throw new Error("missing token"); return startTransport(); }
+      export function startTransport() { return server; }
+      export function register(app) { app.post("/mcp", () => createMCPSession()); }`,
+  });
+  const ask = (query: string, offset = 0) => project.ask({ operation: "investigate", query, offset, limit: 3 }) as unknown as
+    ReturnType<typeof import("../core/intelligence-synthesis.ts").investigate>;
+  try {
+    const broad = ask("how to read all MCPs");
+    assert.equal(broad.kind, "research");
+    if (broad.kind !== "research") return;
+    assert.ok(broad.symbols.some(item => item.id.includes("createMCPSession")));
+    assert.ok(!broad.symbols.some(item => item.id.includes("isReaderMethodCall")));
+    assert.throws(() => project.ask({ operation: "path", from: "how to read all mcps" }), /exact starting point/);
+    const architecture = ask("How does Model Context Protocol work?");
+    assert.equal(architecture.kind === "architecture" && architecture.answer.intent, "architecture");
+    assert.ok(architecture.kind === "architecture" && architecture.answer.entries.some(entry => entry.name === "POST /mcp"));
+    const tools = ask("List all MCP tools.");
+    assert.deepEqual(tools.kind === "inventory" && tools.items.map(item => item.name), ["inventory"]);
+    const servers = ask("Show all MCP servers.");
+    assert.deepEqual(servers.kind === "inventory" && servers.items.map(item => item.name), ["Example"]);
+    const callers = ask("What calls createMCPSession?");
+    assert.equal(callers.kind, "architecture");
+    assert.ok(callers.kind === "architecture" && callers.answer.answerClaims.some(claim => claim.statement.includes("POST /mcp")));
+    assert.equal(ask("POST /mcp").kind, "trace");
+    const absent = ask("How does turboencabulation work?");
+    assert.ok(absent.kind === "architecture" && absent.answer.status === "insufficient");
+  } finally { project.dispose(); }
+});
+
+test("trace groups dispatch alternatives by call site, including two identical calls on one line", () => {
+  const project = coldWorkspace({
+    "service.ts": `interface Port { send(): void }
+    export class Left implements Port { send() {} }
+    export class Right implements Port { send() {} }
+    export function publish(port: Port, retry: boolean) { if (retry) port.send(); port.send(); }`,
+  });
+  try {
+    const trace = project.ask({ operation: "path", from: "service.ts#publish" }) as unknown as
+      ReturnType<typeof import("../core/intelligence-synthesis.ts").behaviorPath>;
+    const open = trace.steps.filter(step => step.resolution === "ambiguous");
+    assert.equal(open.length, 2);
+    assert.notEqual(open[0].site, open[1].site);
+    assert.deepEqual(open.map(step => step.conditional), [true, false]);
+    for (const step of open) assert.deepEqual(step.candidates?.map(candidate => candidate.id),
+      ["service.ts#Left.send", "service.ts#Right.send"]);
+    assert.equal(trace.coverage.incomplete, true);
+  } finally { project.dispose(); }
+});
+
+test("middleware applicability uses Express receiver identity, scope, order and normal-request arity", () => {
+  const project = coldWorkspace({
+    "api.ts": `import express from "express";
+      import type { Application } from "express";
+      import { check } from "./auth";
+      export function setup(make: () => Application) {
+        const app: Application = make();
+        const second = express();
+        second.use("/mcp", check);
+        app.use("/mcp-admin", check);
+        app.use("/mcp", (error, req, res, next) => next(error));
+        app.use("/mcp", check);
+        app.use(dynamicMount(), check);
+        app.post("/mcp/run", req => handle(req));
+        app.use("/mcp", check);
+      }
+      function handle(req) { if (!req.valid) return 400; return 200; }`,
+    "auth.ts": "export function check(req,res,next) { if (!req.authenticated) return res.status(401); return next(); }",
+  });
+  try {
+    const trace = project.ask({ operation: "path", from: "POST /mcp/run", includeOutcomes: true }) as unknown as
+      ReturnType<typeof import("../core/intelligence-synthesis.ts").behaviorPath>;
+    assert.deepEqual(trace.middlewareEvidence.map(item => item.status), ["outside-route", "outside-route", "applicable", "potential", "outside-route"]);
+    assert.equal(trace.middlewareEvidence.find(item => item.status === "applicable")?.authorizationObserved, true);
+    assert.equal(trace.coverage.handlerAuthorizationObserved, false);
+    assert.equal(trace.coverage.middlewareAuthorizationObserved, true);
+    assert.equal(trace.conditionalOutcomes?.outcomes.length, 2);
+  } finally { project.dispose(); }
+});
+
+test("import-anchored discovery survives renaming and leaves unrelated registration shapes out", () => {
+  const project = coldWorkspace({
+    "extension.ts": `import * as api from "vscode";
+      import { ipcMain as bridge } from "electron";
+      import { setTimeout as later } from "node:timers";
+      import { EventEmitter as Bus } from "node:events";
+      import { container as registry } from "tsyringe";
+      import { execute } from "./worker";
+      const alias = execute;
+      const key = "example.run";
+      export function activate(context: api.ExtensionContext) {
+        api.commands.registerCommand(key, alias);
+        api.workspace.onDidChangeConfiguration(() => alias());
+        bridge.handle("example", alias);
+        const bus = new Bus();
+        bus.on("ready", alias);
+        later(alias, 100);
+        registry.register("service", {useFactory: () => alias()});
+      }
+      export function deactivate() {}
+      function decoy(api) { api.commands.registerCommand("fake.local", alias); }`,
+    "worker.ts": "export function execute() { return 1; }",
+  });
+  try {
+    const status = project.ask({ operation: "status" }) as { entryPoints: Record<string, number> };
+    assert.deepEqual(status.entryPoints, { command: 1, "event-listener": 2, "extension-lifecycle": 2, "ipc-handler": 1, "scheduled-job": 1, "service-registration": 1 });
+    const exact = project.ask({ operation: "path", from: "example.run" });
+    assert.equal(exact.start, "worker.ts#execute");
+  } finally { project.dispose(); }
+});
+
+test("a source-group inquiry reuses observations outside the precomputed overview", () => {
+  const files = Object.fromEntries(Array.from({ length: 18 }, (_, index) =>
+    [`group-${String(index).padStart(2, "0")}/index.ts`, `export function inspect() { return ${index}; }`]));
+  const project = coldWorkspace(files);
+  try {
+    const query = { operation: "subsystem", key: "group-17" } as const;
+    const first = project.ask(query);
+    const next = project.ask(query);
+    assert.equal(first.knowledgeStatus, "computed");
+    assert.equal(next.knowledgeStatus, "reused");
+    assert.equal(first.generation, next.generation);
+    assert.deepEqual(first.claims, next.claims);
+  } finally { project.dispose(); }
+});
+
+test("architecture investigation separates startup and extension manifests, reuses revision cache, and abstains on ungrounded topics", () => {
+  const project = coldWorkspace({
+    "package.json": JSON.stringify({
+      name: "demo-app",
+      main: "./dist/main.js",
+      scripts: { start: "node ./dist/main.js" },
+    }),
+    "tsconfig.json": JSON.stringify({ compilerOptions: { rootDir: "src", outDir: "dist" } }),
+    ".mcp.json": JSON.stringify({ mcpServers: { docs: { command: "npx", args: ["-y", "docs-mcp"] } } }),
+    "src/main.ts": `import { boot } from "./runtime";
+      boot();`,
+    "src/runtime.ts": `export function boot() { return init(); }
+      function init() { return true; }`,
+    "src/chat/service.ts": `export interface ChatPort { send(msg: string): void }
+      export class ChatService implements ChatPort {
+        send(msg: string) { if (!msg) throw new Error("empty"); return dispatch(msg); }
+      }
+      function dispatch(msg: string) { return msg.length; }`,
+    "src/chat/caller.ts": `import { ChatService } from "./service";
+      export function runChat(svc: ChatService) { return svc.send("hi"); }`,
+    "src/noise/ApplicationStartLogEntry.ts": `export class ApplicationStartLogEntry { start() { return "noise"; } }`,
+  });
+  const ask = (query: string) => project.ask({ operation: "investigate", query }) as unknown as
+    ReturnType<typeof import("../core/intelligence-synthesis.ts").investigate>;
+  try {
+    const start1 = ask("How does the application start?");
+    assert.equal(start1.kind, "architecture");
+    if (start1.kind !== "architecture") return;
+    assert.equal(start1.answer.intent, "startup");
+    assert.equal(start1.answer.knowledgeStatus, "computed");
+    assert.ok(start1.answer.boundaries.some(item => item.declaredTarget === "dist/main.js" && item.candidateTarget === "src/main.ts"));
+    assert.ok(start1.answer.edges.some(edge => edge.to === "src/runtime.ts#boot"));
+    assert.ok(!JSON.stringify(start1.answer).includes("ApplicationStartLogEntry"));
+    const start2 = ask("How does the application start?");
+    assert.equal(start2.kind === "architecture" && start2.answer.knowledgeStatus, "reused");
+
+    const chat = ask("How does the chat system work?");
+    assert.equal(chat.kind, "architecture");
+    if (chat.kind !== "architecture") return;
+    assert.equal(chat.answer.roots[0]?.path, "src/chat");
+    assert.ok(chat.answer.edges.some(edge => edge.kind === "implements" && edge.to === "src/chat/service.ts#ChatPort"));
+
+    const servers = ask("Show all MCP servers.");
+    assert.equal(servers.kind, "inventory");
+    if (servers.kind !== "inventory") return;
+    assert.deepEqual(servers.configured.map(item => ({ label: item.label, transport: item.transport })), [{ label: "docs", transport: "stdio" }]);
+
+    const absent = ask("How does the quantum-teleporter subsystem work?");
+    assert.equal(absent.kind, "architecture");
+    if (absent.kind !== "architecture") return;
+    assert.equal(absent.answer.status, "insufficient");
+    assert.equal(absent.answer.work.stop, "no-anchor");
+  } finally { project.dispose(); }
+});
+
+test("functional comprehension distinguishes domain workflows from telemetry, smoke scripts and UI accessories while bridging DI tokens", () => {
+  const project = coldWorkspace({
+    "src/telemetry/orderTelemetry.ts": `export function sendOrderTelemetry(id: string) { return id; }
+      export class OrderTelemetryService { record(id: string) { return sendOrderTelemetry(id); } }`,
+    ".github/scripts/order-smoke.ts": `export function sendOrder(id: string) { return id; }`,
+    "src/orders/test/mockOrderService.ts": `import { IOrderService } from "../common/orderTypes";
+      export class MockOrderService implements IOrderService { submitOrder(id: string) { return id; } }`,
+    "src/orders/ui/orderContentParts.ts": `export interface IOrderContentPart { render(): string }
+      export class LineItemContentPart implements IOrderContentPart { render() { return "item"; } }
+      export class TaxContentPart implements IOrderContentPart { render() { return "tax"; } }
+      export class OrderPickerService { pick() { return "a"; } }`,
+    "src/orders/common/orderTypes.ts": `export const IOrderService = "IOrderService";
+      export interface IOrderService { submitOrder(id: string): Promise<string>; }
+      export const IOrderStore = "IOrderStore";
+      export interface IOrderStore { save(id: string): void; }`,
+    "src/orders/common/orderStore.ts": `import { IOrderStore } from "./orderTypes";
+      export class OrderStore implements IOrderStore {
+        private items: string[] = [];
+        save(id: string) { if (!id) throw new Error("empty"); this.items.push(id); }
+      }`,
+    "src/orders/common/orderService.ts": `import { IOrderService, IOrderStore } from "./orderTypes";
+      export class OrderService implements IOrderService {
+        constructor(private readonly store: IOrderStore) {}
+        async submitOrder(id: string) {
+          if (!id) return "";
+          this.store.save(id);
+          return id;
+        }
+      }`,
+    "src/orders/browser/orderWidget.ts": `import { IOrderService } from "../common/orderTypes";
+      export class OrderWidget {
+        constructor(private readonly orderService: IOrderService) {}
+        async sendOrder(id: string) {
+          if (!id) return;
+          return this.orderService.submitOrder(id);
+        }
+      }`,
+  });
+  const ask = (query: string) => project.ask({ operation: "investigate", query }) as unknown as
+    ReturnType<typeof import("../core/intelligence-synthesis.ts").investigate>;
+  try {
+    const arch = ask("How do orders work?");
+    assert.equal(arch.kind, "architecture");
+    if (arch.kind !== "architecture") return;
+    const compNames = arch.answer.components.map(c => c.name);
+    assert.ok(compNames.includes("OrderService"));
+    assert.ok(compNames.includes("OrderStore"));
+    assert.ok(!compNames.includes("OrderPickerService"));
+    assert.ok(!compNames.includes("OrderTelemetryService"));
+    assert.ok(!compNames.includes("MockOrderService"));
+    assert.ok(arch.answer.directAnswer.includes("OrderService"));
+
+    const flow = ask("What happens when a user sends an order?");
+    assert.equal(flow.kind, "architecture");
+    if (flow.kind !== "architecture") return;
+    assert.equal(flow.answer.intent, "workflow");
+    const chain = flow.answer.workflow.map(s => `${s.actor}.${s.operation}`);
+    assert.ok(chain.includes("OrderWidget.sendOrder"), JSON.stringify(flow.answer));
+    assert.ok(chain.includes("OrderService.submitOrder"), JSON.stringify(flow.answer.workflow));
+    assert.ok(chain.includes("OrderStore.save"));
+    const serialized = JSON.stringify(flow.answer);
+    assert.ok(!serialized.includes("sendOrderTelemetry"));
+    assert.ok(!serialized.includes("order-smoke.ts"));
+    assert.ok(!serialized.includes("MockOrderService"));
+
+    const telem = ask("How does order telemetry work?");
+    assert.equal(telem.kind, "architecture");
+    if (telem.kind !== "architecture") return;
+    assert.ok(telem.answer.components.some(c => c.name === "OrderTelemetryService"));
+  } finally { project.dispose(); }
+});
+
 test("summary reuse rebases evidence across call sites, and budgets and recursion stay labelled", () => {
   const project = coldWorkspace(pathologicalFixture);
   const ask = (from: string, depth = 2) => project.ask({ operation: "effects", from, depth }) as unknown as Effects;

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
+import { architectureAnswer, architectureQuestion, architectureRevision } from "./architecture-investigation.ts";
+import { declaredBoundaries } from "./declared-boundaries.ts";
 import { projectBriefing } from "./briefing.ts";
 import type { ProjectBriefingOptions } from "./briefing.ts";
 import { analyzerVersion } from "./code-analysis.ts";
@@ -13,8 +15,8 @@ import { summarySource } from "./behavior-summary-source.ts";
 import { discloseDerived, discloseSummary } from "./derived-disclosure.ts";
 import { Intelligence, parseSymbolId, symbolId, testPath, trace } from "./intelligence.ts";
 import { intelligenceState } from "./intelligence-state.ts";
-import type { Evidence, SymbolRef, Trace } from "./intelligence.ts";
-import { tokens } from "./model.ts";
+import type { Evidence, MiddlewareRegistration, SymbolRef, Trace } from "./intelligence.ts";
+import { words } from "./task-context.ts";
 import { semanticFacts } from "./semantic-facts.ts";
 import { baselineSemanticPack, bundledSemanticPack, semanticProfiles } from "./semantic-contracts.ts";
 import type { Store } from "./store.ts";
@@ -33,13 +35,20 @@ const weakest = (items: Inference[]): Inference => items.includes("heuristic") ?
 const provenance = { origin: "intrinsic-analysis", analyzer: `sembrel-code-analysis@${analyzerVersion}`, approved: false as const };
 export const analysisNotice = "Static analysis of published source. Conditional steps may not execute, and source order is not runtime order. Not approved intent and not verification.";
 
-const cached = <T>(intel: Intelligence, kind: string, key: string, basis: string, build: () => T): T & { computedAtGeneration: number } => {
+const cached = <T>(intel: Intelligence, kind: string, key: string, basis: string, build: () => T): T & { computedAtGeneration: number; knowledgeStatus: "reused" | "computed" } => {
   const row = intel.store.get("SELECT basis,generation,data FROM intel_synthesis WHERE workspace_id=? AND kind=? AND key=?", intel.workspace, kind, key);
-  if (row && row.basis === basis) return { ...(JSON.parse(String(row.data)) as T), computedAtGeneration: Number(row.generation) };
+  if (row && row.basis === basis) return { ...(JSON.parse(String(row.data)) as T), computedAtGeneration: Number(row.generation), knowledgeStatus: "reused" };
   const data = build(), generation = intel.generation();
-  intel.cacheSynthesis?.(() => intel.store.run(`INSERT INTO intel_synthesis VALUES (?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,key) DO UPDATE SET basis=excluded.basis,
-    generation=excluded.generation,data=excluded.data`, intel.workspace, kind, key, basis, generation, JSON.stringify(data)));
-  return { ...data, computedAtGeneration: generation };
+  intel.cacheSynthesis?.(() => {
+    const payload = JSON.stringify(discloseDerived(data));
+    if (kind === "architecture" && Buffer.byteLength(payload) > 96_000) return;
+    intel.store.run(`INSERT INTO intel_synthesis VALUES (?,?,?,?,?,?) ON CONFLICT(workspace_id,kind,key) DO UPDATE SET basis=excluded.basis,
+      generation=excluded.generation,data=excluded.data`, intel.workspace, kind, key, basis, generation, payload);
+    if (kind === "architecture") intel.store.run(`DELETE FROM intel_synthesis WHERE workspace_id=? AND kind=? AND key IN
+      (SELECT key FROM intel_synthesis WHERE workspace_id=? AND kind=? ORDER BY generation DESC,key LIMIT -1 OFFSET 32)`,
+    intel.workspace, kind, intel.workspace, kind);
+  });
+  return { ...data, computedAtGeneration: generation, knowledgeStatus: "computed" };
 };
 
 /** Groups source files into subsystems by directory; a large flat directory is split by shared file-name prefix. */
@@ -68,7 +77,9 @@ function sourcePaths(intel: Intelligence) {
 const placeholders = (items: unknown[]) => items.map(() => "?").join(",");
 
 function buildSubsystem(intel: Intelligence, key: string, members: string[], keys: Map<string, string>) {
-  const analysed = members.slice(0, 80), marks = placeholders(analysed);
+  const analysed = members.slice(0, 80);
+  if (!analysed.length) throw new Error("No analysed files in this subsystem.");
+  const marks = placeholders(analysed);
   const incoming = new Map<string, number>();
   for (const row of intel.store.all(`SELECT target_path AS path,target,count(*) AS total FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path IN (${marks})
     AND path NOT IN (${marks}) GROUP BY target_path,target`, intel.workspace, ...analysed, ...analysed)) incoming.set(`${row.path}#${row.target}`, Number(row.total));
@@ -120,7 +131,7 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([subsystem, links]) => ({ subsystem, links }));
   };
   const tests = intel.store.all(`SELECT path,source,min(line) AS line,count(*) AS links FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path IN (${marks}) AND source LIKE 'test: %'
-    AND resolution IN ('resolved','inferred') GROUP BY path,source ORDER BY links DESC LIMIT 12`, intel.workspace, ...analysed)
+    AND resolution IN ('resolved','inferred') GROUP BY path,source ORDER BY links DESC LIMIT 13`, intel.workspace, ...analysed)
     .map(row => ({ test: String(row.source).slice(6), ...intel.evidence(String(row.path), Number(row.line)), association: "calls or instantiates a symbol in this subsystem" }));
   const entryPoints = intel.store.all(`SELECT name,type,path,line,basis FROM intel_entries WHERE workspace_id=? AND (path IN (${marks}) OR target_path IN (${marks})) ORDER BY type,name LIMIT 30`,
     intel.workspace, ...analysed, ...analysed).map(row => ({ name: String(row.name), type: String(row.type), inference: inference(row.basis as Basis), evidence: intel.evidence(String(row.path), Number(row.line)) }));
@@ -132,7 +143,7 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
     inference: "derived", evidence: [item.evidence], symbols: [item.id] }));
   const written = [...tables].filter(([, value]) => value.writes.length), read = [...tables].filter(([, value]) => value.reads.length && !value.writes.length);
   if (written.length) claims.push({ claim: `Writes ${written.map(([name]) => name).slice(0, 8).join(", ")}.`, inference: weakest(written.flatMap(([, value]) => value.inference)), evidence: written.flatMap(([, value]) => value.writes.slice(0, 1)).slice(0, 6) });
-  if (read.length) claims.push({ claim: `Reads ${read.map(([name]) => name).slice(0, 8).join(", ")} without writing them.`, inference: weakest(read.flatMap(([, value]) => value.inference)), evidence: read.flatMap(([, value]) => value.reads.slice(0, 1)).slice(0, 6) });
+  if (read.length) claims.push({ claim: `Reads ${read.map(([name]) => name).slice(0, 8).join(", ")} in the sampled source.`, inference: weakest(read.flatMap(([, value]) => value.inference)), evidence: read.flatMap(([, value]) => value.reads.slice(0, 1)).slice(0, 6) });
   const describe: [Fact["type"], (count: number) => string][] = [
     ["authorization", count => `Contains ${count} authorization check${count > 1 ? "s" : ""}.`], ["validation", count => `Validates input in ${count} place${count > 1 ? "s" : ""}.`],
     ["transaction", count => `Uses transactions in ${count} place${count > 1 ? "s" : ""}.`], ["retry", count => `Retries in ${count} place${count > 1 ? "s" : ""}.`],
@@ -152,10 +163,10 @@ function buildSubsystem(intel: Intelligence, key: string, members: string[], key
     effect("authorization") ? `${effect("authorization")!.count} authorization check${effect("authorization")!.count > 1 ? "s" : ""}.` : "",
     dependsOn.length ? `Calls into ${dependsOn.slice(0, 4).map(item => item.subsystem).join(", ")}.` : "",
     dependents.length ? `Used by ${dependents.slice(0, 4).map(item => item.subsystem).join(", ")}.` : "",
-    tests.length ? `${tests.length} associated test${tests.length > 1 ? "s" : ""}.` : ""].filter(Boolean).join(" ");
-  return { key, files: members.slice(0, 40), fileCount: members.length, symbols, summary, claims, entryPoints, dependsOn, dependents,
+    tests.length ? `${Math.min(tests.length, 12)} test associations shown.` : ""].filter(Boolean).join(" ");
+  return { key, files: members.slice(0, 40), fileCount: members.length, filesConsidered: analysed.length, symbols, summary, claims, entryPoints, dependsOn, dependents,
     persistence: [...tables].slice(0, 20).map(([table, value]) => ({ table, reads: value.reads, writes: value.writes, inference: weakest(value.inference) })),
-    tests,
+    tests: tests.slice(0, 12), testsLimited: tests.length > 12,
     uncertainty: { unresolvedCalls: resolution.unresolved ?? 0, ambiguousCalls: resolution.ambiguous ?? 0, externalCalls: resolution.external ?? 0, symbolsOverBudget: truncated,
       notes: [...limits.slice(0, 6), ...(members.length > analysed.length ? [`Only the first ${analysed.length} of ${members.length} files were read for this description.`] : []),
         ...(unresolved ? [`${unresolved} call sites could not be tied to one declaration, so dependencies listed here may be incomplete.`] : [])] },
@@ -174,7 +185,7 @@ function subsystemIndex(intel: Intelligence) {
 
 export function subsystem(intel: Intelligence, key: string, index = subsystemIndex(intel)) {
   const members = index.groups.find(([name]) => name === key)?.[1];
-  if (!members) throw new Error("No analysed subsystem has that key. List subsystems first.");
+  if (!members?.length) throw new Error("No analysed subsystem has that key. List subsystems first.");
   const listed = members.slice(0, 80), marks = placeholders(listed);
   const edges = ["path", "target_path"].map(column => intel.store.all(`SELECT path,source,target_path,target,kind,resolution,line FROM intel_edges ${column === "target_path" ? "INDEXED BY intel_edges_to" : ""}
     WHERE workspace_id=? AND ${column} IN (${marks}) ${column === "target_path" ? "AND target_path<>''" : ""}
@@ -205,39 +216,91 @@ function topic(type: string, name: string, handler: string) {
   return undefined;
 }
 
-interface EntryRow { name: string; type: string; path: string; line: number; targetPath: string; target: string; basis: Basis; evidence: string; middleware: string[] }
+interface EntryRow { name: string; type: string; path: string; line: number; targetPath: string; target: string; basis: Basis; evidence: string; middleware: string[]; middlewareRegistrations: MiddlewareRegistration[] }
+const entryColumns = "name,type,path,line,target_path AS targetPath,target,basis,evidence,data";
+function parseEntry(row: Record<string, unknown>): EntryRow {
+  const data = JSON.parse(String(row.data)) as Partial<Pick<EntryRow, "middleware" | "middlewareRegistrations">>;
+  return { name: String(row.name), type: String(row.type), path: String(row.path), line: Number(row.line),
+    targetPath: String(row.targetPath), target: String(row.target), basis: row.basis as Basis, evidence: String(row.evidence),
+    middleware: data.middleware ?? [], middlewareRegistrations: data.middlewareRegistrations ?? [] };
+}
+
 function entryRows(intel: Intelligence, limit = 400): EntryRow[] {
-  return intel.store.all("SELECT name,type,path,line,target_path AS targetPath,target,basis,evidence,data FROM intel_entries WHERE workspace_id=? ORDER BY path,line LIMIT ?", intel.workspace, limit)
-    .map(row => ({ name: String(row.name), type: String(row.type), path: String(row.path), line: Number(row.line), targetPath: String(row.targetPath), target: String(row.target),
-      basis: row.basis as Basis, evidence: String(row.evidence), middleware: (JSON.parse(String(row.data)) as { middleware?: string[] }).middleware ?? [] }))
-    .filter(row => !testPath(row.path));
+  return intel.store.all(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=? ORDER BY path,line LIMIT ?`, intel.workspace, limit)
+    .map(parseEntry).filter(row => !testPath(row.path));
+}
+
+function entriesOfType(intel: Intelligence, type: string, limit: number) {
+  return intel.store.all(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=? AND type=? ORDER BY path,line,name LIMIT ?`,
+    intel.workspace, type, limit).map(parseEntry);
+}
+
+function middlewareFor(entry: EntryRow) {
+  return [...entry.middlewareRegistrations.flatMap(item => item.status === "applicable" && item.handler ? [item.handler] : []), ...entry.middleware];
 }
 
 /** Facts reachable from an entry point, with middleware listed before the handler because it is registered first. */
 function entryTrace(intel: Intelligence, entry: EntryRow, budget = { depth: 5, steps: 120 }) {
   const traces: Trace[] = [];
-  for (const id of entry.middleware) if (id.includes("#")) traces.push(trace(intel, parseSymbolId(id), { depth: 3, steps: 30 }));
+  for (const id of middlewareFor(entry)) if (id.includes("#")) traces.push(trace(intel, parseSymbolId(id), { depth: 3, steps: 30 }));
   if (entry.targetPath) traces.push(trace(intel, { path: entry.targetPath, name: entry.target }, budget));
   return { steps: traces.flatMap(item => item.steps), symbols: [...new Set(traces.flatMap(item => item.symbols))],
     unresolved: traces.reduce((total, item) => total + item.unresolved, 0), truncated: traces.some(item => item.truncated),
+    incomplete: traces.some(item => item.truncated || item.unresolved || item.external) ||
+      entry.middleware.some(id => !id.includes("#")) || entry.middlewareRegistrations.some(item => item.status === "potential"),
     unresolvedMiddleware: entry.middleware.filter(id => !id.includes("#")) };
 }
 
 function buildFeatures(intel: Intelligence) {
-  const index = subsystemIndex(intel), entries = entryRows(intel).filter(row => row.type !== "middleware");
+  const index = subsystemIndex(intel);
+  const types = intel.store.all("SELECT DISTINCT type FROM intel_entries WHERE workspace_id=? AND type<>'middleware' ORDER BY type",
+    intel.workspace).map(item => String(item.type));
+  const entries = types.flatMap(type => entriesOfType(intel, type, 40).filter(row => !testPath(row.path)));
   const shared = new Map<string, number>();
   for (const entry of entries) shared.set(`${entry.targetPath}#${entry.target}`, (shared.get(`${entry.targetPath}#${entry.target}`) ?? 0) + 1);
-  const clusters = new Map<string, { entry: EntryRow; traced?: ReturnType<typeof entryTrace> }[]>();
+  type Member = { entry: EntryRow; traced?: ReturnType<typeof entryTrace> };
+  const clusters = new Map<string, Member[]>(), eventClusters = new Map<string, { members: Member[]; topics: Set<string | undefined> }>();
   let ungrouped = 0;
+  let traces = 0;
   for (const entry of entries) {
     // Several entries dispatching inside one function cannot be told apart statically, so their effects are not attributed.
     const isolated = shared.get(`${entry.targetPath}#${entry.target}`) === 1 && Boolean(entry.targetPath);
-    const traced = isolated ? entryTrace(intel, entry) : undefined;
+    const traced = isolated && traces < 96 ? entryTrace(intel, entry, { depth: 4, steps: 60 }) : undefined;
+    if (traced) traces++;
     const noun = topic(entry.type, entry.name, entry.target) ?? traced?.steps.find(step => step.kind === "db-write")?.target;
+    const member = { entry, traced };
+    for (const event of new Set(traced?.steps.filter(step => step.kind === "event-emit" && step.target).map(step => step.target!))) {
+      const cluster = eventClusters.get(event) ?? { members: [], topics: new Set() };
+      cluster.members.push(member);
+      cluster.topics.add(noun);
+      eventClusters.set(event, cluster);
+    }
     if (!noun) { ungrouped++; continue; }
-    clusters.set(noun, [...(clusters.get(noun) ?? []), { entry, traced }]);
+    clusters.set(noun, [...(clusters.get(noun) ?? []), member]);
   }
-  const features = [...clusters].map(([noun, members]) => {
+  // Names propose clusters. Common implementation scope or a shared,
+  // source-cited persistence observation keeps the entries in the same group.
+  const connected = (a: Member, b: Member) => {
+    const left = a.entry.targetPath, right = b.entry.targetPath;
+    if (left && right && index.keys.get(left) && index.keys.get(left) === index.keys.get(right)) return true;
+    return a.traced?.steps.some(step => /^db-/.test(step.kind) && step.target &&
+      b.traced?.steps.some(other => other.target === step.target && /^db-/.test(other.kind) && other.source.path === step.source.path));
+  };
+  const scoped = [...clusters].flatMap(([name, members]) => {
+    const groups: Member[][] = [];
+    for (const member of members) {
+      const matching = groups.filter(group => group.some(item => connected(member, item)));
+      const combined = [member, ...matching.flat()];
+      for (const group of matching) groups.splice(groups.indexOf(group), 1);
+      groups.push(combined);
+    }
+    return groups.map((group, index) => ({ name, members: group, event: false, suffix: index ? `:${index + 1}` : "" }));
+  });
+  const features = [
+    ...scoped,
+    ...[...eventClusters].filter(([, { members, topics }]) => members.length >= 2 && (topics.size >= 2 || topics.has(undefined)))
+      .map(([name, { members }]) => ({ name, members, event: true, suffix: "" })),
+  ].map(({ name: noun, members, event, suffix }) => {
     const steps = members.flatMap(member => member.traced?.steps ?? []);
     const collect = (kind: string) => {
       const found = new Map<string, { evidence: Evidence[]; inference: Inference[] }>();
@@ -251,20 +314,28 @@ function buildFeatures(intel: Intelligence) {
     };
     const guarded = members.filter(member => member.traced?.steps.some(step => step.kind === "authorization"));
     const traced = members.filter(member => member.traced);
+    const scopeUnknown = members.filter(member => !guarded.includes(member) && (!member.traced || member.traced.incomplete)).length;
     const symbols = [...new Set(members.flatMap(member => member.traced?.symbols ?? []))];
     const systems = [...new Set([...members.map(member => member.entry.path), ...symbols.map(id => parseSymbolId(id).path)].map(path => index.keys.get(path)).filter(Boolean))] as string[];
     const tests = new Map<string, { test: string; path: string; line: number; direct: boolean }>();
     for (const id of symbols.slice(0, 15)) for (const item of intel.tests(parseSymbolId(id))) tests.set(`${item.path}#${item.test}`, item);
     const writes = collect("db-write"), unresolved = members.reduce((total, member) => total + (member.traced?.unresolved ?? 0), 0);
     const untraced = members.length - traced.length;
-    return { id: `feature:${noun}`, name: noun, classification: "implementation-discovered" as const,
+    const role = members.every(({ entry }) => entry.type === "extension-lifecycle" || entry.type === "scheduled-job") ? "lifecycle" :
+      event || members.every(({ entry }) => entry.type === "event-listener") ? "event mechanism" :
+      members.every(({ entry }) => entry.type === "service-registration") ? "service" :
+      members.every(({ entry }) => /^(?:mcp-|ipc-handler|message-handler)/.test(entry.type)) ? "integration boundary" :
+      writes.length || members.length > 1 && tests.size ? "capability candidate" : "implementation lead";
+    return { id: event ? `feature:event:${noun}` : `feature:${noun}${suffix}`, name: event ? `Event: ${noun}` : noun, classification: "implementation-discovered" as const, role,
       entryPoints: members.slice(0, 10).map(({ entry }) => ({ name: entry.name, type: entry.type, inference: inference(entry.basis), evidence: intel.evidence(entry.path, entry.line),
         handler: entry.targetPath ? symbolId({ path: entry.targetPath, name: entry.target }) : null })),
       systems, writes, reads: collect("db-read").filter(item => !writes.some(write => write.name === item.name)),
-      authorization: { checks: collect("authorization"), entryPointsReachingACheck: guarded.length, entryPointsTraced: traced.length },
+      authorization: { checks: collect("authorization"), entryPointsReachingACheck: guarded.length, entryPointsTraced: traced.length,
+        scopeUnknown, notObserved: members.length - guarded.length - scopeUnknown },
       validation: collect("validation").length, events: collect("event-emit").map(item => item.name), network: collect("network").length > 0,
       tests: [...tests.values()].slice(0, 8).map(item => ({ test: item.test, ...intel.evidence(item.path, item.line), association: item.direct ? "calls a participating symbol" : "reaches a participating symbol through one call" })),
-      groupedBecause: `${members.length} entry point${members.length > 1 ? "s" : ""} share the term “${noun}” in their route, name or handler${writes.length ? ` and reach writes to ${writes.map(item => item.name).slice(0, 3).join(", ")}` : ""}.`,
+      groupedBecause: event ? `${members.length} distinct entry-point traces contain calls that appear to emit the literal event “${noun}”. Shared emitter identity and delivery are unverified.`
+        : `${members.length} entry point${members.length > 1 ? "s share implementation scope or a cited data observation around" : " was sampled for"} “${noun}”${writes.length ? ` and reach writes to ${writes.map(item => item.name).slice(0, 3).join(", ")}` : ""}.`,
       uncertainty: [...(unresolved ? [`${unresolved} call sites on these paths could not be resolved; effects behind them are not listed.`] : []),
         ...(untraced ? [`${untraced} entry point${untraced > 1 ? "s share" : " shares"} a dispatching function or has no resolved handler, so no effects were attributed to ${untraced > 1 ? "them" : "it"}.`] : []),
         ...(members.some(member => member.traced?.truncated) ? ["A path exceeded the analysis budget and was cut short."] : []),
@@ -273,8 +344,8 @@ function buildFeatures(intel: Intelligence) {
   }).sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name));
   const substantial = features.filter(feature => feature.entryPoints.length >= 2 || feature.writes.length || feature.network || feature.events.length);
   return { features: substantial.slice(0, 60).map(feature => ({ ...feature, weight: undefined })), entryPointsConsidered: entries.length,
-    minorEntryPoints: features.length - substantial.length + ungrouped,
-    note: entries.length ? "Feature candidates group entry points by a shared term and by what their handlers reach. They describe observed implementation only."
+    minorEntryPoints: features.filter(feature => !feature.id.startsWith("feature:event:")).length - substantial.filter(feature => !feature.id.startsWith("feature:event:")).length + ungrouped,
+    note: entries.length ? "Capability and implementation leads use up to 40 registrations per kind and up to 96 traces. A shared name proposes a group. Implementation scope or cited data effects support keeping it together."
       : "No routes, commands, tools, server actions or interactive components were recognised, so no feature candidates were formed. Libraries are described through subsystems instead.", ...provenance };
 }
 
@@ -297,7 +368,7 @@ function buildPatterns(intel: Intelligence) {
     exceptions: multiple.slice(0, 6).map(([table, paths]) => `${table} is written from ${paths.size} files: ${[...paths].slice(0, 3).join(", ")}`) });
   const dataFiles = new Set([...writes, ...reads].map(row => row.path)), sourceFiles = sourcePaths(intel).filter(path => !testPath(path));
   if (dataFiles.size && sourceFiles.length >= 6 && dataFiles.size <= Math.max(2, sourceFiles.length / 4)) patterns.push({ pattern: "Observed persistence locations",
-    observation: `Database reads and writes appear in ${dataFiles.size} of ${sourceFiles.length} analysed source files (${[...dataFiles].slice(0, 5).join(", ")}).`, inference: "derived",
+    observation: `Sampled database facts cite ${dataFiles.size.toLocaleString()} files. This investigation excludes test files and samples up to 2,000 read and 2,000 write facts; the analysis index contains ${sourceFiles.length.toLocaleString()} non-test source files.`, inference: "derived",
     evidence: [...dataFiles].slice(0, 5).map(path => { const row = [...writes, ...reads].find(item => item.path === path)!; return intel.evidence(row.path, row.line); }), exceptions: [] });
   const transactions = factRows("transaction");
   const transactional = transactions.filter(row => writes.some(write => write.path === row.path && write.symbol === row.symbol));
@@ -311,11 +382,11 @@ function buildPatterns(intel: Intelligence) {
   const paired = [...new Set(emits.map(row => row.target))].filter(name => name && listens.some(row => row.target === name)) as string[];
   if (paired.length) patterns.push({ pattern: "Event-driven workflow", inference: "heuristic", observation: `${paired.length} event name${paired.length > 1 ? "s are" : " is"} both emitted and listened for: ${paired.slice(0, 8).join(", ")}.`,
     evidence: paired.slice(0, 4).flatMap(name => [emits.find(row => row.target === name)!, listens.find(row => row.target === name)!]).map(row => intel.evidence(row.path, row.line)),
-    exceptions: [...new Set(emits.map(row => row.target))].filter(name => name && !paired.includes(name)).slice(0, 5).map(name => `${name} is emitted with no analysed listener`) });
+    exceptions: [...new Set(emits.map(row => row.target))].filter(name => name && !paired.includes(name)).slice(0, 5).map(name => `No listener for ${name} was found in the sample`) });
   const interfaces = all(`SELECT target_path AS path,target,count(DISTINCT e.path || '#' || e.source) AS total,min(e.path) AS firstPath,min(e.line) AS line FROM intel_edges e WHERE workspace_id=? AND kind='implements'
     AND target_path<>'' GROUP BY target_path,target HAVING total>=2 LIMIT 12`);
   if (interfaces.length) patterns.push({ pattern: "Adapter interfaces", inference: "extracted", observation: `${interfaces.length} interface${interfaces.length > 1 ? "s have" : " has"} two or more implementing classes: ${interfaces.map(row => `${row.target} (${row.total})`).join(", ")}.`,
-    evidence: interfaces.slice(0, 5).map(row => intel.evidence(String(row.firstPath), Number(row.line))), exceptions: ["Calls through these interfaces are reported as ambiguous because the implementation is chosen at run time."] });
+    evidence: interfaces.slice(0, 5).map(row => intel.evidence(String(row.firstPath), Number(row.line))), exceptions: ["An interface may have multiple possible implementations. The applicable implementation depends on the receiver."] });
   const middleware = entryRows(intel).filter(row => row.type === "middleware" || row.middleware.length);
   if (middleware.length >= 2) patterns.push({ pattern: "Middleware chain", inference: weakest(middleware.map(row => inference(row.basis))), observation: `${middleware.length} registrations pass middleware before a handler or install it globally.`,
     evidence: middleware.slice(0, 5).map(row => intel.evidence(row.path, row.line)), exceptions: [] });
@@ -355,10 +426,10 @@ function buildInvariants(intel: Intelligence) {
     tests: { test: string; path: string; line: number }[]; notes: string[] }[] = [];
   const guarded = mutating.filter(item => item.guard), open = mutating.filter(item => !item.guard);
   if (guarded.length) invariants.push({
-    statement: `Entry points that write persistent state reach an authorization check before the first write (${guarded.length} of ${mutating.length} analysed mutating entry points).`,
-    level: open.length ? "detected" : "observed-on-all-analysed-paths", inference: "heuristic", evidence: guarded.slice(0, 8).map(item => item.guard!.source),
+    statement: `Entry points that write persistent state: an apparent authorization check was observed before a write in ${guarded.length} of ${mutating.length} sampled traces.`,
+    level: "detected", inference: "heuristic", evidence: guarded.slice(0, 8).map(item => item.guard!.source),
     exceptions: open.slice(0, 12).map(item => ({ entryPoint: item.entry.name, evidence: intel.evidence(item.entry.path, item.entry.line),
-      reason: `No authorization check precedes the write to ${item.write.target} in source order${item.unresolvedBefore ? `; ${item.unresolvedBefore} unresolved call${item.unresolvedBefore > 1 ? "s" : ""} before it may hide one` : ""}.` })),
+      reason: `No authorization check was observed before the write to ${item.write.target}${item.unresolvedBefore ? `; ${item.unresolvedBefore} unresolved call${item.unresolvedBefore > 1 ? "s" : ""} before it may hide one` : ""}.` })),
     tests: [], notes: ["Authorization checks are recognised by naming and by 401/403 or permission errors, so this is a heuristic reading.",
       "Order is source order along resolved calls; a check under a branch is counted even though it may not run on every execution.",
       ...(guarded.some(item => item.guard!.conditional) ? ["At least one of the checks sits under a condition."] : [])] });
@@ -368,14 +439,22 @@ function buildInvariants(intel: Intelligence) {
     AND json_extract(x.value,'$.type') IN ('authorization','validation','guard','cleanup','transaction') LIMIT 3000`, intel.workspace)
     .filter(row => !testPath(String(row.path)));
   const withTests = (path: string, symbol: string) => intel.tests({ path, name: symbol }).slice(0, 4).map(item => ({ test: item.test, path: item.path, line: item.line }));
-  let listed = 0;
+  const candidates = new Map<string, typeof rows>();
   for (const row of rows) {
+    const group = posix.dirname(String(row.path));
+    const bucket = candidates.get(group);
+    if (bucket) bucket.push(row); else candidates.set(group, [row]);
+  }
+  const ranked = [...candidates.values()].flatMap(bucket => bucket.map((row, index) => ({ row, index })))
+    .sort((a, b) => a.index - b.index);
+  let listed = 0;
+  for (const { row } of ranked) {
     if (listed >= 40) break;
     const path = String(row.path), symbol = String(row.symbol), type = String(row.type);
     const top = !row.conditional;
     if ((type === "authorization" || type === "validation" || type === "guard") && row.outcome === "throw" && top && (row.exported || symbol.includes("."))) {
       listed++;
-      invariants.push({ statement: `${symbol} rejects the call ${String(row.detail)}.`, level: "observed-on-all-analysed-paths", inference: type === "guard" ? "extracted" : "heuristic",
+      invariants.push({ statement: `${symbol} has a rejection guard: ${String(row.detail)}.`, level: "detected", inference: type === "guard" ? "extracted" : "heuristic",
         evidence: [intel.evidence(path, Number(row.line))], exceptions: [], tests: withTests(path, symbol),
         notes: ["The guard is an unconditional statement of this function. Statements before it can still exit earlier.", ...(type === "guard" ? [] : [`Classified as ${type} from the condition's wording.`])] });
     } else if (type === "cleanup" && /calls/.test(String(row.detail))) {
@@ -386,11 +465,11 @@ function buildInvariants(intel: Intelligence) {
   }
   return { invariants, mutatingEntryPointsAnalysed: mutating.length,
     levels: { detected: "seen in at least one analysed location", "observed-on-all-analysed-paths": "held on every statically analysed path; unresolved calls are listed as exceptions or notes" },
-    note: "Candidates only. Tests listed are associated by static calls, not executed here. None of these is an approved requirement or a verified property.", ...provenance };
+    note: "Up to 40 local candidates selected across directories from a sample of 3,000 facts, plus any shared entry-point observation. Tests listed are associated by static calls, not executed here. None of these is an approved requirement or a verified property.", ...provenance };
 }
 
 const generationBasis = (intel: Intelligence) => `${analyzerVersion}:${intel.generation()}`;
-export const features = (intel: Intelligence) => cached(intel, "features", "all", generationBasis(intel), () => buildFeatures(intel));
+export const features = (intel: Intelligence) => cached(intel, "features", "all", `2:${generationBasis(intel)}`, () => buildFeatures(intel));
 export const patterns = (intel: Intelligence) => cached(intel, "patterns", "all", generationBasis(intel), () => buildPatterns(intel));
 export const invariants = (intel: Intelligence) => cached(intel, "invariants", "all", generationBasis(intel), () => buildInvariants(intel));
 
@@ -419,6 +498,8 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
   const linked = currentFiles ? Number(store.get("SELECT count(*) AS total FROM intel_links WHERE workspace_id=? AND linked=1", workspace)?.total) : 0;
   const processed = Number(files?.processed ?? 0), unavailable = Number(files?.unavailable ?? 0);
   const group = (sql: string) => Object.fromEntries(store.all(sql, workspace).map(item => [String(item.name), Number(item.total)]));
+  const edgeCounts = ready ? store.all(`SELECT resolution AS name,count(*) AS total,
+    sum(kind IN ('calls','instantiates')) AS calls FROM intel_edges WHERE workspace_id=? GROUP BY resolution`, workspace) : null;
   const stats = row ? JSON.parse(String(row.stats)) as { frameworks: string[] } : { frameworks: [] };
   const sampleSymbols = ready || !processed ? [] : store.all(`SELECT s.name,s.path,s.line,i.blob FROM intel_symbols s
     JOIN intel_files i INDEXED BY intel_files_progress USING(workspace_id,path) ${published}
@@ -433,7 +514,8 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
     files: { indexed: indexed.length, supportedLanguage: supported, analysed: processed - unavailable, pending: supported - processed,
       contentUnavailable: unavailable, linked },
     symbols: Number(files?.symbols ?? 0), sampleSymbols,
-    relationships: ready ? group("SELECT resolution AS name,count(*) AS total FROM intel_edges WHERE workspace_id=? GROUP BY resolution") : null,
+    relationships: edgeCounts && Object.fromEntries(edgeCounts.map(item => [String(item.name), Number(item.total)])),
+    callRelationships: edgeCounts && Object.fromEntries(edgeCounts.map(item => [String(item.name), Number(item.calls)])),
     entryPoints: ready ? group("SELECT type AS name,count(*) AS total FROM intel_entries WHERE workspace_id=? GROUP BY type") : null,
     frameworksDeclared: ready ? stats.frameworks : [],
     stages: { structuralIndex: "complete", symbolAnalysis: supported === processed ? "complete" : processed ? "partial" : "pending",
@@ -441,7 +523,7 @@ function computeAnalysisStatus(store: Store, workspace: string, synthesizing: bo
       synthesis: ready ? "complete" : job.phase === "synthesis" ? "running" : "pending" },
     capabilities: ["TypeScript and JavaScript declarations, imports, exports and re-exports", "import-, export- and type-annotation-based call resolution with an explicit resolution level",
       "per-function guards, early exits, throws, catch and finally, retry loops", "SQL-literal table reads and writes, transaction boundaries, file, network, process and event effects",
-      "HTTP routes, middleware, Next.js routes, pages and server actions, MCP tools, CLI commands, tests", "source-ordered cross-file behavioural paths", "subsystem, feature, pattern and candidate-invariant synthesis"],
+      "HTTP routes, middleware, Next.js routes, pages and server actions, MCP tools, CLI commands, Electron IPC registrations, tests", "source-ordered cross-file behavioural paths", "subsystem, feature, pattern and candidate-invariant synthesis"],
     limitations: ["No type checker: calls through untyped values, computed members, dependency injection containers and dynamic dispatch are reported unresolved.",
       "Control flow is per function: branches are marked conditional, paths are not enumerated and loops are not unrolled.", "Data flow is limited to parameters passed directly to callees.",
       "Languages other than TypeScript and JavaScript have no symbol or behaviour analysis.", "Authorization, validation and retry classification is by naming and shape and is labelled heuristic.",
@@ -457,6 +539,7 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("status") }),
   z.object({ operation: z.literal("overview"), depth: z.enum(["compact", "standard"]).default("compact") }),
   z.object({ operation: z.literal("search"), query: text, limit: page.limit }),
+  z.object({ operation: z.literal("investigate"), query: text, offset: page.offset, limit: z.number().int().min(1).max(30).default(12) }),
   z.object({ operation: z.literal("symbols"), query: text, kind: z.string().max(20).optional(), path: z.string().max(400).optional(), ...page }),
   z.object({ operation: z.literal("symbol"), id: text }),
   z.object({ operation: z.literal("references"), id: text, direction: z.enum(["callers", "callees", "both"]).default("both"), ...page }),
@@ -477,69 +560,156 @@ export const intelligenceInput = z.discriminatedUnion("operation", [
 ]);
 export type IntelligenceQuery = z.input<typeof intelligenceInput>;
 
-const intents: [string, RegExp, string][] = [
-  ["trace-path", /\bhow (?:does|do|is|are)\b|\bwhat happens\b|\btrace\b|\bflow\b|\bpath\b|\bend.to.end\b/i, "Ranks entry points first; follow the best match with operation \"path\"."],
-  ["locate-authorization", /\bauth\w*|\bpermission|\ballowed\b|\brole\b|\baccess control\b|\bwho can\b/i, "Boosts symbols with recorded authorization checks."],
-  ["find-tests", /\btests?\b|\bspec\b|\bassert/i, "Includes test cases and ranks symbols with associated tests."],
-  ["persistence", /\bpersist|\bsave[sd]?\b|\bstor(?:e|ed|age)\b|\bdatabase\b|\btable\b|\bwrit(?:e|es|ten)\b|\bsql\b/i, "Boosts symbols with recorded database or file writes."],
-  ["failure-handling", /\berror|\bfail|\bretr(?:y|ies)\b|\bexception|\brecover|\btimeout/i, "Boosts symbols with throws, catch blocks and retry loops."],
+const filler = new Set("how what where who which does did doing work list show read all find describe tell about explain go use please happen when get overview architecture".split(" "));
+const normalize = (value: string) => value.normalize("NFKC")
+  .replace(/\bmodel context protocol\b/gi, "mcp")
+  .replace(/\b([A-Z]{2,})s\b/g, "$1")
+  .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+  .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+  .replace(/\bauthenticat\w*\b/gi, "authn")
+  .replace(/\bauthori[sz]\w*\b/gi, "authz")
+  .replace(/\b(?:stored|storage|persistence|persisted|persisting)\b/gi, "store")
+  .replace(/\b(?:fail(?:s|ed|ing|ures?)?|errors?|exceptions?)\b/gi, "fail")
+  .replace(/\b(?:creates?|created|creating|initiali[sz](?:e[sd]?|ing|ation))\b/gi, "create")
+  .replace(/\b(?:dependencies|dependency|depends?)\b/gi, "dependency");
+const queryWords = (value: string) => new Set([...words(normalize(value))].map(term =>
+  term.length > 5 && /(?:ed|ing)$/.test(term)
+    ? term.replace(/(?:ed|ing)$/, "").replace(/([b-df-hj-np-tv-z])\1$/, "$1").replace(/^stor$/, "store")
+    : term));
+const catalog: { terms: RegExp; type: string; domain?: string }[] = [
+  { terms: /\bentry points?\b/i, type: "entry-points" },
+  { terms: /\btools?\b/i, type: "mcp-tool", domain: "mcp" }, { terms: /\bservers?\b/i, type: "mcp-server", domain: "mcp" },
+  { terms: /\b(?:routes?|endpoints?)\b/i, type: "http-route" }, { terms: /\bcommands?\b/i, type: "command" },
+  { terms: /\bmiddleware\b/i, type: "middleware" }, { terms: /\b(?:channels?|ipc)\b/i, type: "ipc-handler" },
+  { terms: /\b(?:listeners?|events?|subscriptions?)\b/i, type: "event-listener" }, { terms: /\b(?:jobs?|schedules?|timers?)\b/i, type: "scheduled-job" },
+  { terms: /\b(?:services?|providers?)\b/i, type: "service-registration" }, { terms: /\bextensions?\b/i, type: "extension-lifecycle" },
+  { terms: /\b(?:ui components?|interactive components?)\b/i, type: "ui-component" },
+  { terms: /\b(?:messages?|websockets?)\b/i, type: "message-handler" },
+  { terms: /\b(?:external integrations?|third.party integrations?)\b/i, type: "external-integration" },
+  { terms: /\b(?:background operations?|scheduled operations?)\b/i, type: "scheduled-job" },
 ];
-// Drops a plural or tense suffix and a doubled final consonant, so "cancelled" matches "cancel".
-const stemOf = (term: string) => term.length > 4 ? term.replace(/(?:ing|ed|es|s)$/, "").replace(/([b-df-hj-np-tv-z])\1$/, "$1") : term;
-function search(intel: Intelligence, query: string, limit: number) {
-  const terms = [...new Set(tokens(query))].filter(term => term.length > 2).slice(0, 8);
-  const [intent, , strategy] = intents.find(([, pattern]) => pattern.test(query)) ?? ["find-implementation", /./, "Ranks symbols by name and by terms in their derived behaviour summary."];
-  const boost: Record<string, RegExp> = { "locate-authorization": /authorization/, persistence: /writes |reads /, "failure-handling": /throws|catches|retries/ };
-  const scores = new Map<string, { path: string; name: string; kind: string; line: number; summary: string; score: number; matched: string[] }>();
-  for (const term of terms) {
-    const stem = stemOf(term);
-    for (const row of intel.store.all(`SELECT path,name,kind,line,summary,instr(lower(name),?)>0 AS named FROM intel_symbols WHERE workspace_id=? AND (instr(lower(name),?)>0 OR instr(lower(summary),?)>0 OR instr(lower(path),?)>0)
-      AND kind<>'module' LIMIT 400`, stem, intel.workspace, stem, stem, stem)) {
-      const key = `${row.path}#${row.name}`, item = scores.get(key) ?? { path: String(row.path), name: String(row.name), kind: String(row.kind), line: Number(row.line), summary: String(row.summary), score: 0, matched: [] };
-      item.score += row.named ? 3 : 1;
-      item.matched.push(term);
-      scores.set(key, item);
-    }
-  }
-  const ranked = [...scores.values()].filter(item => intent === "find-tests" || item.kind !== "test").map(item => ({ ...item,
-    score: item.score + (boost[intent]?.test(item.summary) ? 2 : 0) + (testPath(item.path) && intent !== "find-tests" ? -1.5 : 0) + new Set(item.matched).size }))
-    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path) || a.line - b.line).slice(0, limit);
-  const entries = entryRows(intel).map(entry => ({ entry, score: terms.reduce((total, term) => total + (`${entry.name} ${entry.target}`.toLowerCase().includes(stemOf(term)) ? (verbs.has(term) ? 0.4 : 1) : 0), 0) }))
-    .filter(item => item.score).sort((a, b) => b.score - a.score).slice(0, 5);
-  return { intent, strategy, terms,
-    entryPoints: entries.map(({ entry, score }) => ({ score, name: entry.name, type: entry.type, handler: entry.targetPath ? symbolId({ path: entry.targetPath, name: entry.target }) : null, evidence: intel.evidence(entry.path, entry.line) })),
-    symbols: ranked.map(item => ({ id: `${item.path}#${item.name}`, kind: item.kind, summary: item.summary, evidence: intel.evidence(item.path, item.line), matched: [...new Set(item.matched)] })),
-    basis: "Lexical match on symbol names and on behaviour summaries derived from analysis. No embedding model is used by this operation.",
-    ...(ranked.length || entries.length ? {} : { noEvidence: "Nothing in the analysed source matches these terms. That is not proof the behaviour is absent; it may be named differently or sit in unanalysed files." }) };
+const scanForms: Record<string, string[]> = { auth: ["auth", "permission", "forbidden"],
+  authn: ["authenticat", "sign in", "signin", "login", "credential"],
+  authz: ["authoriz", "authoris", "permission", "forbidden"],
+  store: ["store", "persist", "db-read", "db-write"], fail: ["fail", "throw", "catch", "retry"],
+  dependency: ["dependency", "depend"], create: ["creat", "initializ", "initialis"] };
+const roleTerms = new Set(["create", "store", "fail", "auth", "authn", "authz", "dependency", "test"]);
+function interpretQuestion(question: string) {
+  const normalized = normalize(question);
+  const content = normalized.replace(/\b[a-z]+\b/gi, term => filler.has(term.toLowerCase()) ? " " : term);
+  const terms = [...queryWords(content)].slice(0, 7);
+  const inventory = /\b(?:list|enumerate|show(?: me)? all|show configured|inventory|identify|discover)\b/i.test(question) ||
+    /^what are (?:the )?(?:available|configured|registered)\b/i.test(question) ||
+    /^which (?:available |configured |registered )?(?:routes?|endpoints?|commands?|servers?|tools?|listeners?|subscriptions?|jobs?|extensions?)\b/i.test(question);
+  const type = inventory ? catalog.find(item => item.terms.test(normalized) && (!item.domain || terms.includes(item.domain)))?.type : undefined;
+  const architecture = /\b(?:overview|architecture|components?)\b/i.test(question) || /\bhow\b.*\bwork(?:s)?\b/i.test(question);
+  const intent = inventory ? "inventory" : terms.includes("dependency") || /\b(?:calls?|depends on|uses|used by)\b/i.test(question) ? "dependencies" :
+    architecture ? "architecture" : /\b(?:how|what|where|when|why|trace)\b/i.test(question) ? "behavior" : "find-implementation";
+  return { terms, intent, type, anchors: terms.filter(term => !roleTerms.has(term)) };
 }
 
-function resolveStart(intel: Intelligence, from: string): { ref: SymbolRef; entry?: EntryRow; alternatives: string[]; selection?: string } {
+function search(intel: Intelligence, query: string, limit: number) {
+  const question = interpretQuestion(query), { terms, anchors } = question;
+  // Select by topic before scoring role words. One bounded SQL shortlist avoids
+  // returning the first arbitrary paths that happen to contain a question verb.
+  const filterTerms = (anchors.length ? anchors : terms).slice(0, 4);
+  const form = (term: string) => scanForms[term] ?? [term];
+  const field = (columns: string[]) => columns.map(column => `instr(lower(${column}),?)>0`).join(" OR ");
+  const preselect = filterTerms.map(term => `(${form(term).map(() => field(["name", "path", "summary"])).join(" OR ")})`);
+  const matchScore = filterTerms.map(term => `(${form(term).map(() => field(["name"])).join(" OR ")})`);
+  const bothNames = matchScore.join("+"), anyField = preselect.join("+");
+  const rows = filterTerms.length ? intel.store.all(`SELECT path,name,kind,line,summary,(${bothNames}) AS nameHits,(${anyField}) AS hits
+    FROM intel_symbols WHERE workspace_id=? AND kind<>'module' AND hits>0
+    ORDER BY hits DESC,nameHits DESC,exported DESC,path,line,name LIMIT 450`,
+    ...filterTerms.flatMap(form), ...filterTerms.flatMap(term => form(term).flatMap(word => [word,word,word])),
+    intel.workspace) : [];
+  // Filter out telemetry/smoke/test symbols from generic `search()` unless the question explicitly asks about them
+  const wantTelemetry = /telemetry|otel|logging|metric|survey/i.test(query);
+  const wantTests = /\b(?:test|tests|spec|smoke|mock|bench)\b/i.test(query);
+  const nonProd = /(?:^|\/)(?:test|tests|__tests__|spec|mock|mocks|stub|fake|fixtures?|smoke|bench|scripts?|\.github)(?:\/|$)|\.(?:test|spec|smoke|bench)\./i;
+  const telem = /(?:^|\/)(?:telemetry|otel|analytics|metrics|feedbackSurvey)(?:\/|$)|telemetry|otel/i;
+  const ranked = rows.flatMap(row => {
+    const path = String(row.path), name = String(row.name), summary = String(row.summary), kind = String(row.kind);
+    if ((testPath(path) || kind === "test" || nonProd.test(path)) && !wantTests) return [];
+    const fullName = queryWords(name), callableName = queryWords(name.split(".").at(-1) ?? name), sourcePath = queryWords(path), facts = queryWords(summary);
+    const matches = (term: string, set: Set<string>) => set.has(term) ||
+      term === "auth" && ["authn", "authz", "permission", "credential", "forbidden"].some(word => set.has(word)) ||
+      term === "authn" && ["login", "signin", "credential"].some(word => set.has(word)) ||
+      term === "authz" && ["permission", "forbidden"].some(word => set.has(word)) ||
+      term === "fail" && ["throw","catch","retry"].some(word => set.has(word));
+    const matched = terms.filter(term => matches(term, fullName) || matches(term, sourcePath) || matches(term, facts));
+    if (!matched.length || anchors.length && !anchors.some(term => matched.includes(term))) return [];
+    const supported = matched.filter(term => matches(term, fullName) || matches(term, sourcePath));
+    const telemetryPenalty = !wantTelemetry && (telem.test(path) || /telemetry|otel|survey/i.test(name)) ? 10 : 0;
+    const score = matched.reduce((total, term) => total + (matches(term, callableName) ? 6 : matches(term, fullName) ? 4 : 0) +
+      (matches(term, sourcePath) ? 2 : 0) + (matches(term, facts) ? 2 : 0), 0) - (path.startsWith(".") ? 3 : 0) - telemetryPenalty;
+    return [{ id: `${path}#${name}`, kind, summary, path, name, line: Number(row.line), matched, supported, score }];
+  }).sort((a, b) => b.score - a.score || b.matched.length - a.matched.length || a.id.localeCompare(b.id)).slice(0, limit);
+  const entryTerms = (anchors.length ? anchors : terms).slice(0, 4);
+  const entryFilters = entryTerms.map(() => "(instr(lower(name),?)>0 OR instr(lower(target),?)>0 OR instr(lower(path),?)>0 OR instr(lower(type),?)>0)");
+  const entries = entryTerms.length ? intel.store.all(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=? AND (${entryFilters.join(" OR ")})
+    ORDER BY path,line LIMIT 160`, intel.workspace, ...entryTerms.flatMap(term => [term,term,term,term])).map(parseEntry)
+    .filter(entry => !testPath(entry.path)).map(entry => {
+      const field = queryWords(`${entry.name} ${entry.target} ${entry.path} ${entry.type}`);
+      const score = terms.filter(term => field.has(term)).length;
+      return { entry, score };
+    }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name)).slice(0, 6) : [];
+  return { ...question, strategy: "Ranks lexical topic matches with structural source and behavior signals. Search results are investigation leads.",
+    entryPoints: entries.map(({ entry, score }) => ({ score, ...entryCard(intel, entry) })),
+    symbols: ranked.map(({ path, line, name, ...item }) => ({ ...item, name, evidence: intel.evidence(path, line) })),
+    basis: "Lexical and structural ranking over the published source index.",
+    ...(ranked.length || entries.length ? {} : { noEvidence: "Nothing in the analyzed scope matches these terms. That is not proof the behaviour is absent. Try a component, operation, or exact identifier." }) };
+}
+
+function entryCard(intel: Intelligence, entry: EntryRow) {
+  return { name: entry.name, type: entry.type, handler: entry.targetPath ? symbolId({ path: entry.targetPath, name: entry.target }) : null,
+    inference: inference(entry.basis), basis: entry.evidence, evidence: intel.evidence(entry.path, entry.line) };
+}
+
+type Start = { ref: SymbolRef; entry?: EntryRow; alternatives: string[]; selection?: string };
+function exactStarts(intel: Intelligence, from: string): Start[] {
   if (from.includes("#")) {
     const ref = parseSymbolId(from);
-    if (!intel.symbol(ref)) throw new Error("No analysed symbol has that id.");
-    return { ref, alternatives: [] };
+    return intel.symbol(ref) ? [{ ref, alternatives: [] }] : [];
   }
-  const entries = entryRows(intel).filter(entry => entry.targetPath);
-  const exact = entries.find(entry => entry.name.toLowerCase() === from.toLowerCase());
-  if (exact) return { ref: { path: exact.targetPath, name: exact.target }, entry: exact, alternatives: [] };
-  const found = search(intel, from, 6);
-  const entry = found.entryPoints.find(item => item.handler);
-  const matched = entry && entries.find(item => item.name === entry.name);
-  // A question starts at an entry point only when it matches at least as many of its terms as the best symbol does.
-  const symbolTerms = found.symbols[0]?.matched.filter(term => !verbs.has(term)).length ?? 0;
-  const content = found.terms.filter(term => !verbs.has(term)).length;
-  const selection = (hit: number) => `Chosen by word overlap: ${hit} of ${content} query terms match this starting point${hit * 2 <= content ? "; this is a weak match, so check the alternatives" : ""}.`;
-  if (matched && entry.score >= Math.max(1, symbolTerms) && (found.intent === "trace-path" || !found.symbols.length)) {
-    return { ref: { path: matched.targetPath, name: matched.target }, entry: matched, selection: selection(Math.floor(entry.score)),
-      alternatives: [...found.entryPoints.slice(1).map(item => item.name), ...found.symbols.slice(0, 3).map(item => item.id)] };
-  }
-  const symbol = found.symbols.find(item => ["function", "method", "handler"].includes(item.kind));
-  if (!symbol) throw new Error("No entry point or function matches. Use operation \"search\" or \"entry-points\" to find a starting symbol.");
-  return { ref: parseSymbolId(symbol.id), selection: selection(symbol.matched.filter(term => !verbs.has(term)).length),
-    alternatives: [...found.entryPoints.map(item => item.name), ...found.symbols.filter(item => item.id !== symbol.id).slice(0, 4).map(item => item.id)] };
+  const entries = intel.store.all(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=? AND name=? COLLATE NOCASE
+    AND target_path<>'' ORDER BY path,line LIMIT 12`, intel.workspace, from).map(parseEntry).filter(item => !testPath(item.path));
+  if (entries.length) return entries.map(entry => ({ ref: { path: entry.targetPath, name: entry.target }, entry, alternatives: [] }));
+  return intel.store.all(`SELECT path,name FROM intel_symbols WHERE workspace_id=? AND name=? COLLATE NOCASE
+    AND kind IN ('function','method','handler','constructor') ORDER BY path LIMIT 12`, intel.workspace, from)
+    .map(row => ({ ref: { path: String(row.path), name: String(row.name) }, alternatives: [] }));
 }
 
-export function functionOutcomes(intel: Intelligence, ref: SymbolRef) {
+function resolveStart(intel: Intelligence, from: string): Start {
+  const exact = exactStarts(intel, from);
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) throw new Error("Several declarations or registrations match. Use investigate or pass an exact path#symbol.");
+  if (from.includes("#")) throw new Error("No analyzed symbol has that id.");
+  const found = search(intel, from, 8);
+  if (found.intent === "behavior" && found.terms.length >= 2) {
+    const matches = found.entryPoints.filter(item => {
+      const registered = queryWords(item.name);
+      return item.handler && found.terms.every(term => registered.has(term));
+    });
+    if (matches.length === 1) {
+      const candidates = exactStarts(intel, matches[0].name);
+      if (candidates.length === 1 && candidates[0].entry) return { ...candidates[0],
+        selection: `Registration name matches ${found.terms.join(", ")}.`, alternatives: found.symbols.slice(0, 4).map(item => item.id) };
+    }
+  }
+  const ranked = found.symbols.filter(item => ["function", "method", "handler"].includes(item.kind));
+  const [first, second] = ranked;
+  // Natural language is not an execution target without strong independent support.
+  if (found.intent === "behavior" && first && found.anchors.length > 0 && first.matched.length >= 2 &&
+    first.matched.length === found.terms.length && found.anchors.every(term => first.supported.includes(term)) &&
+    first.score >= 11 && first.score >= (second?.score ?? 0) + 4) {
+    return { ref: parseSymbolId(first.id), selection: `Strong lexical match on ${first.matched.join(", ")}. Verify this starting point.`,
+      alternatives: ranked.slice(1, 5).map(item => item.id) };
+  }
+  throw new Error("An exact starting point could not be established. Use investigate to review ranked evidence, or enter a route or path#symbol.");
+}
+
+function bodyOutcomes(intel: Intelligence, ref: SymbolRef) {
   const symbol = intel.symbol(ref);
   if (!symbol) throw new Error("No analysed symbol has that id.");
   const source = (line: number) => intel.evidence(ref.path, line);
@@ -558,44 +728,250 @@ export function functionOutcomes(intel: Intelligence, ref: SymbolRef) {
   };
 }
 
-export function behaviorPath(intel: Intelligence, from: string, budget: { depth?: number; steps?: number; includeOutcomes?: boolean; includeEffects?: boolean; effectDepth?: number } = {}) {
-  const start = resolveStart(intel, from), keys = subsystemIndex(intel).keys;
-  const middleware = (start.entry?.middleware ?? []).map(id => id.includes("#") ? { id, steps: trace(intel, parseSymbolId(id), { depth: 3, steps: 20 }).steps } : { id, steps: [] });
+export function functionOutcomes(intel: Intelligence, ref: SymbolRef): ReturnType<typeof bodyOutcomes> & { delegatedFrom?: Evidence } {
+  const own = bodyOutcomes(intel, ref);
+  const forwarding = intel.symbol(ref)?.forwarding;
+  if (!forwarding || own.outcomes.length) return own;
+  const targets = intel.outgoing(ref).filter(edge => edge.kind === "calls" && edge.line === forwarding.line &&
+    (edge.resolution === "resolved" || edge.resolution === "inferred") && edge.targetPath);
+  if (targets.length !== 1) return own;
+  const target = { path: targets[0].targetPath, name: targets[0].target };
+  return intel.symbol(target) ? { ...bodyOutcomes(intel, target), delegatedFrom: intel.evidence(ref.path, forwarding.line) } : own;
+}
+
+export function behaviorPath(intel: Intelligence, from: string, budget: { depth?: number; steps?: number; includeOutcomes?: boolean; includeEffects?: boolean; effectDepth?: number } = {}, startAt?: Start) {
+  const start = startAt ?? resolveStart(intel, from), keys = subsystemIndex(intel).keys;
+  const middleware = (start.entry ? middlewareFor(start.entry) : []).map(id => ({
+    id, trace: id.includes("#") ? trace(intel, parseSymbolId(id), { depth: 3, steps: 20 }) : undefined,
+  }));
   const main = trace(intel, start.ref, budget);
-  const steps = [...middleware.flatMap(item => item.steps), ...main.steps];
+  const steps = [...middleware.flatMap(item => item.trace?.steps ?? []), ...main.steps];
   const pick = (kinds: string[]) => steps.filter(step => kinds.includes(step.kind)).map(step => ({ kind: step.kind, detail: step.detail, target: step.target, conditional: step.conditional, inference: inference(step.basis ?? "heuristic"), source: step.source }));
   const symbols = [...new Set([...middleware.filter(item => item.id.includes("#")).map(item => item.id), ...main.symbols])];
   const flows = symbols.slice(0, 12).flatMap(id => (intel.symbol(parseSymbolId(id))?.flows ?? []).slice(0, 4).map(flow => ({ symbol: id, parameter: flow.param, passedTo: flow.to, source: intel.evidence(parseSymbolId(id).path, flow.line) })));
+  const middlewareEvidence = (start.entry?.middlewareRegistrations ?? []).map(item => ({
+    ...item, source: intel.evidence(start.entry!.path, item.line),
+    authorizationObserved: Boolean(item.handler && item.status === "applicable" && middleware.find(trace => trace.id === item.handler)?.trace?.steps.some(step => step.kind === "authorization")),
+  }));
+  const boundedTraces = [main, ...middleware.flatMap(item => item.trace ? [item.trace] : [])];
+  const outcomes = budget.includeOutcomes ? functionOutcomes(intel, start.ref) : undefined;
+  const overview = [
+    ...middlewareEvidence.filter(item => item.status === "applicable" && item.authorizationObserved).slice(0, 1).map(item => ({
+      heading: "Request boundary", statement: "The earlier applicable middleware contains an apparent authorization check. Coverage remains open.",
+      evidence: [item.source, ...steps.filter(step => step.kind === "authorization").slice(0, 1).map(step => step.source)],
+    })),
+    ...main.steps.filter(step => (step.kind === "validation" || step.kind === "guard") && /returns|throws/.test(step.detail)).slice(0, 2).map(step => ({
+      heading: "Early exit", statement: step.detail, evidence: [step.source],
+    })),
+    ...main.steps.filter(step => step.kind === "fs-write" || step.kind === "db-write" || step.kind === "state").slice(0, 1).map(step => ({
+      heading: "Possible state effect", statement: step.detail, evidence: [step.source],
+    })),
+    ...main.steps.filter(step => step.kind === "catch" || step.kind === "retry" || step.kind === "cleanup").slice(0, 1).map(step => ({
+      heading: "Failure handling", statement: step.detail, evidence: [step.source],
+    })),
+    ...(outcomes?.outcomes.length ? [{ heading: "Modeled outcomes",
+      statement: `${outcomes.outcomes.length} conditional outcomes are modeled in ${outcomes.symbol.split("#").at(-1)}. The scenarios assume normal evaluation of expressions.`,
+      evidence: [outcomes.source] }] : []),
+  ];
   return tool({
+    overview,
+    coverage: {
+      authorizationObserved: steps.some(step => step.kind === "authorization"),
+      handlerAuthorizationObserved: main.steps.some(step => step.kind === "authorization"),
+      middlewareAuthorizationObserved: middleware.some(item => item.trace?.steps.some(step => step.kind === "authorization")),
+      incomplete: boundedTraces.some(item => item.truncated || item.unresolved || item.external) || middleware.some(item => !item.trace) || middlewareEvidence.some(item => item.status === "potential"),
+      httpMiddlewareScope: start.entry?.type === "http-route" || start.entry?.type === "next-route",
+    },
     entryPoint: start.entry ? { name: start.entry.name, type: start.entry.type, inference: inference(start.entry.basis), basis: start.entry.evidence, evidence: intel.evidence(start.entry.path, start.entry.line) } : null,
-    ...(budget.includeOutcomes ? { conditionalOutcomes: functionOutcomes(intel, start.ref) } : {}),
+    ...(outcomes ? { conditionalOutcomes: outcomes } : {}),
     ...(budget.includeEffects ? { composedEffects: composeEffects(intel, start.ref, budget.effectDepth) } : {}),
+    middlewareEvidence,
     start: main.entry, middleware: middleware.map(item => item.id), participatingSymbols: symbols, systems: [...new Set(symbols.map(id => keys.get(parseSymbolId(id).path)).filter(Boolean))],
     steps: steps.map(step => ({ ...step, ...(step.basis ? { inference: inference(step.basis) } : {}), basis: undefined })),
     authorization: pick(["authorization"]), validation: pick(["validation", "guard"]), sideEffects: pick(["db-write", "db-read", "transaction", "fs-write", "fs-read", "network", "process", "event-emit", "state"]),
     failureHandling: pick(["throw", "catch", "retry", "cleanup"]), parameterPropagation: flows.slice(0, 20),
     unresolved: steps.filter(step => step.kind === "unresolved").map(step => ({ detail: step.detail, source: step.source })).slice(0, 20),
-    ...(start.selection ? { startSelection: start.selection } : {}), externalCalls: main.external, repeatedCallsOmitted: main.repeated, truncated: main.truncated, alternatives: start.alternatives,
+    ...(start.selection ? { startSelection: start.selection } : {}), externalCalls: main.external, repeatedExpansionsOmitted: main.repeated, repeatedCallsOmitted: main.repeated, truncated: boundedTraces.some(item => item.truncated), alternatives: start.alternatives,
     ordering: "Steps follow source order inside each function and expand resolved callees in place. This shows what the code can do, not what ran.", ...provenance });
+}
+
+export function investigate(intel: Intelligence, query: string, offset: number, limit: number) {
+  const exact = exactStarts(intel, query);
+  if (exact.length === 1) return tool({ kind: "trace" as const,
+    trace: behaviorPath(intel, query, { includeOutcomes: true, includeEffects: true, effectDepth: 3 }, exact[0]) });
+  if (exact.length > 1) return tool({ kind: "choices" as const,
+    message: "Several starting points have this name. Choose a declaration to trace.",
+    choices: exact.map(item => ({ id: symbolId(item.ref), title: item.entry?.name ?? item.ref.name,
+      source: intel.evidence(item.entry?.path ?? item.ref.path, item.entry?.line ?? intel.symbol(item.ref)?.line ?? 1) })) });
+  const statementOnly = /^[\s'"`()]*?(?:;\s*)?(?:drop|alter|insert|update|delete|select|pragma|attach|detach)\b[\s\S]*(?:;|--)[\s]*$/i.test(query) &&
+    !/\b(?:what|how|why|where|when|explain|describe)\b/i.test(query);
+  if (statementOnly) return tool({ kind: "research" as const, terms: [], intent: "find-implementation", anchors: [],
+    strategy: "No source search was run for a statement-shaped input.", entryPoints: [], symbols: [], groups: [], links: [], facts: [], tests: [], reviewed: [],
+    noEvidence: "This input is a database statement, not a repository question. No source evidence was selected.",
+    message: "Ask a question about the code to investigate repository behavior.",
+    scope: "No declarations, entries or source relationships were inspected for this input." });
+  const architecture = architectureQuestion(query);
+  if (architecture) {
+    const key = createHash("sha256").update(JSON.stringify([intel.workspace, architecture])).digest("hex");
+    const answer = cached(intel, "architecture", key, `${architectureRevision}:${generationBasis(intel)}`,
+      () => architectureAnswer(intel, architecture));
+    return tool({ kind: "architecture" as const, id: key, answer });
+  }
+  const question = interpretQuestion(query);
+  if (question.type) {
+    const categoryWords = ["available", "registered", "configured", "register", "configur", "application", "app", "repository", "entry", "point", "points", "cli", "http", "next", "js",
+      "identify", "discover", "external", "integration", "integrations", "third", "party", "background", "operation", "operations", "scheduled", "all", "route", "routes", "endpoint", "endpoints",
+      ...(question.type === "ui-component" ? ["ui", "component", "interactive"] : [])];
+    const otherTerms = question.terms.filter(term => term !== "mcp" && !categoryWords.includes(term) && !catalog.some(item => item.terms.test(term)));
+    if (question.type === "external-integration") {
+      const imports = intel.store.all(`SELECT f.path,f.blob,json_extract(j.value,'$.specifier') AS specifier
+        FROM intel_files f,json_each(f.data,'$.imports') j WHERE f.workspace_id=? ORDER BY f.path LIMIT 20_001`, intel.workspace);
+      const packages = new Map<string, { path: string; blob: string; specifier: string }>();
+      const runtimeBuiltins = new Set(["assert", "buffer", "child_process", "crypto", "dns", "events", "fs", "http", "https", "module", "net", "os", "path", "process", "stream", "timers", "tls", "url", "util", "worker_threads", "zlib"]);
+      for (const row of imports.slice(0, 20_000)) {
+        const path = String(row.path), specifier = String(row.specifier ?? "");
+        if (!specifier || /^[./]/.test(specifier) || specifier.startsWith("node:") || testPath(path)) continue;
+        const packageName = specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0];
+        if (runtimeBuiltins.has(packageName)) continue;
+        if (packageName && otherTerms.every(term => `${packageName} ${specifier}`.toLowerCase().includes(term)))
+          packages.set(packageName, { path, blob: String(row.blob), specifier });
+      }
+      const items = [...packages.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(offset, offset + limit + 1).map(([name, item]) => {
+        const text = intel.store.get("SELECT content FROM source_blobs WHERE workspace_id=? AND blob=?", intel.workspace, item.blob)?.content;
+        const lines = typeof text === "string" ? text.split(/\r?\n/) : [];
+        const line = Math.max(1, lines.findIndex(source => source.includes(item.specifier)) + 1);
+        return { name, type: "external-integration", handler: null, inference: "extracted", basis: "direct",
+          specifier: item.specifier, evidence: intel.evidence(item.path, line) };
+      });
+      return tool({ kind: "inventory" as const, category: question.type, items: items.slice(0, limit),
+        nextOffset: items.length > limit ? offset + limit : null, configured: [],
+        message: `Declared external package imports in the published revision. These imports identify possible integrations; they do not prove runtime use.${imports.length > 20_000 ? " The 20,000-import scan limit was reached." : ""}` });
+    }
+    const types = question.type === "entry-points" ? intel.store.all("SELECT DISTINCT type FROM intel_entries WHERE workspace_id=? ORDER BY type", intel.workspace).map(row => String(row.type)) :
+      question.type === "http-route" ? ["http-route", "next-route"] :
+      question.type === "command" ? ["command", "cli-command"] : [question.type];
+    const filter = otherTerms.map(() => "AND instr(lower(name || ' ' || path || ' ' || target),?)>0").join(" ");
+    const rows = types.length ? intel.store.all(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=? AND type IN (${placeholders(types)}) ${filter}
+      ORDER BY path,line,name LIMIT ? OFFSET ?`, intel.workspace, ...types, ...otherTerms, limit + 1, offset).map(parseEntry) : [];
+    return tool({ kind: "inventory" as const, category: question.type, items: rows.slice(0, limit).map(entry => ({
+      ...entryCard(intel, entry), testFile: testPath(entry.path),
+    })), nextOffset: rows.length > limit ? offset + limit : null,
+      configured: question.type === "mcp-server" && offset === 0 ? declaredBoundaries(intel, "mcp", [], new Set()).boundaries
+        .filter(item => otherTerms.every(term => item.label.toLowerCase().includes(term))).slice(0, 16) : [],
+      leads: !rows.length && offset === 0 && question.terms.length > 1 ? search(intel, query, 5).symbols : [],
+      message: "Recorded registrations in the published index. Runtime discovery and registrations outside the supported conventions are open." });
+  }
+
+  const found = search(intel, query, limit);
+  // Search provides seeds only. Trace direct links and cite the declarations that
+  // connect the seeds to implementation. A term shared by paths is never an edge.
+  const index = question.intent === "inventory" || !found.symbols.length ? undefined : subsystemIndex(intel);
+  type Observation = { detail: string; inference: Inference; source: Evidence };
+  const groups = new Map<string, { key: string; anchors: Set<string>; related: Set<string>; evidence: Evidence;
+    responsibilities: Map<string, Observation> }>();
+  const links: { from: string; to: string; resolution: string; source: Evidence }[] = [];
+  const facts: { detail: string; kind: string; inference: Inference; symbol: string; source: Evidence; conditional: boolean }[] = [];
+  const tests = new Map<string, { name: string; source: Evidence }>();
+  const include = (key: string | undefined, id: string, evidence: Evidence, seed: boolean) => {
+    if (!key) return;
+    const group = groups.get(key) ?? { key, anchors: new Set(), related: new Set(), evidence, responsibilities: new Map() };
+    (seed ? group.anchors : group.related).add(id);
+    groups.set(key, group);
+    return group;
+  };
+  const seeds = new Map(found.symbols.slice(0, 10).map(item => [item.id, { id: item.id, evidence: item.evidence }]));
+  let entrySeeds = 0;
+  for (const entry of found.entryPoints) if (entry.handler) {
+    const path = parseSymbolId(entry.handler).path;
+    const group = include(index?.keys.get(path), entry.handler, entry.evidence, true);
+    group?.responsibilities.set("registration", { detail: `Implements a recorded ${entry.type.replaceAll("-", " ")} boundary, ${entry.name}.`,
+      inference: entry.inference, source: entry.evidence });
+    if (question.intent === "architecture" && !seeds.has(entry.handler) && entrySeeds++ < 4)
+      seeds.set(entry.handler, { id: entry.handler, evidence: entry.evidence });
+  }
+  const roles: Partial<Record<Fact["type"], string>> = {
+    "db-read": "Reads persisted data", "db-write": "Writes persisted data", "fs-read": "Reads files", "fs-write": "Writes files",
+    state: "Changes state", "event-emit": "Publishes events", "event-listen": "Registers listeners",
+    network: "Calls a network API", authorization: "Contains apparent authorization checks", validation: "Contains apparent validation",
+    catch: "Handles exceptions", retry: "Contains apparent retry behavior",
+  };
+  if (question.terms.includes("store")) {
+    // Some roles are named at the class declaration, with evidence carried by
+    // its member bodies. Follow those owned declarations before inferring a gap.
+    let expanded = 0;
+    for (const candidate of [...seeds.values()].slice(0, 5)) {
+      const ref = parseSymbolId(candidate.id);
+      if (intel.symbol(ref)?.kind !== "class") continue;
+      for (const member of intel.linker.file(ref.path)?.symbols ?? []) {
+        if (expanded >= 4) break;
+        if (member.container !== ref.name || !member.facts.some(fact => /^db-|^fs-/.test(fact.type))) continue;
+        const id = symbolId({ path: ref.path, name: member.name });
+        if (!seeds.has(id)) expanded++;
+        seeds.set(id, { id, evidence: intel.evidence(ref.path, member.line) });
+      }
+    }
+  }
+  for (const candidate of seeds.values()) {
+    const ref = parseSymbolId(candidate.id);
+    const group = include(index?.keys.get(ref.path), candidate.id, candidate.evidence, true);
+    const info = intel.symbol(ref);
+    const local = info?.facts.filter(item => question.terms.includes("store") ? /^db-|^fs-/.test(item.type) :
+      question.terms.includes("fail") ? ["throw", "catch", "retry", "cleanup"].includes(item.type) :
+      question.terms.some(term => term === "auth" || term === "authn" || term === "authz") ? item.type === "authorization" : item.type !== "guard") ?? [];
+    for (const fact of local.slice(0, 3)) {
+      const source = intel.evidence(ref.path, fact.line), basis = inference(fact.basis), role = roles[fact.type];
+      facts.push({ detail: fact.detail, kind: fact.type, inference: basis, symbol: candidate.id, source, conditional: fact.conditional });
+      if (role && group && !group.responsibilities.has(role))
+        group.responsibilities.set(role, { detail: `${role} around ${ref.name}.`, inference: basis, source });
+    }
+    const edges = [...intel.outgoing(ref), ...(question.intent === "dependencies" ? intel.incoming(ref, 12) : [])]
+      .filter(edge => edge.targetPath && (edge.resolution === "resolved" || edge.resolution === "inferred"))
+      .slice(0, 6);
+    for (const edge of edges) {
+      const to = symbolId({ path: edge.targetPath, name: edge.target }), source = intel.evidence(edge.path, edge.line);
+      if (links.length < 14 && (question.intent === "dependencies" || index?.keys.get(edge.targetPath) !== index?.keys.get(edge.path)))
+        links.push({ from: symbolId({ path: edge.path, name: edge.source }), to, resolution: edge.resolution, source });
+      include(index?.keys.get(edge.targetPath), to, source, false);
+    }
+    if (tests.size < 5 && info && ["function", "method", "handler"].includes(info.kind)) for (const test of intel.tests(ref).slice(0, 2))
+      tests.set(`${test.path}:${test.line}:${test.test}`, { name: test.test, source: intel.evidence(test.path, test.line) });
+  }
+  const selectedGroups = [...groups.values()].sort((a, b) => b.anchors.size - a.anchors.size || b.related.size - a.related.size || a.key.localeCompare(b.key))
+    .slice(0, 6).map(group => ({ key: group.key, matchingDeclarations: group.anchors.size, linkedTargets: group.related.size,
+      source: group.evidence, responsibilities: [...group.responsibilities.values()].slice(0, 3) }));
+  const reviewed = question.terms.length ? intel.store.all(`SELECT id,kind,name FROM entities
+    WHERE workspace_id=? AND archived_at IS NULL AND verification='verified' AND instr(lower(name),?)>0 ORDER BY name,id LIMIT 5`,
+    intel.workspace, question.anchors[0] ?? question.terms[0]).map(row => ({ id: String(row.id), kind: String(row.kind), name: String(row.name) })) : [];
+  return tool({ kind: "research" as const, ...found, groups: selectedGroups, links, facts: facts.slice(0, 12), tests: [...tests.values()].slice(0, 5), reviewed,
+    message: found.noEvidence ?? (question.intent === "inventory" ? "No inventory category was identified. Try naming a kind of registration." :
+      "These source groups and relationships were found around ranked matches. Choose a route or declaration for a behavioral trace."),
+    scope: "One published revision. Up to ten ranked declarations and four registered handlers or storage members, six links each, and direct source facts. Dynamic registrations and effects behind unresolved calls may be missing." });
 }
 
 export function projectOverview(intel: Intelligence, depth: "compact" | "standard" = "compact") {
   const status = computeAnalysisStatus(intel.store, intel.workspace, true), index = subsystemIndex(intel), wide = depth === "standard";
-  const subsystems = index.groups.slice(0, wide ? 12 : 6).map(([key]) => { const item = subsystem(intel, key, index); return { key, summary: item.summary, ...(wide ? { claims: item.claims.slice(0, 4) } : {}) }; });
+  const subsystems = index.groups.slice(0, wide ? 12 : 6).map(([key]) => { const item = subsystem(intel, key, index); return { key, summary: item.summary, fileCount: item.fileCount, filesConsidered: item.filesConsidered, symbols: item.symbols, ...(wide ? { claims: item.claims.slice(0, 4) } : {}) }; });
   const found = features(intel), shapes = patterns(intel), rules = invariants(intel);
-  const entries = entryRows(intel, 2_000);
   const tables = new Map<string, Evidence>();
   for (const item of index.groups.slice(0, 12)) for (const table of subsystem(intel, item[0], index).persistence) if (table.writes[0] && !tables.has(table.table)) tables.set(table.table, table.writes[0]);
   return tool({
     analysis: status,
-    entryPoints: Object.entries(status.entryPoints ?? {}).map(([type, total]) => ({ type, total, examples: entries.filter(entry => entry.type === type).slice(0, wide ? 6 : 3).map(entry => entry.name) })),
+    entryPoints: Object.entries(status.entryPoints ?? {}).map(([type, total]) => {
+      const candidates = entriesOfType(intel, type, 160), visible = candidates.filter(entry => !testPath(entry.path));
+      return { type, total, examples: visible.slice(0, wide ? 6 : 3).map(entry => entry.name),
+        ...(candidates.length === total ? { testEntries: total - visible.length } : {}) };
+    }),
     subsystems, subsystemsTotal: index.groups.length,
-    features: found.features.slice(0, wide ? 12 : 6).map(feature => ({ id: feature.id, name: feature.name, entryPoints: feature.entryPoints.slice(0, 4).map(entry => entry.name), writes: feature.writes.map(item => item.name),
-      authorization: `${feature.authorization.entryPointsReachingACheck} of ${feature.authorization.entryPointsTraced} traced entry points reach a check`, groupedBecause: feature.groupedBecause })),
+    ...(wide ? { featureScope: found.note, featureEntriesConsidered: found.entryPointsConsidered } : {}),
+    features: found.features.slice(0, wide ? 12 : 6).map(feature => ({ id: feature.id, name: feature.name, role: feature.role, entryPoints: feature.entryPoints.slice(0, 4).map(entry => entry.name), writes: feature.writes.map(item => item.name),
+      authorization: `${feature.authorization.entryPointsReachingACheck} with a check observed. ${feature.authorization.notObserved} with no check observed in the trace. ${feature.authorization.scopeUnknown} unresolved or untraced. Authorization coverage is unknown.`,
+      authorizationCoverage: feature.authorization, validation: feature.validation, groupedBecause: feature.groupedBecause })),
     persistence: [...tables].slice(0, wide ? 20 : 8).map(([table, evidence]) => ({ table, firstWrite: evidence })),
-    patterns: shapes.patterns.slice(0, wide ? 10 : 5).map(item => ({ pattern: item.pattern, observation: item.observation, inference: item.inference, exceptions: item.exceptions.length })),
-    candidateInvariants: rules.invariants.slice(0, wide ? 8 : 3).map(item => ({ statement: item.statement, level: item.level, exceptions: item.exceptions.length })),
-    uncertainty: { unresolvedCalls: status.relationships?.unresolved ?? 0, ambiguousCalls: status.relationships?.ambiguous ?? 0, pendingFiles: status.files.pending, limitations: status.limitations.slice(0, wide ? 6 : 3) },
+    patterns: shapes.patterns.slice(0, wide ? 10 : 5).map(item => ({ pattern: item.pattern, observation: item.observation, inference: item.inference, exceptions: item.exceptions.length,
+      ...(wide ? { notes: item.exceptions, source: item.evidence[0] } : {}) })),
+    ...(wide ? { patternScope: shapes.note, invariantScope: rules.note } : {}),
+    candidateInvariants: rules.invariants.slice(0, wide ? 41 : 3).map(item => ({ statement: item.statement, level: item.level, exceptions: item.exceptions.length, ...(wide ? { source: item.evidence[0] } : {}) })),
+    uncertainty: { unresolvedCalls: status.callRelationships?.unresolved ?? 0, ambiguousCalls: status.callRelationships?.ambiguous ?? 0, pendingFiles: status.files.pending, limitations: status.limitations.slice(0, wide ? 6 : 3) },
     purpose: "Not stated: source analysis establishes what the code does, not why the project exists.", ...provenance });
 }
 
@@ -603,7 +979,9 @@ export function projectOverview(intel: Intelligence, depth: "compact" | "standar
 export function inspectIntelligence(store: Store, workspace: string, raw: IntelligenceQuery): object {
   const input = intelligenceInput.parse(raw);
   if (input.operation === "summary") return discloseDerived(inspectSummary(store, workspace, input.from, input.knowledge));
-  return discloseDerived(store.transaction(() => {
+  const writes: (() => void)[] = [];
+  let observedGeneration: number | undefined;
+  const result = store.transaction(() => {
     const job = intelligenceState(store, workspace);
     if (input.operation === "status") return analysisStatus(store, workspace);
     if (!job.compact) {
@@ -617,9 +995,24 @@ export function inspectIntelligence(store: Store, workspace: string, raw: Intell
         sourceRevision: job.sourceRevision, freshness: job.freshness, status: job.status, phase: job.phase,
         generation: overview.analysis.generation };
     }
-    return { ...readIntelligence(new Intelligence(store, workspace), input), sourceRevision: job.sourceRevision,
-      freshness: job.freshness, generation: store.get("SELECT generation FROM intel_state WHERE workspace_id=?", workspace)?.generation };
-  }, false));
+    const intel = new Intelligence(store, workspace, input.operation === "subsystem" || input.operation === "investigate" ?
+      save => { writes.push(save); } : undefined);
+    observedGeneration = intel.generation();
+    return { ...readIntelligence(intel, input), sourceRevision: job.sourceRevision, freshness: job.freshness, generation: observedGeneration,
+      ...(input.operation === "investigate" ? { investigation: { workspace, query: input.query, sourceRevision: job.sourceRevision, generation: observedGeneration } } : {}) };
+  }, false);
+  if (writes.length) {
+    try {
+      store.transaction(() => {
+        const job = intelligenceState(store, workspace, false);
+        const generation = store.get("SELECT generation FROM intel_state WHERE workspace_id=?", workspace)?.generation;
+        if (job.status === "ready" && observedGeneration === generation) for (const write of writes) write();
+      });
+    } catch (error) {
+      if (!(error instanceof Error) || !/database is (?:locked|busy)/i.test(error.message)) throw error;
+    }
+  }
+  return discloseDerived(result);
 }
 
 function inspectSemanticKnowledge(intel: Intelligence, ref: SymbolRef, profile: SemanticProfile, world: World, includeFacts = false) {
@@ -681,6 +1074,7 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
   const { store, workspace } = intel;
   const result = (): object => {
     switch (input.operation) {
+      case "investigate": return investigate(intel, input.query, input.offset, input.limit);
       case "search": return tool(search(intel, input.query, input.limit));
       case "symbols": {
         const items = store.all(`SELECT path,name,kind,line,end_line AS endLine,exported,summary FROM intel_symbols WHERE workspace_id=? AND instr(lower(name),lower(?))>0 AND (? IS NULL OR kind=?)
@@ -717,10 +1111,18 @@ function readIntelligence(intel: Intelligence, input: Exclude<ReturnType<typeof 
           resolutionLevels: "resolved: declaration or import binding. inferred: declared type or class hierarchy. ambiguous: several candidates. unresolved: decided at run time. external: package or unindexed module." };
       }
       case "entry-points": {
-        const items = entryRows(intel, 2_000).filter(entry => (!input.type || entry.type === input.type) && (!input.query || `${entry.name} ${entry.target}`.toLowerCase().includes(input.query.toLowerCase())));
-        return { items: items.slice(input.offset, input.offset + input.limit).map(entry => ({ name: entry.name, type: entry.type, inference: inference(entry.basis), basis: entry.evidence,
-          handler: entry.targetPath ? symbolId({ path: entry.targetPath, name: entry.target }) : null, middleware: entry.middleware, evidence: intel.evidence(entry.path, entry.line) })),
-        total: items.length, nextOffset: items.length > input.offset + input.limit ? input.offset + input.limit : null };
+        const rows = store.prepare(`SELECT ${entryColumns} FROM intel_entries WHERE workspace_id=?
+          AND (? IS NULL OR type=?) AND (? IS NULL OR instr(lower(name || ' ' || target),lower(?))>0)
+          ORDER BY path,line,name`).iterate(workspace, input.type ?? null, input.type ?? null, input.query ?? null, input.query ?? null);
+        const items: EntryRow[] = [];
+        let total = 0;
+        for (const row of rows) {
+          if (testPath(String(row.path))) continue;
+          if (total >= input.offset && items.length < input.limit) items.push(parseEntry(row));
+          total++;
+        }
+        return { items: items.map(entry => ({ ...entryCard(intel, entry), middleware: middlewareFor(entry) })),
+          total, nextOffset: total > input.offset + input.limit ? input.offset + input.limit : null };
       }
       case "path": return behaviorPath(intel, input.from, input);
       case "outcomes": {

@@ -1,0 +1,1330 @@
+{
+  "version": "audit-benchmark-2",
+  "cases": [
+    {
+      "id": "arch-01",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "How do MCPs work?",
+      "mustIncludeAny": [
+        "McpServer",
+        "McpService",
+        "McpRegistry"
+      ],
+      "mustReject": [
+        "Telemetry",
+        "Mock"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-02",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "How does the chat work?",
+      "mustIncludeAny": [
+        "ChatService",
+        "ChatModel",
+        "ChatWidget"
+      ],
+      "mustReject": [
+        "IChatContentPart",
+        "NewChatModelPickerService"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-03",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "What are the major subsystems of this application?",
+      "mustIncludeAny": [
+        "subsystems",
+        "chat",
+        "mcp",
+        "workbench"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-04",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "How does authentication work?",
+      "mustIncludeAny": [
+        "Authentication",
+        "Auth"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-05",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "How do extensions interact with the application?",
+      "mustIncludeAny": [
+        "Extension",
+        "activate"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-06",
+      "family": "architecture",
+      "repo": "neutronide",
+      "query": "What is the relationship between ChatService and ChatModel?",
+      "mustIncludeAny": [
+        "ChatService",
+        "ChatModel"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-07",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "How does this application work?",
+      "mustIncludeAny": [
+        "core/",
+        "app/",
+        "Store",
+        "authorizeRepository"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-08",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "What are its major subsystems?",
+      "mustIncludeAny": [
+        "core",
+        "app"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-09",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "How does the authentication system work?",
+      "mustIncludeAny": [
+        "authorizeRepository",
+        "createSession",
+        "keyMatches",
+        "authenticateMcp"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-10",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "How does graph exploration work?",
+      "mustIncludeAny": [
+        "GraphMap",
+        "groupEntities",
+        "ScopeModel"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-11",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "How does task context retrieval work?",
+      "mustIncludeAny": [
+        "taskContext",
+        "rank",
+        "fuse"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-12",
+      "family": "architecture",
+      "repo": "sembrel-self",
+      "query": "What is the relationship between Linker and refreshIntelligence?",
+      "mustIncludeAny": [
+        "Linker",
+        "refreshIntelligence"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-13",
+      "family": "architecture",
+      "repo": "event-plugins",
+      "query": "How do plugins interact with the application?",
+      "mustIncludeAny": [
+        "PluginHost",
+        "EventBus",
+        "activatePlugin"
+      ],
+      "mustReject": [
+        "MockPluginHost",
+        "TelemetryReporter"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-14",
+      "family": "architecture",
+      "repo": "event-plugins",
+      "query": "How does the job runner work?",
+      "mustIncludeAny": [
+        "JobRunner",
+        "CredentialService",
+        "TransactionalStore"
+      ],
+      "mustReject": [
+        "TelemetryReporter"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "arch-15",
+      "family": "architecture",
+      "repo": "monorepo-app",
+      "query": "How does this application work?",
+      "mustIncludeAny": [
+        "SessionStore",
+        "BillingService",
+        "requireAuth"
+      ],
+      "mustReject": [
+        "LegacyAuthGateway"
+      ]
+    },
+    {
+      "id": "arch-16",
+      "family": "architecture",
+      "repo": "fieldnotes",
+      "query": "How does Fieldnotes work?",
+      "mustIncludeAny": [
+        "notes",
+        "createNote",
+        "listNotes",
+        "PrismaClient"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "flow-01",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "What happens when a user sends a chat message?",
+      "mustIncludeAll": [
+        "ChatService",
+        "sendRequest"
+      ],
+      "mustReject": [
+        "sendUserMessageTelemetry",
+        "chat-memory-smoke"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-02",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "What happens when a user cancels a chat request?",
+      "mustIncludeAny": [
+        "cancelCurrentRequest",
+        "CancellableRequest.cancel",
+        "CancelAction"
+      ],
+      "mustReject": [
+        "ChatWidget._acceptInput",
+        "ChatService.sendRequest",
+        "ChatService._sendRequestAsync"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-03",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "How is an active chat request aborted?",
+      "mustIncludeAny": [
+        "cancelCurrentRequest",
+        "CancellableRequest",
+        "cancel"
+      ],
+      "mustReject": [
+        "ChatService.sendRequest"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-04",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "What happens when a user retries a chat request?",
+      "mustIncludeAny": [
+        "retry",
+        "resend",
+        "ChatService"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-05",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "How is a chat session created?",
+      "mustIncludeAny": [
+        "startSession",
+        "acquireOrCreate",
+        "ChatService",
+        "createSession"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-06",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "How is a chat session deleted?",
+      "mustIncludeAny": [
+        "removeHistoryEntry",
+        "deleteSession",
+        "deleteSessionMetadata"
+      ],
+      "mustReject": [
+        "ChatService.sendRequest"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-07",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "How does a chat conversation get restored?",
+      "mustIncludeAny": [
+        "acquireOrRestoreLocalSession",
+        "loadRemoteSession",
+        "loadSessionFromData",
+        "restore"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-08",
+      "family": "behavioral-workflow",
+      "repo": "neutronide",
+      "query": "How is an MCP tool invoked?",
+      "mustIncludeAny": [
+        "McpToolImplementation.invoke",
+        "McpTool.call",
+        "McpTool.callWithProgress",
+        "McpServerRequestHandler.callTool"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-09",
+      "family": "behavioral-workflow",
+      "repo": "sembrel-self",
+      "query": "What happens when a user creates a session?",
+      "mustIncludeAny": [
+        "startSession",
+        "createSession"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-10",
+      "family": "behavioral-workflow",
+      "repo": "sembrel-self",
+      "query": "How is a session deleted?",
+      "mustIncludeAny": [
+        "deleteSession",
+        "endSession"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-11",
+      "family": "behavioral-workflow",
+      "repo": "sembrel-self",
+      "query": "What happens when a user submits an entity proposal?",
+      "mustIncludeAny": [
+        "proposeEntity",
+        "propose"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-12",
+      "family": "behavioral-workflow",
+      "repo": "sembrel-self",
+      "query": "How does data move between analyzeSource and refreshIntelligence?",
+      "mustIncludeAny": [
+        "analyzeSource",
+        "refreshIntelligence"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "flow-13",
+      "family": "behavioral-workflow",
+      "repo": "event-plugins",
+      "query": "What happens when a job is enqueued?",
+      "mustIncludeAll": [
+        "enqueueJob",
+        "runJobWithRetry"
+      ],
+      "mustReject": [
+        "cancelJob",
+        "recordJobTelemetry"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-14",
+      "family": "behavioral-workflow",
+      "repo": "event-plugins",
+      "query": "What happens when a user cancels a job?",
+      "mustIncludeAll": [
+        "cancelJob"
+      ],
+      "mustReject": [
+        "enqueueJob",
+        "runJobWithRetry"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-15",
+      "family": "behavioral-workflow",
+      "repo": "monorepo-app",
+      "query": "What happens when a client creates a session via HTTP?",
+      "mustIncludeAny": [
+        "createSession",
+        "POST /api/sessions"
+      ],
+      "mustReject": [
+        "deleteSession"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-16",
+      "family": "behavioral-workflow",
+      "repo": "monorepo-app",
+      "query": "What happens when a client deletes a session?",
+      "mustIncludeAny": [
+        "deleteSession",
+        "DELETE /api/sessions/:id"
+      ],
+      "mustReject": [
+        "createSession"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-17",
+      "family": "behavioral-workflow",
+      "repo": "monorepo-app",
+      "query": "What happens when an invoice is paid?",
+      "mustIncludeAny": [
+        "chargeInvoice",
+        "sendCharge",
+        "POST /api/invoices/:id/pay"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "flow-18",
+      "family": "behavioral-workflow",
+      "repo": "fieldnotes",
+      "query": "What happens when a note is created?",
+      "mustIncludeAny": [
+        "createNote",
+        "POST /api/notes"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "workflow"
+    },
+    {
+      "id": "fail-01",
+      "family": "failure-recovery",
+      "repo": "neutronide",
+      "query": "What happens if an MCP server disconnects during a tool invocation?",
+      "mustIncludeAny": [
+        "McpTool",
+        "McpServer.callOn",
+        "McpServerConnection",
+        "McpServerRequestHandler",
+        "McpConnectionFailedError"
+      ],
+      "mustReject": [
+        "ChatErrorWidget"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-02",
+      "family": "failure-recovery",
+      "repo": "neutronide",
+      "query": "What happens when an MCP tool invocation fails?",
+      "mustIncludeAny": [
+        "McpToolImplementation.invoke",
+        "McpTool._callWithProgress",
+        "McpServer.callOn",
+        "McpTool.callWithProgress"
+      ],
+      "mustReject": [
+        "ChatErrorWidget"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-03",
+      "family": "failure-recovery",
+      "repo": "neutronide",
+      "query": "What happens when an MCP connection fails?",
+      "mustIncludeAny": [
+        "McpServerConnection",
+        "McpConnectionFailedError",
+        "McpServer.callOn",
+        "McpRegistry.resolveConnection"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-04",
+      "family": "failure-recovery",
+      "repo": "event-plugins",
+      "query": "What happens when a job fails and retries?",
+      "mustIncludeAll": [
+        "runJobWithRetry",
+        "backoffDelay"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-05",
+      "family": "failure-recovery",
+      "repo": "event-plugins",
+      "query": "What happens if the transport disconnects during a job?",
+      "mustIncludeAny": [
+        "recoverFromDisconnect",
+        "cancelJob"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-06",
+      "family": "failure-recovery",
+      "repo": "event-plugins",
+      "query": "How are expired credentials handled?",
+      "mustIncludeAny": [
+        "verifyToken",
+        "refreshExpiredCredential",
+        "ExpiredCredentialError"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-07",
+      "family": "failure-recovery",
+      "repo": "event-plugins",
+      "query": "What happens when a database transaction fails?",
+      "mustIncludeAny": [
+        "saveOrder",
+        "rollbackTransaction"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-08",
+      "family": "failure-recovery",
+      "repo": "monorepo-app",
+      "query": "What happens when the billing gateway times out?",
+      "mustIncludeAny": [
+        "chargeInvoice",
+        "handleGatewayTimeout"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-09",
+      "family": "failure-recovery",
+      "repo": "monorepo-app",
+      "query": "How are retries implemented for invoice billing?",
+      "mustIncludeAny": [
+        "retryCharge",
+        "chargeInvoice"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-10",
+      "family": "failure-recovery",
+      "repo": "sembrel-self",
+      "query": "What happens when a database transaction fails?",
+      "mustIncludeAny": [
+        "transaction",
+        "ROLLBACK",
+        "preview"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-11",
+      "family": "failure-recovery",
+      "repo": "sembrel-self",
+      "query": "What happens if intelligence analysis fails?",
+      "mustIncludeAny": [
+        "runIntelligenceStep",
+        "failures",
+        "failed"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-12",
+      "family": "failure-recovery",
+      "repo": "sembrel-self",
+      "query": "How are expired MCP credentials handled?",
+      "mustIncludeAny": [
+        "authenticateMcp",
+        "expires_at",
+        "revoked_at"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-13",
+      "family": "failure-recovery",
+      "repo": "sembrel-self",
+      "query": "What happens when a GitHub webhook request fails?",
+      "mustIncludeAny": [
+        "github",
+        "webhook"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-14",
+      "family": "failure-recovery",
+      "repo": "sembrel-self",
+      "query": "What happens if the read worker crashes?",
+      "mustIncludeAny": [
+        "readInWorker",
+        "createLane",
+        "fail"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-15",
+      "family": "failure-recovery",
+      "repo": "event-plugins",
+      "query": "What happens if plugin activation fails?",
+      "mustIncludeAny": [
+        "activatePlugin",
+        "deactivatePlugin"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "fail-16",
+      "family": "failure-recovery",
+      "repo": "neutronide",
+      "query": "What happens if an MCP server times out?",
+      "mustIncludeAny": [
+        "McpServer",
+        "McpServerRequestHandler",
+        "McpServerConnection"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-01",
+      "family": "lifecycle",
+      "repo": "event-plugins",
+      "query": "How does the application start?",
+      "mustIncludeAny": [
+        "bootstrapApplication",
+        "dist/index.js",
+        "src/index.ts"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "startup"
+    },
+    {
+      "id": "life-02",
+      "family": "lifecycle",
+      "repo": "event-plugins",
+      "query": "How does the application shut down?",
+      "mustIncludeAny": [
+        "shutdownApplication",
+        "shutdown",
+        "deactivateAll"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-03",
+      "family": "lifecycle",
+      "repo": "event-plugins",
+      "query": "How are plugins activated and deactivated?",
+      "mustIncludeAll": [
+        "activatePlugin",
+        "deactivatePlugin"
+      ],
+      "mustReject": [
+        "MockPluginHost"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-04",
+      "family": "lifecycle",
+      "repo": "event-plugins",
+      "query": "How are plugin resources allocated and released?",
+      "mustIncludeAny": [
+        "allocateResources",
+        "deactivatePlugin",
+        "release"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-05",
+      "family": "lifecycle",
+      "repo": "neutronide",
+      "query": "How does the extension host activate and deactivate extensions?",
+      "mustIncludeAny": [
+        "activate",
+        "deactivate",
+        "Extension"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-06",
+      "family": "lifecycle",
+      "repo": "neutronide",
+      "query": "How is an MCP server started and stopped?",
+      "mustIncludeAny": [
+        "McpServer.start",
+        "McpServer.stop",
+        "McpServerConnection.start",
+        "McpServerConnection.stop"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-07",
+      "family": "lifecycle",
+      "repo": "sembrel-self",
+      "query": "How does the local launcher start?",
+      "mustIncludeAny": [
+        "bin/local.ts",
+        "bin/sembrel.js"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-08",
+      "family": "lifecycle",
+      "repo": "sembrel-self",
+      "query": "How are database migrations initialized?",
+      "mustIncludeAny": [
+        "Store",
+        "migrations"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-09",
+      "family": "lifecycle",
+      "repo": "sembrel-self",
+      "query": "How are worker threads created and stopped?",
+      "mustIncludeAny": [
+        "createLane",
+        "readInWorker",
+        "Worker"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-10",
+      "family": "lifecycle",
+      "repo": "monorepo-app",
+      "query": "How does the application start?",
+      "mustIncludeAny": [
+        "packages/cli/bin/cli.ts",
+        "server.ts"
+      ],
+      "expectedKind": "architecture",
+      "expectedIntent": "startup"
+    },
+    {
+      "id": "life-11",
+      "family": "lifecycle",
+      "repo": "fieldnotes",
+      "query": "How does the application start?",
+      "mustIncludeAny": [
+        "package.json",
+        "app/notes/page.tsx"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "life-12",
+      "family": "lifecycle",
+      "repo": "sembrel-self",
+      "query": "How are services initialized at startup?",
+      "mustIncludeAny": [
+        "Store",
+        "bin/"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-01",
+      "family": "data-state",
+      "repo": "neutronide",
+      "query": "Where are chat sessions stored?",
+      "mustIncludeAny": [
+        "ChatSessionStore",
+        "chatSessionStore",
+        "ChatSessionMetadataStore"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-02",
+      "family": "data-state",
+      "repo": "sembrel-self",
+      "query": "Where is application state stored?",
+      "mustIncludeAny": [
+        "Store",
+        "DatabaseSync",
+        "migrations"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-03",
+      "family": "data-state",
+      "repo": "sembrel-self",
+      "query": "Where are code intelligence findings stored?",
+      "mustIncludeAny": [
+        "intel_files",
+        "intel_symbols",
+        "intel_synthesis",
+        "intel_edges"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-04",
+      "family": "data-state",
+      "repo": "sembrel-self",
+      "query": "What modifies entities in the database?",
+      "mustIncludeAny": [
+        "entities",
+        "addEntity",
+        "editEntity",
+        "purgeWorkspace"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-05",
+      "family": "data-state",
+      "repo": "sembrel-self",
+      "query": "Which components consume intel_synthesis?",
+      "mustIncludeAny": [
+        "intel_synthesis",
+        "cached",
+        "intelligence-synthesis"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-06",
+      "family": "data-state",
+      "repo": "fieldnotes",
+      "query": "Where are notes stored?",
+      "mustIncludeAny": [
+        "db",
+        "PrismaClient",
+        "Note",
+        "lib/storage.ts"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-07",
+      "family": "data-state",
+      "repo": "fieldnotes",
+      "query": "What modifies the note model?",
+      "mustIncludeAny": [
+        "createNote",
+        "POST /api/notes"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-08",
+      "family": "data-state",
+      "repo": "event-plugins",
+      "query": "Where are orders and sessions stored?",
+      "mustIncludeAny": [
+        "TransactionalStore",
+        "orders",
+        "sessions"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-09",
+      "family": "data-state",
+      "repo": "event-plugins",
+      "query": "How is persistent session data restored?",
+      "mustIncludeAny": [
+        "restoreSession",
+        "TransactionalStore"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-10",
+      "family": "data-state",
+      "repo": "monorepo-app",
+      "query": "How is session data restored?",
+      "mustIncludeAny": [
+        "restoreSession",
+        "SessionStore"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-11",
+      "family": "data-state",
+      "repo": "sembrel-self",
+      "query": "How is persistent handoff state restored?",
+      "mustIncludeAny": [
+        "agent_handoffs",
+        "getHandoff",
+        "sessionContext"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "data-12",
+      "family": "data-state",
+      "repo": "neutronide",
+      "query": "Which components modify ChatModel state?",
+      "mustIncludeAny": [
+        "ChatModel",
+        "ChatService"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "inv-01",
+      "family": "inventory",
+      "repo": "neutronide",
+      "query": "List all MCP tools.",
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-02",
+      "family": "inventory",
+      "repo": "neutronide",
+      "query": "Show all MCP servers.",
+      "mustIncludeAny": [
+        "McpServer"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-03",
+      "family": "inventory",
+      "repo": "neutronide",
+      "query": "List available commands.",
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-04",
+      "family": "inventory",
+      "repo": "sembrel-self",
+      "query": "List all MCP tools.",
+      "mustIncludeAny": [
+        "get_task_context",
+        "inspect_intelligence"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-05",
+      "family": "inventory",
+      "repo": "sembrel-self",
+      "query": "Identify application entry points.",
+      "mustIncludeAny": [
+        "POST /api/workspace",
+        "GET /api/health"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-06",
+      "family": "inventory",
+      "repo": "sembrel-self",
+      "query": "Discover background operations.",
+      "mustIncludeAny": [
+        "worker",
+        "index",
+        "intelligence",
+        "job"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-07",
+      "family": "inventory",
+      "repo": "sembrel-self",
+      "query": "Identify external integrations.",
+      "mustIncludeAny": [
+        "GitHub",
+        "Linear",
+        "@modelcontextprotocol"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-08",
+      "family": "inventory",
+      "repo": "monorepo-app",
+      "query": "List available CLI commands.",
+      "mustIncludeAny": [
+        "init",
+        "prune",
+        "status"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-09",
+      "family": "inventory",
+      "repo": "monorepo-app",
+      "query": "List all HTTP routes.",
+      "mustIncludeAny": [
+        "GET /api/sessions",
+        "POST /api/sessions",
+        "DELETE /api/sessions/:id"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-10",
+      "family": "inventory",
+      "repo": "fieldnotes",
+      "query": "List all routes.",
+      "mustIncludeAny": [
+        "GET /api/notes",
+        "POST /api/notes"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-11",
+      "family": "inventory",
+      "repo": "event-plugins",
+      "query": "Show configured MCP servers.",
+      "mustIncludeAny": [
+        "telemetry",
+        "workspace"
+      ],
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "inv-12",
+      "family": "inventory",
+      "repo": "neutronide",
+      "query": "List registered event listeners.",
+      "expectedKind": "inventory"
+    },
+    {
+      "id": "cmp-01",
+      "family": "comparative-impact",
+      "repo": "sembrel-self",
+      "query": "What depends on Store?",
+      "mustIncludeAny": [
+        "Store"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-02",
+      "family": "comparative-impact",
+      "repo": "sembrel-self",
+      "query": "What calls authorizeRepository?",
+      "mustIncludeAny": [
+        "authorizeRepository",
+        "route.ts"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-03",
+      "family": "comparative-impact",
+      "repo": "sembrel-self",
+      "query": "What could be affected by changing refreshIntelligence?",
+      "mustIncludeAny": [
+        "refreshIntelligence",
+        "runIntelligenceStep"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-04",
+      "family": "comparative-impact",
+      "repo": "sembrel-self",
+      "query": "How do local and remote MCP implementations differ?",
+      "mustIncludeAny": [
+        "authenticateMcp",
+        "mcp.ts",
+        "mcp-access.ts"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-05",
+      "family": "comparative-impact",
+      "repo": "sembrel-self",
+      "query": "What is the difference between taskContext and inspectIntelligence?",
+      "mustIncludeAny": [
+        "taskContext",
+        "inspectIntelligence"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-06",
+      "family": "comparative-impact",
+      "repo": "neutronide",
+      "query": "What depends on McpRegistry?",
+      "mustIncludeAny": [
+        "McpRegistry",
+        "McpService"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-07",
+      "family": "comparative-impact",
+      "repo": "neutronide",
+      "query": "What is the difference between McpService and McpRegistry?",
+      "mustIncludeAny": [
+        "McpService",
+        "McpRegistry"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-08",
+      "family": "comparative-impact",
+      "repo": "neutronide",
+      "query": "How do local and remote chat sessions differ?",
+      "mustIncludeAny": [
+        "acquireOrRestoreLocalSession",
+        "loadRemoteSession"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-09",
+      "family": "comparative-impact",
+      "repo": "event-plugins",
+      "query": "What depends on EventBus?",
+      "mustIncludeAny": [
+        "EventBus",
+        "PluginHost",
+        "CredentialService",
+        "JobRunner"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-10",
+      "family": "comparative-impact",
+      "repo": "event-plugins",
+      "query": "What could be affected by changing IStorageEngine?",
+      "mustIncludeAny": [
+        "IStorageEngine",
+        "TransactionalStore",
+        "CredentialService",
+        "JobRunner"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-11",
+      "family": "comparative-impact",
+      "repo": "monorepo-app",
+      "query": "Which tests or routes are associated with SessionStore?",
+      "mustIncludeAny": [
+        "SessionStore",
+        "server.ts",
+        "cli.ts"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "cmp-12",
+      "family": "comparative-impact",
+      "repo": "fieldnotes",
+      "query": "What depends on listNotes?",
+      "mustIncludeAny": [
+        "listNotes",
+        "NotesPage",
+        "GET"
+      ],
+      "expectedKind": "architecture"
+    },
+    {
+      "id": "adv-01",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "How does the quantum billing engine work?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-02",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "What happens when a user cancels a warp drive?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-03",
+      "family": "adversarial",
+      "repo": "sembrel-self",
+      "query": "How does the blockchain ledger sync work?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-04",
+      "family": "adversarial",
+      "repo": "monorepo-app",
+      "query": "How does LegacyAuthGateway work?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-05",
+      "family": "adversarial",
+      "repo": "fieldnotes",
+      "query": "How does payment processing work?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-06",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "What happens if \"mcp\" (server) [disconnects] during 'tool' invocation?!",
+      "mustIncludeAny": [
+        "McpTool",
+        "McpServer",
+        "McpServerConnection"
+      ]
+    },
+    {
+      "id": "adv-07",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "'; DROP TABLE intel_symbols; --",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-08",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "??? !!! () [] {}",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-09",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "a",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-10",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "mcp",
+      "mustIncludeAny": [
+        "Mcp"
+      ]
+    },
+    {
+      "id": "adv-11",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "How do chatsessions and mcps work together during tool invocations and cancellation?",
+      "mustIncludeAny": [
+        "Chat",
+        "Mcp"
+      ]
+    },
+    {
+      "id": "adv-12",
+      "family": "adversarial",
+      "repo": "polyglot-unsupported",
+      "query": "How does handle_request work?",
+      "mustAbstain": true
+    },
+    {
+      "id": "adv-13",
+      "family": "adversarial",
+      "repo": "event-plugins",
+      "query": "How do plug-inss and credentails work?",
+      "mustIncludeAny": [
+        "PluginHost",
+        "CredentialService"
+      ]
+    },
+    {
+      "id": "adv-14",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "Where is chat session stored?",
+      "mustIncludeAny": [
+        "ChatSession"
+      ]
+    },
+    {
+      "id": "adv-15",
+      "family": "adversarial",
+      "repo": "neutronide",
+      "query": "   ",
+      "expectValidationReject": true
+    }
+  ]
+}

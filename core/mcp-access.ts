@@ -48,7 +48,7 @@ export function issueCredential(store: Store, workspace: string, input: string, 
   const name = credentialName.parse(input);
   const expiresIn = credentialDays.parse(days);
   return store.transaction(() => {
-    store.workspace(workspace);
+    if (!store.get("SELECT 1 FROM workspaces WHERE id=? AND staging=0", workspace)) throw new Error("Repository not found.");
     const now = Date.now();
     if (Number(store.get("SELECT COUNT(*) AS total FROM mcp_credentials WHERE workspace_id=? AND expires_at>? AND revoked_at IS NULL",
       workspace, now)?.total) >= 15) throw new Error("This repository already has 15 active credentials.");
@@ -79,7 +79,7 @@ export function authenticateMcp(store: Store, authorization: string | null) {
     JOIN workspaces workspace ON workspace.id = credential.workspace_id
     LEFT JOIN users user ON user.id = credential.created_by
     LEFT JOIN memberships membership ON membership.user_id = credential.created_by AND membership.team_id = workspace.team_id
-    WHERE credential.digest=? AND credential.revoked_at IS NULL AND credential.expires_at>?`, digest(token), now);
+    WHERE credential.digest=? AND credential.revoked_at IS NULL AND credential.expires_at>? AND workspace.staging=0`, digest(token), now);
   if (!row) return null;
   if (row.created_by !== null && !row.role) return null;
   const scope = row.scope === "propose" && (row.created_by === null || row.role !== "viewer") ? "propose" as const : "read" as const;

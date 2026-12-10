@@ -97,7 +97,10 @@ try {
     return argument;
   };
   const selected = (store) => {
-    if (values.workspace) return store.workspace(values.workspace).id;
+    if (values.workspace) {
+      if (!store.get("SELECT 1 FROM workspaces WHERE id=? AND staging=0", values.workspace)) throw new Error("Repository not found.");
+      return store.workspace(values.workspace).id;
+    }
     const workspaces = values.team ? store.teamWorkspaces(values.team) : store.workspaces();
     if (workspaces.length === 1) return workspaces[0].id;
     throw new Error("Select a repository with --workspace ID. Use sembrel workspaces to list IDs.");
@@ -268,7 +271,7 @@ try {
             if (mode() !== "local") throw new Error("Use the authorized workspace controls on hosted installations.");
             return controlIntelligence(store, selected(store), operation);
           }
-          const key = { symbol: "id", references: "id", path: "from", outcomes: "from", effects: "from", summary: "from", concepts: "from", subsystem: "key", search: "query", symbols: "query" }[operation];
+          const key = { symbol: "id", references: "id", path: "from", outcomes: "from", effects: "from", summary: "from", concepts: "from", subsystem: "key", investigate: "query", search: "query", symbols: "query" }[operation];
           if (key && !subject) throw new Error(`sembrel intelligence ${operation} needs an argument.`);
           return inspectIntelligence(store, selected(store), { operation, ...(key ? { [key]: subject } : {}),
             ...(operation === "effects" && values.depth !== undefined ? { depth: Number(values.depth) } : {}),

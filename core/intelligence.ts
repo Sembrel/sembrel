@@ -22,8 +22,11 @@ import type { Store } from "./store.ts";
  */
 export type Resolution = "resolved" | "inferred" | "ambiguous" | "unresolved" | "external";
 export type EdgeKind = "calls" | "instantiates" | "extends" | "implements" | "registers" | "references";
-export interface Edge { path: string; source: string; targetPath: string; target: string; kind: EdgeKind; resolution: Resolution; line: number; detail: string }
+export interface Edge { path: string; source: string; targetPath: string; target: string; kind: EdgeKind; resolution: Resolution; line: number; detail: string; site: number }
 export interface SymbolRef { path: string; name: string }
+export interface MiddlewareRegistration {
+  name: string; line: number; handler?: string; status: "applicable" | "potential" | "outside-route"; reason: string;
+}
 export const symbolId = (ref: SymbolRef) => `${ref.path}#${ref.name}`;
 export function parseSymbolId(id: string): SymbolRef {
   const at = id.indexOf("#");
@@ -181,19 +184,33 @@ export class Linker {
     if (!target) return /^[./]/.test(binding.specifier) ? undefined : { external: binding.specifier };
     return binding.imported === "*" ? { path: target, name: "*" } : this.exported(target, binding.imported, hops + 1);
   }
-  /** A method on a class, object or interface, following `extends` and, for interfaces, known implementers. */
+  /** Follow const identifier aliases only when they end at a callable declaration. */
+  callableAlias(ref: SymbolRef, hops = 0): SymbolRef | undefined {
+    if (hops > 5) return;
+    const item = this.symbol(ref);
+    if (item && ["function", "method", "handler", "class"].includes(item.kind)) return ref;
+    if (!item?.alias || item.alias === ref.name) return;
+    const next = this.local(ref.path, item.alias);
+    return next && "path" in next ? this.callableAlias(next, hops + 1) : undefined;
+  }
+  /** A method on a class, object or interface, following `extends` and, for interfaces/DI tokens, known implementers. */
   member(owner: SymbolRef, member: string, depth = 0): { refs: SymbolRef[]; inherited: boolean } {
     const info = this.symbol(owner);
     if (!info || depth > 4) return { refs: [], inherited: false };
     if (this.symbol({ path: owner.path, name: `${owner.name}.${member}` })) return { refs: [{ path: owner.path, name: `${owner.name}.${member}` }], inherited: depth > 0 };
     if (info.kind === "variable" && info.type && depth === 0) {
       const type = this.local(owner.path, info.type);
-      if (type && "path" in type) return { ...this.member(type, member, depth + 1), inherited: true };
+      if (type && "path" in type) {
+        const direct = this.member(type, member, depth + 1);
+        if (direct.refs.length) return { ...direct, inherited: true };
+      }
     }
-    if (info.kind === "interface" || info.kind === "type") {
+    if (info.kind === "interface" || info.kind === "type" || info.kind === "variable") {
       const implementers = this.store.all(`SELECT DISTINCT path,source FROM intel_edges INDEXED BY intel_edges_to WHERE workspace_id=? AND target_path<>'' AND target_path=? AND target=? AND kind='implements' ORDER BY path,source LIMIT 12`,
         this.workspace, owner.path, owner.name).map(row => ({ path: String(row.path), name: String(row.source) }));
-      return { refs: implementers.flatMap(item => this.member(item, member, depth + 1).refs).slice(0, 8), inherited: true };
+      if (implementers.length) {
+        return { refs: implementers.flatMap(item => this.member(item, member, depth + 1).refs).slice(0, 8), inherited: true };
+      }
     }
     for (const parent of info.extends ?? []) {
       const target = this.local(owner.path, parent);
@@ -209,10 +226,12 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
   const edges: Edge[] = [], entries: { name: string; type: string; line: number; targetPath: string; target: string; basis: Basis; evidence: string; data: string }[] = [];
   if (!file) return { edges, entries, targets: [] as string[] };
   linker.touched = new Set();
+  let site = 0;
   const edge = (source: string, kind: EdgeKind, resolution: Resolution, line: number, detail: string, target?: SymbolRef) =>
-    edges.push({ path, source, targetPath: target?.path ?? "", target: target?.name ?? "", kind, resolution, line, detail: detail.slice(0, 200) });
+    edges.push({ path, source, targetPath: target?.path ?? "", target: target?.name ?? "", kind, resolution, line, detail: detail.slice(0, 200), site });
   const lookup = (name: string) => linker.local(path, name);
   for (const symbol of file.symbols) {
+    site = 0;
     for (const [kind, names] of [["extends", symbol.extends], ["implements", symbol.implements]] as const) for (const name of names ?? []) {
       const target = lookup(name);
       if (target && "path" in target) edge(symbol.name, kind, "resolved", symbol.line, name, target);
@@ -229,6 +248,7 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
       else edge(symbol.name, "calls", "unresolved", call.line, `${call.chain}: ${type} has no analysed member ${member}`);
     };
     for (const call of symbol.calls) {
+      site = call.site ?? 0;
       const parts = call.chain.split("."), root = parts[0], member = parts.at(-1)!;
       const kind: EdgeKind = call.isNew ? "instantiates" : "calls";
       for (const arg of call.args ?? []) {
@@ -238,7 +258,7 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
       if (call.type) { if (parts.length === (root === "this" ? 3 : 2)) viaType(call, call.type, member); continue; }
       if (call.local || !/^[\w$.]+$/.test(call.chain)) { edge(symbol.name, kind, "unresolved", call.line, `${call.chain}: callee is a parameter, local value or computed expression`); continue; }
       if (root === "this" || root === "super") {
-        const owner = symbol.container ? { path, name: symbol.container } : undefined;
+        const owner = call.receiverClass ? { path, name: call.receiverClass } : undefined;
         if (!owner) { edge(symbol.name, kind, "unresolved", call.line, `${call.chain}: no enclosing class`); continue; }
         if (root === "super" && parts.length === 1) {
           const parent = linker.symbol(owner)?.extends?.[0], target = parent ? lookup(parent) : undefined;
@@ -246,7 +266,10 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
           continue;
         }
         if (parts.length !== 2) { edge(symbol.name, kind, "unresolved", call.line, `${call.chain}: field has no declared type`); continue; }
-        const found = linker.member(owner, member);
+        const parent = root === "super" ? linker.symbol(owner)?.extends?.[0] : undefined;
+        const superclass = parent ? lookup(parent) : undefined;
+        const found = root === "this" ? linker.member(owner, member) :
+          superclass && "path" in superclass ? linker.member(superclass, member) : { refs: [], inherited: true };
         const own = root === "this" && !found.inherited;
         if (found.refs.length === 1) edge(symbol.name, kind, own ? "resolved" : "inferred", call.line, own ? call.chain : `${call.chain} through the class hierarchy`, found.refs[0]);
         else edge(symbol.name, kind, "unresolved", call.line, `${call.chain}: no analysed member ${member}`);
@@ -257,9 +280,11 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
       if (!target) continue;
       if (!("path" in target)) { edge(symbol.name, kind, "external", call.line, `${call.chain} from ${target.external}`); continue; }
       if (parts.length === 1) {
-        const info = linker.symbol(target);
-        if (call.isNew && info?.kind === "class" && linker.symbol({ path: target.path, name: `${target.name}.constructor` })) edge(symbol.name, "calls", "resolved", call.line, `new ${call.chain}`, { path: target.path, name: `${target.name}.constructor` });
-        edge(symbol.name, kind, "resolved", call.line, call.chain, target);
+        const original = linker.symbol(target), actual = original?.alias ? linker.callableAlias(target) : target;
+        if (!actual) { edge(symbol.name, kind, "unresolved", call.line, `${call.chain}: alias has no established callable target`); continue; }
+        const info = actual === target ? original : linker.symbol(actual);
+        if (call.isNew && info?.kind === "class" && linker.symbol({ path: actual.path, name: `${actual.name}.constructor` })) edge(symbol.name, "calls", "resolved", call.line, `new ${call.chain}`, { path: actual.path, name: `${actual.name}.constructor` });
+        edge(symbol.name, kind, "resolved", call.line, call.chain, actual);
         continue;
       }
       if (target.name === "*") {
@@ -279,12 +304,40 @@ function linkFile(linker: Linker, path: string, nextEnabled: boolean) {
       }
     }
   }
+  const handlers = new Map(file.entries.map(entry => {
+    const found = entry.symbol ? lookup(entry.symbol) : undefined;
+    const ref = found && "path" in found ? linker.callableAlias(found) ?? found : undefined;
+    return [entry, ref];
+  }));
+  const registrations = file.entries.filter(entry => entry.type === "middleware" && entry.express);
   for (const entry of file.entries) {
     if (entry.type.startsWith("next-") && !nextEnabled) continue;
-    const target = lookup(entry.symbol), ref = target && "path" in target ? target : undefined;
+    const ref = handlers.get(entry);
     const middleware = (entry.middleware ?? []).map(name => { const found = lookup(name); return found && "path" in found ? symbolId(found) : name; });
+    const route = entry.type === "http-route" && entry.express;
+    const routePath = entry.name.slice(entry.name.indexOf(" ") + 1);
+    const middlewareRegistrations: MiddlewareRegistration[] = route ? registrations.filter(candidate => candidate.express!.receiver === route.receiver)
+      .sort((a, b) => a.express!.site - b.express!.site).slice(0, 12).map(candidate => {
+        const { site, prefix, errorHandler } = candidate.express!;
+        const handler = handlers.get(candidate);
+        const arity = handler && linker.symbol(handler)?.params?.length;
+        const normal = errorHandler === false || arity !== undefined && arity < 4;
+        const literal = prefix && /^\/[\w./-]*$/.test(prefix);
+        const mount = prefix?.replace(/\/+$/, "") ?? "";
+        const matches = literal && (routePath === mount || routePath.startsWith(`${mount}/`));
+        const outside = site > route.site || literal && !matches && /^\/[\w./-]*$/.test(routePath) || errorHandler === true || arity === 4;
+        const applicable = !outside && matches && normal && handler;
+        const reason = site > route.site ? "Registered after the route in this block." :
+          errorHandler === true || arity === 4 ? "Error-handling middleware." :
+          outside ? "Literal mount prefix does not cover the route." :
+          applicable ? "Registered earlier on the same Express binding with a matching literal mount path." :
+          "The mount path, middleware function, or normal-request signature is open.";
+        return { name: candidate.name, line: candidate.line, ...(handler ? { handler: symbolId(handler) } : {}),
+          status: outside ? "outside-route" : applicable ? "applicable" : "potential", reason };
+      }) : [];
     entries.push({ name: entry.name, type: entry.type, line: entry.line, targetPath: ref?.path ?? "", target: ref?.name ?? entry.symbol, basis: entry.basis,
-      evidence: entry.evidence, data: JSON.stringify(middleware.length ? { middleware } : {}) });
+      evidence: entry.evidence, data: JSON.stringify({ ...(entry.handlerFactory ? { handlerFactory: entry.handlerFactory } : {}), ...(middleware.length ? { middleware } : {}),
+        ...(middlewareRegistrations.length ? { middlewareRegistrations } : {}) }) });
   }
   linker.touched.delete(path);
   return { edges, entries, targets: [...linker.touched] };
@@ -380,13 +433,19 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
   // Linking waits until every stale file is analysed, so edges never point at declarations from two different snapshots.
   let relinked = 0;
   if (!remaining) {
-    const frameworks = new Set<string>();
-    for (const row of manifest.filter(item => /(?:^|\/)package\.json$/.test(String(item.path))).slice(0, 40)) {
-      const text = contents(store, workspace, [{ path: String(row.path), blob: String(row.blob), size: 0 }]).get(String(row.blob));
-      try {
-        const parsed = JSON.parse(text ?? "{}") as Record<string, Record<string, string> | undefined>;
-        for (const name of frameworkPackages) if (parsed.dependencies?.[name] ?? parsed.devDependencies?.[name] ?? parsed.peerDependencies?.[name]) frameworks.add(name);
-      } catch { /* an unreadable manifest declares nothing */ }
+    const frameworks = new Set(previous?.config === config ? previous.stats.frameworks : []);
+    if (previous?.config !== config) {
+      // The configuration fingerprint includes every manifest inspected below.
+      // Reuse its declarations across bounded linking slices.
+      const packages = manifest.filter(item => /(?:^|\/)package\.json$/.test(String(item.path))).slice(0, 40)
+        .map(row => ({ path: String(row.path), blob: String(row.blob), size: 0 }));
+      const texts = contents(store, workspace, packages);
+      for (const { blob } of packages) {
+        try {
+          const parsed = JSON.parse(texts.get(blob) ?? "{}") as Record<string, Record<string, string> | undefined>;
+          for (const name of frameworkPackages) if (parsed.dependencies?.[name] ?? parsed.devDependencies?.[name] ?? parsed.peerDependencies?.[name]) frameworks.add(name);
+        } catch { /* an unreadable manifest declares nothing */ }
+      }
     }
     const updateState = (next: number, stats: State["stats"]) => store.run(`INSERT INTO intel_state VALUES (?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET generation=excluded.generation,config=excluded.config,
       updated_at=excluded.updated_at,stats=excluded.stats`, workspace, next, config, Date.now(), JSON.stringify(stats));
@@ -410,7 +469,7 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
           const path = String(row.path);
           const { edges, entries, targets } = linkFile(linker, path, frameworks.has("next"));
           const dispatch = edges.filter(isDispatch);
-          const prior = phase === 2 ? store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges
+          const prior = phase === 2 ? store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail,site FROM intel_edges
             WHERE workspace_id=? AND path=? AND ${dispatchClause} ORDER BY rowid`, workspace, path) : undefined;
           const changed = phase === 0 || JSON.stringify(prior) !== JSON.stringify(dispatch);
           const writes = changed ? edges : [];
@@ -420,12 +479,12 @@ export function refreshIntelligence(store: Store, workspace: string, budget: { f
         }
         budget.measure?.("link", performance.now() - linkStarted);
         save(() => {
-          const edge = store.prepare("INSERT INTO intel_edges VALUES (?,?,?,?,?,?,?,?,?)");
+          const edge = store.prepare("INSERT INTO intel_edges VALUES (?,?,?,?,?,?,?,?,?,?)");
           const entry = store.prepare("INSERT INTO intel_entries VALUES (?,?,?,?,?,?,?,?,?,?)");
           for (const { path, entries, targets, writes, changed, needsDispatch } of batch) {
             if (changed) {
               store.run("DELETE FROM intel_edges WHERE workspace_id=? AND path=?", workspace, path);
-              for (const item of writes) edge.run(workspace, path, item.source, item.targetPath, item.target, item.kind, item.resolution, item.line, item.detail);
+              for (const item of writes) edge.run(workspace, path, item.source, item.targetPath, item.target, item.kind, item.resolution, item.line, item.detail, item.site);
             }
             if (phase === 0) {
               store.run("DELETE FROM intel_entries WHERE workspace_id=? AND path=?", workspace, path);
@@ -468,17 +527,31 @@ export class Intelligence {
     return blob;
   }
   evidence(path: string, line: number): Evidence { return { path, line, blob: this.blob(path) }; }
+  /** Read only bounded published file blobs, including declarative files outside the TS/JS index. */
+  publishedFiles(paths: string[]) {
+    const unique = [...new Set(paths)].slice(0, 48);
+    if (!unique.length) return [];
+    const files = this.store.all(`SELECT path,blob,json_extract(data,'$.size') AS size FROM file_index
+      WHERE workspace_id=? AND path IN (${unique.map(() => "?").join(",")})`, this.workspace, ...unique)
+      .map(row => ({ path: String(row.path), blob: String(row.blob), size: Number(row.size) }))
+      .filter(file => Number.isFinite(file.size) && file.size >= 0 && file.size <= 64_000);
+    const texts = contents(this.store, this.workspace, files);
+    return files.flatMap(file => {
+      const text = texts.get(file.blob);
+      return text !== undefined && Buffer.byteLength(text) <= 64_000 ? [{ ...file, text }] : [];
+    });
+  }
   publishedText(path: string) {
     const blob = this.blob(path);
     const file = this.store.get(`SELECT json_extract(data,'$.size') AS size FROM file_index
       WHERE workspace_id=? AND path=? AND blob=?`, this.workspace, path, blob);
     const size = Number(file?.size);
-    if (!file || !blob || !Number.isFinite(size) || size > 96_000) return undefined;
+    if (!file || !blob || !Number.isFinite(size) || size > maxSourceBytes) return undefined;
     return contents(this.store, this.workspace, [{ path, blob, size }]).get(blob);
   }
   private edges(direction: "incoming" | "outgoing", where: string, ...values: (string | number)[]) {
     const index = direction === "incoming" ? "INDEXED BY intel_edges_to" : "";
-    return this.store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail FROM intel_edges ${index} WHERE workspace_id=? AND ${where}`, this.workspace, ...values) as unknown as Edge[];
+    return this.store.all(`SELECT path,source,target_path AS targetPath,target,kind,resolution,line,detail,site FROM intel_edges ${index} WHERE workspace_id=? AND ${where}`, this.workspace, ...values) as unknown as Edge[];
   }
   private out = new Map<string, Edge[]>();
   private tested = new Map<string, { test: string; path: string; line: number; direct: boolean }[]>();
@@ -513,6 +586,7 @@ export class Intelligence {
 export interface TraceStep {
   depth: number; kind: "enter" | Fact["type"] | "call" | "unresolved"; symbol: string; detail: string; source: Evidence;
   conditional: boolean; basis?: Basis; resolution?: Resolution; target?: string;
+  site?: number; candidates?: { id: string; source: Evidence }[]; expansion?: "already-expanded" | "depth-limit";
 }
 export interface Trace { entry: string; steps: TraceStep[]; symbols: string[]; unresolved: number; external: number; repeated: number; truncated: boolean }
 
@@ -529,12 +603,17 @@ export function trace(intel: Intelligence, entry: SymbolRef, budget: { depth?: n
     const info = intel.symbol(ref), id = symbolId(ref);
     if (!info) return;
     seen.add(id);
-    const byLine = new Map<number, Edge[]>();
+    truncated ||= !!info.truncated;
+    unresolved += info.untyped ?? 0;
+    const bySite = new Map<number, Edge[]>();
     for (const edge of intel.outgoing(ref)) {
-      if (edge.kind === "calls" || edge.kind === "instantiates") byLine.set(edge.line, [...(byLine.get(edge.line) ?? []), edge]);
+      if (edge.kind !== "calls" && edge.kind !== "instantiates") continue;
+      const key = edge.site || -edge.line;
+      const edges = bySite.get(key);
+      if (edges) edges.push(edge); else bySite.set(key, [edge]);
     }
-    const events = [...info.facts.map(fact => ({ line: fact.line, fact })), ...info.calls.map(call => ({ line: call.line, call }))].sort((a, b) => a.line - b.line);
-    const expanded = new Set<string>();
+    const events = [...info.facts.map(fact => ({ line: fact.line, site: 0, fact })),
+      ...info.calls.map(call => ({ line: call.line, site: call.site ?? 0, call }))].sort((a, b) => a.line - b.line || a.site - b.site);
     for (const event of events) {
       if (steps.length >= maxSteps) { truncated = true; return; }
       if ("fact" in event) {
@@ -542,21 +621,35 @@ export function trace(intel: Intelligence, entry: SymbolRef, budget: { depth?: n
           basis: event.fact.basis, ...(event.fact.target ? { target: event.fact.target } : {}) });
         continue;
       }
-      for (const edge of byLine.get(event.line) ?? []) {
-        const key = `${edge.line}:${edge.targetPath}#${edge.target}:${edge.detail}`;
-        if (expanded.has(key)) continue;
-        expanded.add(key);
-        const cond = conditional || event.call.conditional;
-        if (edge.resolution === "external") { external++; continue; }
-        if (!edge.targetPath) { unresolved++; steps.push({ depth, kind: "unresolved", symbol: id, detail: edge.detail, source: intel.evidence(ref.path, edge.line), conditional: cond, resolution: edge.resolution }); continue; }
+      const edges = bySite.get(event.site || -event.line);
+      const cond = conditional || event.call.conditional, source = intel.evidence(ref.path, event.line);
+      const context = { depth, symbol: id, site: event.site, source, conditional: cond };
+      if (!edges?.length) {
+        unresolved++;
+        steps.push({ ...context, kind: "unresolved", detail: `${event.call.chain}: no linked declaration`, resolution: "unresolved" });
+        continue;
+      }
+      const choices = new Map(edges.filter(edge => edge.resolution === "ambiguous" && edge.targetPath)
+        .map(edge => [`${edge.targetPath}#${edge.target}`, edge]));
+      if (choices.size) {
+        unresolved++;
+        steps.push({ ...context, kind: "unresolved", detail: `${event.call.chain}: implementation is ambiguous`, resolution: "ambiguous",
+          candidates: [...choices].map(([id, edge]) => ({ id, source: intel.evidence(edge.targetPath, intel.symbol({ path: edge.targetPath, name: edge.target })?.line ?? 1) })) });
+        continue;
+      }
+      if (edges.every(edge => edge.resolution === "external")) { external++; continue; }
+      const targets = new Map(edges.filter(edge => edge.resolution !== "external")
+        .map(edge => [`${edge.targetPath}#${edge.target}`, edge]));
+      for (const edge of targets.values()) {
+        if (steps.length >= maxSteps) { truncated = true; return; }
+        if (!edge.targetPath) { unresolved++; steps.push({ ...context, kind: "unresolved", detail: edge.detail, resolution: edge.resolution }); continue; }
         const target = { path: edge.targetPath, name: edge.target }, targetId = symbolId(target);
         const repeat = seen.has(targetId);
-        // A callee already expanded on this path is not listed again; the first mention carries its behaviour.
-        if (repeat) { repeated++; continue; }
-        steps.push({ depth, kind: "call", symbol: id, detail: edge.detail, source: intel.evidence(ref.path, edge.line), conditional: cond,
-          resolution: edge.resolution, target: targetId });
-        if (depth < maxDepth && edge.resolution !== "ambiguous") walk(target, depth + 1, cond);
-        else if (depth >= maxDepth) truncated = true;
+        steps.push({ ...context, kind: "call", detail: edge.detail, resolution: edge.resolution, target: targetId,
+          ...(repeat ? { expansion: "already-expanded" as const } : depth >= maxDepth ? { expansion: "depth-limit" as const } : {}) });
+        if (repeat) repeated++;
+        else if (depth < maxDepth) walk(target, depth + 1, cond);
+        else truncated = true;
       }
     }
   };

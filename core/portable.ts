@@ -20,8 +20,8 @@ export interface Bundle {
   team: { id: string; name: string } | null; repositories: RepositoryBundle[];
 }
 
-function repositoryBundle(store: Store, workspace: string): RepositoryBundle {
-  const row = store.get("SELECT id, name, NULL AS repo, commit_id, demo, synced_at, source_snapshot FROM workspaces WHERE id=?", workspace);
+function repositoryBundle(store: Store, workspace: string, team: string): RepositoryBundle {
+  const row = store.get("SELECT id, name, NULL AS repo, commit_id, demo, synced_at, source_snapshot FROM workspaces WHERE id=? AND team_id=? AND staging=0", workspace, team);
   if (!row) throw new Error("Repository not found.");
   const github = store.get(`SELECT installation_id, repository_id, full_name, branch, private, state, connected_by, reason
     FROM github_repositories WHERE workspace_id=?`, workspace) ?? null;
@@ -33,11 +33,11 @@ export function exportTeam(store: Store, team: string, repository?: string): Bun
   return store.transaction(() => {
     const row = store.get("SELECT id, name FROM teams WHERE id=?", team);
     if (!row) throw new Error("Workspace not found.");
-    const ids = repository ? [repository] : store.all("SELECT id FROM workspaces WHERE team_id=? ORDER BY name", team).map(item => String(item.id));
+    const ids = repository ? [repository] : store.all("SELECT id FROM workspaces WHERE team_id=? AND staging=0 ORDER BY name", team).map(item => String(item.id));
     return {
       format: bundleFormat, version: bundleVersion, exportedAt: new Date().toISOString(),
       schema: Number(store.get("PRAGMA user_version")?.user_version), team: { id: String(row.id), name: String(row.name) },
-      repositories: ids.map(id => repositoryBundle(store, id)),
+      repositories: ids.map(id => repositoryBundle(store, id, team)),
     };
   }, false);
 }
@@ -82,10 +82,14 @@ export function importBundle(store: Store, team: string, input: unknown) {
       const parents: [string, string][] = [];
       for (const table of ordered) {
         const allowed = columns.get(table)!;
-        for (const raw of repo.tables[table] ?? []) {
+        // Sync-run ids are installation-local row ids. Portable provenance uses
+        // revision_id; no bundled row references the numeric sync-run id.
+        const rows = table === "sync_runs" ? [...(repo.tables[table] ?? [])].sort((a,b) => Number(a.id) - Number(b.id)) : repo.tables[table] ?? [];
+        for (const raw of rows) {
           const row = Object.fromEntries(Object.entries(raw).filter(([key]) => allowed.has(key))) as Record<string, unknown>;
           row.workspace_id = id;
           if (table === "sync_runs" && row.revision_id === undefined) row.revision_id = raw.commit_id;
+          if (table === "sync_runs") delete row.id;
           if (table === "entities" && row.parent_id) { parents.push([String(row.id), String(row.parent_id)]); row.parent_id = null; }
           const keys = Object.keys(row);
           store.run(`INSERT INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`, ...keys.map(key => value.parse(row[key] ?? null)));

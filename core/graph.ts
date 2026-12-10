@@ -236,7 +236,9 @@ export function groupEntities(index: GraphIndex, options: { minimum?: number } =
         (branches.get(segment) ?? branches.set(segment, []).get(segment)!).push(id);
       }
       if (branches.size <= 1) { leaves.push({ label, members: ids }); return; }
-      const little = [...branches].filter(([, list]) => list.length < 16);
+      // A directory literally named "other" receives the little branches; it is never itself folded away, or the branches
+      // already folded into it would be lost.
+      const little = [...branches].filter(([segment, list]) => segment !== "other" && list.length < 16);
       if (little.length > 1 && branches.size > 2) {
         for (const [segment, list] of little) {
           branches.delete(segment);

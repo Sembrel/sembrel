@@ -561,4 +561,8 @@ CREATE TABLE intel_behavior_summaries (
   payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 65536),
   PRIMARY KEY(workspace_id,path,name)
 ) WITHOUT ROWID, STRICT;
+`, `
+ALTER TABLE intel_edges ADD COLUMN site INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX intel_entries_name ON intel_entries(workspace_id,name COLLATE NOCASE);
+CREATE INDEX intel_entries_type ON intel_entries(workspace_id,type,path,line,name);
 `];

@@ -114,9 +114,16 @@ test("a database upgrade discards legacy summaries and rejects an older connecti
       assert.ok(!JSON.stringify(initial).includes(shaped));
       const stale = new DatabaseSync(db);
       try {
-        stale.exec("PRAGMA journal_mode=WAL; DROP TABLE intel_behavior_summaries;");
-        stale.exec(migrations.at(-2)!);
-        stale.exec(`PRAGMA user_version=${migrations.length - 1}`);
+        const disclosureMigration = migrations.findIndex(migration => migration.includes("DROP TABLE intel_behavior_summaries;"));
+        assert.ok(disclosureMigration > 0);
+        // Recreate the historical schema before exercising a normal Store upgrade.
+        stale.exec(`PRAGMA journal_mode=WAL;
+          DROP INDEX intel_entries_name;
+          DROP INDEX intel_entries_type;
+          ALTER TABLE intel_edges DROP COLUMN site;
+          DROP TABLE intel_behavior_summaries;`);
+        stale.exec(migrations[disclosureMigration - 1]);
+        stale.exec(`PRAGMA user_version=${disclosureMigration}`);
         const oldProfile = JSON.stringify({ ...summaryProfile, format: 1 });
         const oldPayload = JSON.stringify({ literal: shaped });
         const insert = () => stale.prepare("INSERT INTO intel_behavior_summaries VALUES (?,?,?,?,?,?,?,?)")
