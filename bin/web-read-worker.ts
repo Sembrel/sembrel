@@ -70,7 +70,15 @@ parentPort?.on("message", async (request: WebReadRequest & { id: number; databas
     }
     parentPort?.postMessage({ id, data });
   } catch (error) {
-    parentPort?.postMessage({ id, error: error instanceof AccessError ? { message: error.message, status: error.status }
-      : { message: error instanceof Error ? error.message : "The repository could not be read. Try again." } });
+    const internal = error instanceof Error && typeof (error as NodeJS.ErrnoException).code === "string";
+    if (internal) console.error("[web-read-worker]", error);
+    parentPort?.postMessage({
+      id,
+      error: error instanceof AccessError
+        ? { message: error.message, status: error.status }
+        : internal
+          ? { message: "Sembrel could not complete the request. The error has been logged.", internal: true }
+          : { message: error instanceof Error ? error.message : "The repository could not be read. Try again." },
+    });
   }
 });

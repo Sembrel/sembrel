@@ -42,6 +42,23 @@ Across files (`refreshIntelligence`): each call site is tied to a declaration th
 export bindings (following re-exports and `tsconfig` path aliases), declared parameter, field and variable types, and
 class hierarchies.
 
+### Application boundaries
+
+Discovery records registration evidence as well as a handler when the handler can be resolved. Supported conventions
+include VS Code command and event APIs and typed activation exports, Electron IPC, MCP server allocations and tool
+registration, listeners on recognizable Node EventEmitter and WebSocket receivers, imported timers and node-cron,
+and registration through the imported tsyringe container. Some APIs accept identifiers defined by a local constant.
+Typed activation exports indicate a convention. They do not establish which extension manifest loads that module.
+Computed labels or missing handlers can remain open. Imports and declared receiver types provide evidence about
+source bindings. Providers, handlers and allocations can still be replaced or left unused at runtime.
+
+The inventory covers recognized registrations in the published source revision. Arbitrary wrapper propagation,
+dynamic service lookup, event delivery, reflective dispatch, transport activation and framework configurations
+require additional evidence. Test registrations are labeled separately in the paginated investigation inventory.
+The conventions follow the framework APIs. [VS Code commands](https://code.visualstudio.com/api/extension-guides/command) ·
+[VS Code activation](https://code.visualstudio.com/api/references/activation-events) · [Electron IPC](https://github.com/electron/electron/blob/main/docs/api/ipc-main.md) ·
+[MCP SDK server](https://ts.sdk.modelcontextprotocol.io/server)
+
 ## Resolution levels
 
 Every relationship states how it was established:
@@ -68,16 +85,55 @@ Every synthesized claim carries `inference`, evidence (`path`, `line`, `blob`) a
 All output carries `approved: false` and `origin: "intrinsic-analysis"`. Source comments are quoted as comments and
 marked untrusted; they are never turned into claims.
 
+## Investigating from Understanding
+
+Open **Understanding**, use **Investigate the repository**, and choose a result based on the evidence:
+
+| Input | What to look for |
+| --- | --- |
+| `List all MCP tools.` | A paginated inventory with registration evidence. `Show all MCP servers.` inventories server allocation sites, declarative `.mcp.json` / `mcp.json` external definitions, and implementation leads. |
+| `How does MCP work?` | A bounded multi-stage architecture explanation citing core declarations, representative entry points (with eligible/omitted coverage counts), observed interactions, interfaces, source facts, and open questions. |
+| `How does the application start?` | Reads declarative package and TypeScript manifests (`package.json`, `tsconfig.json`) and follows static startup links without executing repository scripts. |
+| `How does the extension system work?` | Combines extension subsystem roots, activation exports, extension manifests (`main`, `browser`, `activationEvents`), and observed interactions. |
+| `What happens when an MCP connection fails?` | Behavioral evidence and candidate starting declarations. Source facts and links indicate why the candidates are relevant. |
+| `What calls createSession?` | A dependency investigation showing observed links around matching declarations. |
+| `POST /mcp` | A trace if exactly one registered handler matches, starting with a concise **Behavior overview** above the main flow, authorization/middleware evidence, conditional outcomes, unresolved dependencies, and detailed trace. |
+| `src/handler.ts#handle` | An exact symbol trace. Use the same identifier with **Behavioral summary** to inspect reusable source-derived knowledge. |
+
+Natural-language investigations require a developer to select the starting declaration. Exact routes and exact
+symbols can open traces directly. If a name has multiple declarations, the result offers choices. Topic words are
+normalized independently of question wording. Related identifiers, source paths, behavior facts and bounded resolved
+links supply evidence for the ranking. The optional local semantic retrieval lane remains available in **Task context**.
+Embeddings do not establish registrations, grant certainty, or select a trace.
+
+```powershell
+node bin/sembrel.js intelligence investigate "How does MCP work?" --workspace YOUR_REPO_ID --json
+node bin/sembrel.js intelligence path "POST /mcp" --workspace YOUR_REPO_ID --json
+```
+
+With MCP, call `inspect_intelligence` with `{"query":{"operation":"investigate","query":"List all MCP tools."}}`.
+The same viewer-authorized workspace operation serves the web. Group results reuse persisted observations when the
+source blobs, participating relationships and analysis version still match. Separate **Reviewed knowledge** links
+lead to the atlas and Graph. The findings themselves remain derived observations.
+
 ## Behavioural paths
 
-`path` starts from an entry point, a symbol id or a question and follows resolved and inferred calls in source order,
-expanding each callee once. Middleware registered before a handler is listed first. The result lists steps,
+`path` starts from an exact entry point or symbol ID. The CLI and MCP can also select a unique registration on a strict
+match to a question. The trace follows resolved and inferred calls in source order and expands each callee once, keeping
+separate call sites even when a callee was already expanded. Ambiguity is shown as one call site with the recorded candidate
+declarations and their source citations. Middleware associated with the route is listed first. The result lists steps,
 participating symbols and subsystems, authorization and validation, side effects, failure handling, parameter
 propagation, unresolved segments and whether the budget cut the path short.
 
-A path is a reading of the source at line granularity. Conditional steps may not run, ordering across awaited or deferred callbacks is
-not established, and nothing was executed. When a question is matched to a starting point by word overlap, the
-response says how many terms matched and lists alternatives.
+A trace identifies call sites by a source character offset and cites the containing line. A route can show separately registered
+Express middleware when a same-block constant receiver, earlier registration, literal mount prefix and normal-request handler
+are established from source. Unresolved signatures and paths stay potential. Runtime coverage, mounted routers, aliases and
+cross-file registration order remain open. An apparent check in applicable middleware does not establish authorization on every
+path. [Express middleware API](https://expressjs.com/guide/using-middleware/)
+
+Conditional steps may not run, and ordering across awaited or deferred callbacks is outside this model. The first view shows
+a few early calls, with source-linked conditions, effects, validation, authorization and unresolved dependencies available
+on demand.
 
 ### Conditional outcomes
 
@@ -203,7 +259,7 @@ Individual files are bounded by the extractor limits. The worker checks for stru
 - Budgets: 256 KiB per file (the indexing limit), 120,000 syntax nodes per file, 12,000 per function, 400 symbols,
   120 calls and 60 facts per function. Exceeding one is recorded in the file's `limits`.
 - Files excluded from the index, including credential-like names such as `passwords.ts` and `.env`, are never analysed.
-- Question matching is lexical over symbol names and derived behaviour summaries. It does not know synonyms.
+- Question matching is bounded lexical/structural retrieval over symbol names, summaries and selected source identifiers, with a small set of operation and derivational forms. It is not general natural-language comprehension.
 - Local generative reasoning is not implemented. Embedding inputs are unchanged by this work.
 
 ## Using it
@@ -235,3 +291,28 @@ requested budget.
 
 `npm run eval:cold` builds a new workspace and database from an unpublished fixture and scores the analysis against
 hand-written ground truth. See [EVALUATION.md](../EVALUATION.md#cold-start-intelligence-2026-12-05).
+
+## Query-time behavioral contracts
+
+Architecture revision 25 supplements the published analyzer-8 index with bounded syntax inspection of retained source.
+`core/investigation-evidence.ts` identifies callable ownership, returned API methods, captured declarations, parameters,
+assignments, direct const argument bindings and lexical conditions. `core/investigation-behavior.ts` composes those
+observations into cited extracted/derived contracts used by architecture and operation investigations. The same
+`investigate` response is shared by the web, CLI and MCP through `inspectIntelligence`.
+
+A returned function's body is described on invocation. It is not an effect of constructing the containing factory.
+A call through a local argument is not a resolved runtime implementation. Registration guards remain separate from
+callback execution guards. A returned call is described once in the operation contract; value-to-effect composition
+retains the initializer and consuming call as evidence. Supporting legacy facts retain recovered callable ownership
+where available, with an explicit uncertainty label when ownership is unavailable.
+
+The source reader has separate budgets for candidate discovery and selected workflows. Each reader permits at most
+48 symbols, 16 files and 2 MB, with 12,000 syntax nodes per inspected body, 480 observations and 40 nested callables.
+These are per-reader limits, not a total request memory or CPU limit. Conditions are lexical observations and do
+not establish complete feasible paths, alias safety, exceptional propagation, runtime scheduling or temporal order.
+
+No new per-file output is persisted, so `analyzerVersion` stays 8. The derived answer cache is invalidated by
+`architectureRevision` together with the published revision/generation. Answers over the existing 96 KB cache
+payload limit are returned without caching; some large-repository repeats therefore recompute. Human-approved
+knowledge and runtime verification remain separate. See the [accuracy report](accuracy-improvement-2026-12.md)
+for measured results, source-reviewed examples and failed cases.

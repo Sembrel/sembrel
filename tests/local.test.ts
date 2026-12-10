@@ -105,6 +105,29 @@ test("live folders and selected files retain immutable evidence, approval, and p
   } finally { restored.close(); }
 });
 
+test("portable imports reallocate local sync ids and retain snapshot history and reviewed knowledge", t => {
+  const root = scratch(t), sourceRoot = join(root,"source"), targetRoot = join(root,"target");
+  mkdirSync(sourceRoot); mkdirSync(targetRoot);
+  writeFileSync(join(sourceRoot,"main.ts"),"export const value = 1;");
+  writeFileSync(join(targetRoot,"main.ts"),"export const other = 9;");
+  const source = new Store(":memory:"), target = new Store(":memory:");
+  t.after(() => { source.close(); target.close(); });
+  const from = openLiveProject(source,{paths:[sourceRoot]}), existing = openLiveProject(target,{paths:[targetRoot]});
+  const requirement = addEntity(source,from.id,{kind:"requirement",name:"Retain value",description:"",expected:"Preserve value.",parentId:null});
+  writeFileSync(join(sourceRoot,"main.ts"),"export const value = 2;");
+  syncRepo(source,from.id);
+  const history = source.all("SELECT revision_id FROM sync_runs WHERE workspace_id=? ORDER BY id",from.id);
+  assert.equal(source.get("SELECT min(id) AS id FROM sync_runs")?.id,target.get("SELECT min(id) AS id FROM sync_runs")?.id,"fixture must reproduce colliding ids");
+  const bundle = exportTeam(source,"local",from.id);
+  bundle.repositories[0].tables.sync_runs.reverse();
+  assert.deepEqual(importBundle(target,"local",bundle).imported,[from.id]);
+  assert.deepEqual(target.all("SELECT revision_id FROM sync_runs WHERE workspace_id=? ORDER BY id",from.id),history);
+  assert.equal(target.workspace(from.id).snapshot,source.workspace(from.id).snapshot);
+  assert.deepEqual(target.entity(from.id,requirement.id),source.entity(from.id,requirement.id));
+  assert.equal(target.workspace(existing.id).snapshot,existing.snapshot);
+  assert.deepEqual(target.all("PRAGMA foreign_key_check"),[]);
+});
+
 test("unborn, staged, unstaged and untracked Git content uses actual working-tree bytes", t => {
   const root = scratch(t);
   stage(root, "init", "-q");

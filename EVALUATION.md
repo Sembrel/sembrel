@@ -975,3 +975,301 @@ On the pinned starting checkout and this checkout, the structural holdout result
 On a local Fieldnotes fixture, compact, standard and expanded briefings used approximately 414, 1,304 and 1,304 tokens respectively; on an indexed Sembrel snapshot, approximately 484, 1,436 and 2,974. These estimates divide serialized JSON character count by four and exclude the protocol envelope. Short projects need not fill the budget.
 
 `node eval/contention.ts 10000` completed the initial index and targeted refresh while an independent MCP connection loaded briefings and appended session notes. In this sandbox run, all 109 reads and 109 writes succeeded; p50 was 21 ms for reads and 20 ms for writes, and p99 was 94 ms and 343 ms respectively. The separate `node eval/stream-index.ts 100000` run indexed 100,000 synthetic files in 25.6 s with peak RSS of 379 MiB. These are single-sandbox measurements, not performance guarantees.
+
+
+## Post-Cognition Understanding check
+
+A scratch index of 81 committed TypeScript files from one Copilot CLI subtree reproduced
+the MCP route failure. Only Git objects were read from the evaluated repository. The
+synthetic callbacks had both private method declarations available, but the linker used
+the enclosing method as the class. The new linker tracks the enclosing class through
+arrows, stops at ordinary functions, and distinguishes inherited calls from explicit
+`super` calls. Conditional outcomes for a simple forwarding wrapper now cite both the
+registration callback and the target body.
+
+| Route | Baseline static trace | Updated static trace | Conditional outcomes |
+| --- | --- | --- | --- |
+| GET /mcp | 1 unresolved step | 6 steps through the handler, including open calls | 0 to 2 |
+| POST /mcp | 1 unresolved step | 27 steps through the handler, including open calls | 0 to 5 |
+
+The source also binds nonce-checking middleware separately. Neither route trace establishes
+authorization coverage. The sample added four resolved and one inferred receiver-call edges
+(258 to 262 and 15 to 16) and reduced recorded unresolved receiver-call edges from 146 to
+145. These are edge counts from the selected subtree. They cannot estimate gains across
+the full repository.
+
+Two local runs per build took 1.29 to 1.49 seconds for baseline analysis and 1.31 to 1.71
+seconds with the changes. Peak process RSS was 259 and 261 MiB respectively. Changed route
+inquiries took 1.87 to 4.36 ms. The comparison includes parsing, linking and synthesis in
+a disposable index, with no full-repository performance claim. Analyzer version 6 rebuilds
+versioned derived analysis for the current source snapshot.
+
+A read-only inspection of the published dogfood index confirmed 16,129 indexed files,
+14,636 supported and analyzed files, and 9,802 non-test analyzed files. The persistence
+pattern excludes test paths and samples up to 2,000 read and write facts each. All six
+UI-component entries were in test files, so the totals included them while the overview
+omitted their examples. The overview now explains this filter. The call percentages use recorded call and constructor edges and exclude calls
+the extractor does not store. Source-group details inspect at most 80 files and show
+the first 12 test associations when more exist. Eleven of the 12 published group summaries
+hit that cap, and all eleven had additional associations. The Electron boundary convention reports
+only top-level literal registrations on a recognized import. Dynamic channels, wrappers
+and general command, service and extension dispatch remain outside this rule. Feature
+candidates from matching event names are heuristic and preserve uncertainty about emitter
+identity and delivery.
+
+Cold-start retained 6/6 routes, 17/17 calls and the session-renewal counterfactual. Structural
+holdout retrieval retained 86% essential-file and 100% intent recall at 1,800 tokens.
+The Checkpoint 9 protocol replay and seven-task offline agent check passed. Historical
+research inputs and results were left untouched.
+
+
+Browser verification exercised populated Fieldnotes and Sembrel workspaces in both themes
+at 390, 1280, 1440 and 1920 pixels wide. All 16 checks showed source excerpts without
+horizontal overflow. The minimum measured text contrast was 5.14:1. In both themes the
+narrow view explained the test-only entries, displayed acquired contract evidence only
+after explicit opt-in, and reused the stored behavioral summary on the next inquiry.
+
+## Repository investigations and call-site traces
+
+The dogfood comparison pins neutronide at `411daa4d9db9ec28f351d315b7536383db3c2ec5`.
+The baseline was collected from the running Analyzer 6 instance before changing its code.
+The candidate started from an online SQLite backup of the same published index. It did
+not access or alter the original database, run project scripts, or execute indexed
+source. The snapshot contains 16,129 indexed files and 14,636 supported files.
+
+Baseline questions included the eight reported natural-language prompts and exact
+`POST /mcp`. The former were all treated as path requests. In particular, the query
+about reading MCPs selected an ESLint rule with zero meaningful terms, and the
+connection-failure query selected the route despite weak overlap. The baseline exact
+trace had 43 displayed steps, including 16 repetitions by caller, source line and
+description, and five conditional outcomes. Baseline requests took 71–1,019 ms through
+the local web endpoint, including transport and serialization.
+
+Analyzer 7 stores the syntactic call-site offset alongside each call edge. The extra
+column is a backward SQLite migration with a default for legacy rows, followed by
+normal derived-analysis rebuilding. A single call site can cite several candidates.
+Two otherwise identical dispatches on one line, including different conditional
+contexts, remain distinct. The candidate architecture distinguishes inventory,
+architecture, behavior, dependency and exact trace operations. Ranked search leads
+are bounded and do not establish a unique call target.
+
+The public VS Code samples check used source from `ea85cf9019d7d777b666445e6988a712096e0cd9`
+in four sample projects, read through Git. Fourteen analyzed source files yielded
+17 command registrations, three event subscriptions and six inferred lifecycle exports.
+The result matched all 17 direct command, three window/workspace event and six lifecycle
+sites counted from the selected sources. Two task-provider registrations stayed outside
+the supported convention. These checks cover only the enumerated syntax in four
+samples. [Pinned public sample source](https://github.com/microsoft/vscode-extension-samples/tree/ea85cf9019d7d777b666445e6988a712096e0cd9)
+
+On neutronide, published registrations rose from 16 to 566, including 305 command
+registrations, 176 event subscriptions and 68 inferred lifecycle exports. Forty-nine
+of the 566 sites were in test files. The six MCP tool sites were retained. The MCP
+server inventory recorded zero allocation sites and returned implementation leads.
+The lazy factory seen in the MCP route handler crosses a value-producing wrapper
+and remains unresolved by the extractor. The sample establishes broader coverage
+for documented conventions. It does not establish whole-repository precision or recall.
+
+| Full neutronide result | Analyzer 6 | Analyzer 7 |
+| --- | ---: | ---: |
+| Recorded resolved call and constructor edges | 496,381 | 497,683 |
+| Recorded inferred edges | 104,888 | 105,048 |
+| Recorded ambiguous edges | 27,452 | 27,386 |
+| Recorded unresolved edges | 117,170 | 117,192 |
+| `POST /mcp` display steps | 43 | 32 |
+| Repetitions by caller, site/line and description | 16 | 0 |
+| `POST /mcp` conditional outcomes | 5 | 5 |
+
+The edge denominator changed as new registration bodies were analyzed. Counts do not
+estimate dispatch accuracy. The new POST trace retained nine ambiguous call sites and
+their three recorded candidates per site. The nonce-checking middleware at line 120 was
+associated with the earlier registration on the same Express receiver. The parser
+middleware at line 119 remained potential because its callback was unresolved.
+Authorization coverage stayed unknown.
+
+The eight natural-language prompts opened research or inventory results, with no
+automatic trace selection. Their top matches included gateway initialization,
+authentication services, chat-session storage declarations and connection-failure
+types. Finding a storage declaration did not establish its backing store. `POST /mcp`
+opened its trace directly. Three local in-process inquiries per query had medians of
+54 ms for POST, 270 ms for the MCP tool inventory, and 1.25–2.51 s for broader
+investigations. A sampled source group took 3.64 s on first inspection and 112–113 ms
+when its fingerprint matched on repeat. A sampled behavioral summary was stored in
+317 ms and reused in 32–37 ms with zero new derivations. The baseline times above are
+HTTP observations of different operations.
+
+The existing structural-import record for the 16,129-file snapshot was 166 s. The
+candidate reused that source index. It spent about 413 s parsing and at least 812 s
+linking across an interrupted and resumed run, plus 109 s synthesizing. The roughly
+22-minute active total excludes the interruption. The resumed worker peaked at about
+705 MiB RSS. Both clones used 1,596,174,336 bytes in the main SQLite file and the
+candidate had a 9,492,512-byte WAL while open. Matching main-file allocations can
+include reused free pages. The Analyzer 6 service reached readiness about 21 minutes
+after startup, with a different worker schedule. These are whole-repository observations,
+not a controlled regression comparison.
+
+The synthetic 1,000-file run took 7.47 s for structural indexing and 8.34 s for initial
+intrinsic analysis, including 3.27 s measured in parsing and 0.68 s in linking. The
+incremental edit indexed in 94 ms and took 2.15 s to republish Understanding, with one
+file parsed and five files relinked. Overview reads took 1–5 ms. Peak process RSS was
+447 MiB and the checkpointed database was approximately 11 MiB in that run. Entry
+extraction is included in parse time. The same synthetic workload on the older
+`42f983e` checkpoint took 8.12 s for indexing, 6.99 s for initial analysis, and
+2.41 s for incremental analysis, with 451 MiB peak RSS and an 11 MiB database.
+Both measurements are individual local runs.
+
+Chromium verified Fieldnotes and an indexed Sembrel snapshot in both themes at 390,
+1280, 1440 and 1920 pixels wide. The 16 checks submitted an inventory, an architecture
+question and an exact trace, opened source evidence, and checked wrapping. Minimum
+measured trace text contrast was 5.28:1 with no horizontal overflow. Fieldnotes also
+checked middleware applicability and expandable ambiguous targets. The full neutronide
+snapshot was also checked in Chromium at 1440 pixels in light mode and 390 pixels in
+dark mode. Both checks showed architecture evidence, leads for the empty server
+inventory, and five conditional outcomes with the applicable middleware. These are
+functional and responsiveness checks. They do not measure human or external-agent
+comprehension improvement.
+
+Reproduce on a disposable index copy with
+`node eval/understanding-investigations.ts --scratch-db COPY.sqlite --workspace ID --prepare`.
+Omit `--prepare` on a published candidate to record three inquiries per question.
+The JSON output can contain repository evidence. Keep it local for private repositories.
+
+## Architecture investigation and manifest-backed comprehension
+
+The follow-up phase replaces single-pass symbol search for architecture, startup, and lifecycle questions with a bounded multi-stage investigation (`core/architecture-investigation.ts`, `core/declared-boundaries.ts`). It separates the question's subject from its perspective (`work`, `start`/`boot`/`initialize`, `activate`/`lifecycle`), locates matching subsystem roots and central declarations, reads bounded declarative manifests (`package.json`, `tsconfig.json`, `.mcp.json` / `mcp.json`) without executing repository scripts, ranks diverse representative entry points (including handler complexity and middleware presence rather than alphabetical tie-breaking), and expands up to 3 rounds / 28 declarations / 100 edges with revision-scoped SQLite caching (`intel_synthesis`, `kind='architecture'`).
+
+### Full neutronide before-and-after (14,636 supported files)
+
+| Query | Baseline (single-pass research) | Updated (multi-stage investigation) | Latency (cold -> cached) |
+| --- | --- | --- | --- |
+| `How does the chat system work?` | Top matches: `ChatResponseResourceFileSystemProvider`, `ChatEditingNotebookFileSystemProvider`, `ChatSystemNotificationContentPart` | Roots led by `src/vs/workbench/contrib/chat` (1,015 files); central interfaces (`IChatContentPart` from 34 callers), interactions, validation, failure handling; 4/91 entries shown with coverage counts | 777 ms -> 155–162 ms |
+| `How does the application start?` | Top matches: `ApplicationStartLogEntry`, `GetStartedChecklistService`, `CachedPublicClientApplication` | Reads `package.json` (`main: out/main.js`) with candidate source `src/main.ts` and follows startup calls (`enableNodeCompileCache` -> `getNodeCompileCacheRoot`), while stating build mapping and runtime execution remain unverified | 212 ms -> 210–227 ms |
+| `How does the extension system work?` | Top matches: `ExtensionFileSystem`, `scanSystemExtensions`, `readSystemExtensions` | Combines extension subsystem roots (`src/vs/workbench/contrib/extensions`, `services/extensions`), `activate` exports, extension host manifests (`package.json` `main`/`browser`/`activationEvents`), and observed interactions (7/71 entries) | 640 ms -> 221–237 ms |
+| `How does MCP work?` | Research groups with 6 entries (`GET /mcp`, `DELETE /mcp`, tools) omitting `POST /mcp` | Architecture explanation citing `IMcpDiscovery`, `POST /mcp`, `GET /mcp`, `DELETE /mcp`, setup commands, and MCP tools (8/13 eligible entries, `POST /mcp` ranked first) | 564 ms -> 230–247 ms |
+| `Show all MCP servers.` | 0 registered allocations, 5 implementation leads | 0 registered allocations, 0 configured `.mcp.json` files in neutronide, 5 implementation leads (`codexMcpServersFromConfig`, `AllowedMcpServersService`, etc.); declarative `.mcp.json` parsing verified separately in unit tests | 1,491 ms (inventory) |
+| `POST /mcp` | 32 steps, 5 conditional outcomes, raw flow list | Adds concise `Behavior overview` above main flow (request boundary middleware, early exits, failure handling, 5 modeled outcomes) while retaining 32 steps and 5 outcomes | 98 ms -> 72–76 ms |
+| `How does the quantum-teleporter subsystem work?` | — | Abstains cleanly (`status: "insufficient"`, `stop: "no-anchor"`, 0 visited) | 435 ms -> 241–245 ms |
+
+Peak process RSS during the 7-query × 3-trial neutronide run was 233 MiB with 0 main-file growth and a 45 KiB WAL while open.
+
+### Independent holdout benchmark (`eval/architecture-holdout.json`)
+
+Evaluated on pinned external repositories read read-only from Git (`vscode-extension-samples@ea85cf90` and `express@43fca52d`), compared against the archived Analyzer 7 baseline and a lexical line-search baseline:
+
+| Holdout case | Archived baseline | Updated candidate | Lexical baseline |
+| --- | --- | --- | --- |
+| `How does the application start?` (`vscode-extension-samples`) | Abstained (0/1 citation, 0/1 answer) | Cited `helloworld-sample/package.json`, showed `helloworld-sample/out/extension.js` (38 ms, ~445 tok) | Cited manifest, missed target (0/1 answer) |
+| `How does the extension activate?` (`vscode-extension-samples`) | 1/2 citations (missed manifest), 1/1 answer | 2/2 citations (`package.json`, `extension.ts`), 1/1 answer (`extension.helloWorld`) (18 ms, ~675 tok) | 2/2 citations, 1/1 answer |
+| `How does the auth example work?` (`express-source`) | 1/1 citation, 2/2 routes (~2,062 tok) | 1/1 citation, 2/2 routes (`GET /restricted`, `POST /login`), ~1,152 tok (56 ms) | 1/1 citation, 0/2 routes |
+| `GET /restricted` (`express-source`) | 1/1 citation, 1/1 answer (`restrict`) | 1/1 citation, 1/1 answer (`restrict`, 9 ms) | 1/1 citation, 1/1 answer |
+| `How does the content negotiation system work?` (`express-source`) | 1/1 citation, 0/1 (`GET /users` missed: factory wrapper `format('./users')`) | 1/1 citation, 0/1 (`GET /users` remains open: handler returned by factory wrapper `format('./users')`) | 0/1 citation, 0/1 answer |
+| `How does the lunar-ephemeris scheduler work?` (`express-source`) | Abstained | Abstained (`status: "insufficient"`, 12 ms) | Returned unrelated lines |
+
+Reproduce with `node eval/architecture-comprehension.ts --scratch DIR --express EXPRESS_REPO --vscode VSCODE_SAMPLES_REPO [--prepare]`.
+
+### Regression checks and browser verification
+
+- `npm test`: 183 passed, 0 failed, 1 optional skip (`SEMBREL_MODEL_DIR`).
+- `npm run typecheck`, `npm run lint` (0 errors), `npm run build`: passed.
+- `npm run eval:cold`: 6/6 routes, 17/17 calls, 11/11 tables, 5/5 guarded, counterfactual and incremental checks preserved.
+- `npm run eval`: 86% tuning / 86% holdout essential-file recall, 92% / 100% intent recall at 1,800 tokens.
+- `node eval/agent.ts --check`: passed across 7 tasks and 5 arms.
+- Chromium verification on the full neutronide preview (`127.0.0.1:4325`) passed at 1920×1080, 1440×900, 1280×800, and 390×844 across both themes with zero console/page errors, zero horizontal overflow, minimum measured text contrast 5.28:1 (light) / 5.33:1 (dark), working source excerpts, `Previous investigation` history, and `Repository overview` toggle.
+
+## Functional comprehension, interface bridging, and workflow reconstruction
+
+Root-cause investigation on neutronide uncovered two structural gaps behind the weak MCP, chat, and chat-message-workflow answers:
+
+1. **VS Code-style DI tokens shadowed interfaces during call linking.** TypeScript allows a `const` service token and an `interface` to share the same identifier (`export const IChatService = createDecorator<IChatService>(...); export interface IChatService { ... }`). `core/code-analysis.ts` recorded only the first declaration (`kind: "variable"`), so `Linker.member` skipped `implements` lookup for 833 service tokens across 1,322 `implements` edges (contributing to 50,587 unresolved `has no analysed member` call edges, including `this.chatService.sendRequest`, `this.chatAgentService.invokeAgent`, and `this._mcpRegistry.discoverCollections`). Fixing `Linker.member` in `core/intelligence.ts` and adding a query-time `InterfaceBridge` in `core/architecture-investigation.ts` restores cross-component resolution immediately on published indexes without requiring a full re-index.
+2. **Incoming-edge centrality and alphabetical sampling favored UI parts, telemetry, and smoke scripts over domain orchestration.** `core/architecture-investigation.ts` now discovers concrete domain components via behavioral density (`symbol_count`, method calls/facts, interface implementations, inter-component field dependencies) and functional role diversity (`core service`, `registry & coordination`, `discovery & configuration`, `server lifecycle`, `state & session model`, `interactive host`, `tool / agent integration`, `transport & connection`). Telemetry, test mocks, smoke scripts, and UI accessories (`ContentPart`, `Picker`, etc.) are filtered out by default unless the query explicitly asks about them.
+
+### Before-and-after on the three reported neutronide investigations
+
+| Query | Before (port 4325) | After (port 4327) | Effort / Latency (cold -> cached) |
+| --- | --- | --- | --- |
+| `How do MCPs work?` | Incoming counts for `IMcpDiscovery`, `mcpOAuthClientSecretStorageKey`, `AllowedMcpServersService` + raw route calls | Direct answer + 8 role-grouped components (`McpServer`, `McpWorkbenchService`, `McpService`, `McpRegistry`, `McpResourceScannerService`, `MainThreadMcp`, `McpTool`, `McpWorkbenchServer`), 32 inter-component dependencies, 8/13 entries (`POST /mcp` first) | 43 visited, 97 interface bridges; 4.24 s -> 371 ms |
+| `How does the chat work?` | `IChatContentPart`, `IChatContextPickerItem`, `NewChatModelPickerService` + telemetry survey & `isUri` | Direct answer + 8 domain components (`ChatService`, `ChatModel`, `ChatWindowService`, `ChatResponseModel`, `ChatWidget`, `ChatAgentService`, `ChatEndpoint`, `SharedChatInputComposer`), 36 inter-component dependencies | 44 visited, 192 interface bridges; 6.22 s -> 441 ms |
+| `What happens when a user sends a chat message?` | `sendUserMessageTelemetry`, `sendOffTopicMessageTelemetry`, `.github/.../chat-memory-smoke.mts`, session metadata | Direct answer + 8-stage static workflow: `ChatWidget._acceptInput` -> `ChatService.sendRequest` -> `ChatService.sendRequestInternal` -> `ChatService._sendRequestAsync` -> `ChatModel.acceptResponseProgress` -> `ChatResponseModel.constructor` -> `Response.getPendingConfirmations` -> `ChatAgentService.invokeAgent`, with 18 open downstream calls explicitly disclosed | 8 stages, 527 edges examined, 192 interface bridges; 6.19 s -> 319 ms |
+
+Peak process RSS across the cold+warm 5-query neutronide suite was 292 MiB.
+
+### Independent functional comprehension benchmark (`eval/comprehension-benchmark.ts`)
+
+Five synthetic multi-component tasks (independent of neutronide) with VS Code-style DI tokens, telemetry decoys, `.github/scripts` smoke decoys, test mocks, highly-connected `I*ContentPart` UI decoys, ambiguous transport dispatch, and nonexistent functionality:
+
+| Task | Sembrel (updated) | Lexical baseline | Notes |
+| --- | --- | --- | --- |
+| `messaging-architecture` | 4/4 components, 0 decoys leaked (23 ms) | 3/4, leaked `MockMessagingService` | Rejects `IMessageContentPart`, `MessageModelPickerService`, telemetry |
+| `messaging-workflow` | 4/4 components, 5 workflow stages, 0 decoys leaked, open transport dispatch disclosed (17 ms) | 3/4, leaked telemetry + smoke script | Traces `MessageComposerWidget` -> `MessagingService` -> `MessageStore` / `MessageRouter`, discloses ambiguous `ITransportAdapter` |
+| `telemetry-explicit` | 1/1 (`MessageTelemetryService`), 0 mocks leaked (10 ms) | 1/1, leaked `MockMessagingService` | Proves telemetry is surfaced when explicitly requested |
+| `connector-architecture` | 3/3 (`ConnectorService`, `ConnectorRegistry`, `ConnectorDiscovery`), 0 leaked (7 ms) | 1/3 | Reconstructs discovery -> registry -> service coordination |
+| `nonexistent-feature` | Abstained (`status: "insufficient"`, 6 ms) | Returned unrelated lines | Zero fabricated components |
+
+### Verification
+
+- `npm test`: **184 passed, 0 failed**, 1 optional skip (`SEMBREL_MODEL_DIR`).
+- `npm run typecheck`, `npm run lint` (0 errors), `npm run build`: passed.
+- `node eval/comprehension-benchmark.ts`: **5/5 passed**.
+- `eval/architecture-comprehension.ts` external holdout (`vscode-extension-samples`, `express`): all prior wins preserved (startup manifest, extension activation, auth routes, `GET /restricted`, clean abstention on lunar-ephemeris).
+- Chromium verification on `http://127.0.0.1:4327` (1440×900 light/dark and 390×844 dark): verified MCP architecture, Chat architecture, Chat message workflow, click-through from workflow stage to behavioral trace, 0 console/page errors, 0 horizontal overflow, and minimum text contrast 5.28:1.
+
+
+
+## System audit, December 2026
+
+The audit replaced the earlier substring-based reading of architecture answers with a stricter evaluator (`eval/audit-benchmark.ts`). It scores answer text only, validates evidence provenance and workflow-transition invariants against retained bytes, and fails a skipped repository under `--check`. The earlier apparent 100/113 used the weaker evaluator and is not a comparable baseline. See [the system audit](docs/system-audit-2026-12.md) and [the benchmark protocol](docs/investigation-audit-benchmark.md).
+
+Final candidate (architecture revision 20, analyzer 8), no competing load:
+
+| Set | Passed | Evidence violations | p50 / p95 first request | p50 repeat |
+| --- | --- | --- | --- | --- |
+| 113 tuning questions, 8 fixture contracts | 106 (93.8%); contracts 8/8 | 0 | 141.6 / 5,185.6 ms | 3.4 ms |
+| 25 holdout questions (not used for tuning) | 15 (60%) | 0 | 20.2 / 4,054.6 ms | 2.3 ms |
+
+The gap between the two rows is the main finding. Seven holdout failures abstain on single-file function-module libraries (p-retry, p-memoize, mitt, p-debounce): component discovery is class- and declaration-centric, and subject grounding has no derivational morphology. They were diagnosed but not fixed, so the holdout stayed untuned. It has now been inspected and needs replacing before a generalization claim. Passing remains a mechanical check, not an independent judgment of comprehension. Manual review found correct cited claims on the neutronide cancel path, with logging calls still listed as workflow stages. The MCP-disconnect answer explains connection startup, not an in-flight drop, while disclosing that the condition was not established.
+
+Retrieval at equal budgets kept its earlier results: structural mode found 86% of essential files at 1,800 tokens on both tuning and holdout tasks, against 67% and 58% for lexical. Cold-start retained 6/6 routes, 17/17 calls and the session-renewal counterfactual. The offline agent check passed for seven tasks. Gates: `npm test` 203 passed with one optional skip; typecheck, lint, build and a 50-check production-browser run passed. A neutronide rebuild under analyzer 8 took about 32.7 minutes for 14,636 files (parse 745 s, link 1,096 s, synthesis 120 s), with about 633 MiB peak RSS. That is an observed cost, not a controlled comparison.
+
+## Behavioral contract accuracy follow-up, December 2026
+
+Architecture revision 25 retains analyzer 8 and adds query-time callable ownership, returned API contracts, captured
+state, lexical guards, direct const value-to-call composition and conservative retrieval morphology. Candidate
+discovery and selected workflow evidence have separate bounded readers. Unique one-edit spellings may be normalized
+only against source vocabulary in the already matched scope; ambiguous spellings remain unmatched. Comments/strings
+cannot ground functionality. No external model or new dependency is required. See the
+[implementation, source review and limits](docs/accuracy-improvement-2026-12.md) and
+[complete case results](docs/accuracy-results-2026-12.json).
+
+| Frozen set | Revision 20 | Revision 24 |
+| --- | --- | --- |
+| Callable development obligations | 1/5 | 5/5 |
+| Callable validation obligations | 1/5 | 4/5 |
+| Main development/regression corpus | 106/113 | 107/113 |
+| Inspected external regression set | 15/25 | 20/25 |
+| Existing workflow stage/edge contracts | 8/8 | 8/8 |
+
+The ten callable cases were authored and frozen before implementation; validation shares their fixture family and
+author. The old external holdout was inspected and is now a regression set, not fresh evidence of generalization.
+These scores check answer obligations and provenance, not independently judged human comprehension. Both broad
+final runs had zero mechanical evidence violations and zero unstable repeat answers. The unsubscribe validation
+case still fails. Full failed cases are recorded in the report.
+
+Manual source review confirmed cache-hit/miss separation, returned-operation ownership and cancellation distinct
+from submission. It also found qualitative failures hidden by passing term checks: Sembrel indexing chooses the
+wrong subsystem, local/remote chat contracts are poorly matched, and the MCP-disconnect answer remains startup-focused
+without proven in-flight propagation. Chat send reaches relevant components but does not establish complete response
+completion. These remain unresolved rather than counted as complete understanding.
+
+At the same snapshots with architecture rows cleared per question (source/index/OS caches warm), main p50/p95 first
+request changed from 141.6/5,185.6 ms to 238/5,123.4 ms; external from 20.2/4,054.6 ms to 16.7/2,765.1 ms.
+Main repeat p50 was 5.8 ms, but 31/95 architecture answers recomputed above the existing 96 KB cache payload limit.
+The largest recorded answer surface was 246,947 characters. Only 99/113 main and 19/25 external cases satisfied the
+required-term check inside the 7,200-character display budget. Richer evidence has material payload and repeat-cost
+trade-offs; no overall latency or token-efficiency improvement is claimed. Process lifetime peak included preparation
+and validation (main about 582 MiB), not isolated investigation memory. No full rebuild comparison was run.
+
+Final gates: `npm test` 210 passed, zero failed, one optional skip; 15/15 focused regressions; typecheck, lint (zero
+errors, 67 existing fixture warnings), production build, retrieval, cold-start and seven-task offline agent check passed.
+The final production UI passed 59 checks, including failure clearing, wrong response identity, mid-request repository
+switch, source excerpts, history and new behavioral contracts. Sixteen populated screenshots covered two repositories,
+four resolutions and both themes with no overflow; zero page/network failures in the readiness-confirmed run.
+The report includes 14 acceptance questions and explicitly lists remaining research and product failures.

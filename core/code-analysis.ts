@@ -10,7 +10,7 @@ import type { EffectProgram } from "./effect-program.ts";
  * and never resolves modules, reads other files or runs repository code, so its result depends only on the file's
  * bytes and `analyzerVersion` and can be cached by blob. Cross-file resolution happens in `intelligence.ts`.
  */
-export const analyzerVersion = 5;
+export const analyzerVersion = 10;
 
 /** direct: read from syntax or an import-bound API. derived: follows from direct facts. heuristic: naming or shape. */
 export type Basis = "direct" | "derived" | "heuristic";
@@ -23,7 +23,8 @@ export interface Fact {
   conditional: boolean; target?: string; outcome?: "throw" | "return";
 }
 export interface CallSite {
-  chain: string; line: number; conditional: boolean; isNew?: boolean;
+  chain: string; line: number; site: number; conditional: boolean; isNew?: boolean;
+  receiverClass?: string;
   /** Declared type of the receiver when the root is a typed parameter, local or field. */
   type?: string;
   /** The root is a parameter or local value, so the callee is decided at run time. */
@@ -35,11 +36,14 @@ export type SymbolKind = "function" | "method" | "constructor" | "class" | "inte
   | "handler" | "test";
 export interface SymbolInfo {
   name: string; kind: SymbolKind; line: number; endLine: number; exported: boolean; signature: string;
-  container?: string; async?: boolean; params?: string[]; doc?: string; type?: string;
+  /** One-based start and exclusive end of the exact callable in the indexed blob. */
+  callableSpan?: { start: number; end: number };
+  container?: string; async?: boolean; params?: string[]; doc?: string; type?: string; alias?: string;
   extends?: string[]; implements?: string[]; members?: string[]; fields?: Record<string, string>;
   calls: CallSite[]; facts: Fact[]; flows?: { param: string; to: string; line: number }[];
   branches?: number; exits?: number; jsx?: boolean; hooks?: string[]; assertions?: number; truncated?: boolean;
   conditionalOutcomes?: ConditionalOutcome[];
+  forwarding?: { line: number };
   effectProgram?: EffectProgram;
   /** Method calls on untyped parameters or locals, which cannot be tied to a declaration. */
   untyped?: number;
@@ -47,9 +51,13 @@ export interface SymbolInfo {
 export interface ImportBinding { local: string; specifier: string; imported: string; typeOnly?: boolean }
 export interface ExportBinding { exported: string; local?: string; specifier?: string; imported?: string }
 export type EntryType = "http-route" | "middleware" | "next-route" | "next-page" | "server-action" | "cli-command" | "mcp-tool"
-  | "ui-component";
+  | "ui-component" | "ipc-handler" | "command" | "extension-lifecycle" | "mcp-server" | "event-listener" | "scheduled-job"
+  | "message-handler" | "service-registration";
 export interface EntryPoint {
   type: EntryType; name: string; symbol: string; line: number; basis: Basis; evidence: string; middleware?: string[];
+  /** Local factory that directly returns the callback registered at this boundary. */
+  handlerFactory?: string;
+  express?: { receiver: number; site: number; prefix?: string; errorHandler?: boolean };
 }
 export interface FileAnalysis {
   analyzer: number; imports: ImportBinding[]; exports: ExportBinding[]; symbols: SymbolInfo[]; entries: EntryPoint[];
@@ -67,9 +75,10 @@ const processModule = /^(?:node:)?child_process$|^execa$/;
 const databaseModule = /^(?:node:sqlite|better-sqlite3|sqlite3|pg|mysql2?|mongodb|mongoose|@prisma\/client|knex|typeorm|sequelize|kysely|ioredis|redis)$|^drizzle-orm/;
 const httpFramework = /^(?:express|fastify|koa|@koa\/router|koa-router|hono|restify|polka|itty-router|@hapi\/hapi)$/;
 const testModule = /^(?:node:test|vitest|@jest\/globals|mocha|bun:test|ava|@playwright\/test)$/;
-const mcpModule = /^@modelcontextprotocol\/sdk/;
+const mcpModule = /^@modelcontextprotocol\/(?:sdk\/server(?:\/|$)|server(?:\/|$))/;
 const cliModule = /^(?:commander|yargs|cac|sade|meow|clipanion)$/;
 const httpVerb = /^(?:get|post|put|patch|delete|head|options|all)$/i;
+const eventMethod = /^(?:on|once|addListener|prependListener)$/;
 const fsWrite = /^(?:write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp|truncate|chmod|chown|symlink|link|createWriteStream|outputFile|ensure|emptyDir|move|remove)/;
 const ormRead = /^(?:find\w*|count|aggregate|groupBy|select|get|all|query\w*|exists)$/;
 const ormWrite = /^(?:create\w*|insert\w*|update\w*|upsert\w*|delete\w*|remove\w*|destroy|save|put|set|del|truncate)$/;
@@ -189,6 +198,158 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
   };
 
   /** Walks one function body in source order, recording calls and behaviour on `owner`. */
+  const receiverClasses = new WeakMap<ts.ClassLikeDeclaration, string>();
+  function receiverClass(node: ts.Node) {
+    for (let enclosing: ts.Node | undefined = node.parent; enclosing; enclosing = enclosing.parent) {
+      if (ts.isArrowFunction(enclosing)) continue;
+      if (!ts.isFunctionLike(enclosing) && !ts.isPropertyDeclaration(enclosing) && !ts.isClassLike(enclosing)) continue;
+      if (ts.isClassLike(enclosing)) return;
+      if ((!ts.isMethodDeclaration(enclosing) && !ts.isAccessor(enclosing) && !ts.isConstructorDeclaration(enclosing) &&
+        !ts.isPropertyDeclaration(enclosing)) || !ts.isClassLike(enclosing.parent) ||
+        ts.getModifiers(enclosing)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)) return;
+      return receiverClasses.get(enclosing.parent);
+    }
+  }
+
+  // Only use a name as origin evidence when the intervening lexical scopes are
+  // understood. Patterns and var declarations can shadow imports, even before use.
+  const scopeBindings = new WeakMap<ts.Block | ts.SourceFile, Map<string, ts.Declaration>>();
+  function declarations(scope: ts.Block | ts.SourceFile) {
+    const existing = scopeBindings.get(scope);
+    if (existing) return existing;
+    const names = new Map<string, ts.Declaration>();
+    const add = (name: ts.BindingName, declaration: ts.Declaration) => {
+      if (ts.isIdentifier(name)) names.set(name.text, declaration);
+      else for (const element of name.elements) if (ts.isBindingElement(element)) add(element.name, element);
+    };
+    for (const statement of scope.statements) {
+      if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) add(declaration.name, declaration);
+      if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) && statement.name)
+        names.set(statement.name.text, statement);
+    }
+    scopeBindings.set(scope, names);
+    return names;
+  }
+  function lexicalDeclaration(node: ts.Node, name: string) {
+    for (let scope: ts.Node | undefined = node.parent; scope; scope = scope.parent) {
+      if (ts.isBlock(scope) || ts.isSourceFile(scope)) {
+        const declaration = declarations(scope).get(name);
+        if (declaration) return declaration;
+      }
+      if (ts.isFunctionLike(scope)) {
+        const parameter = scope.parameters.find(parameter => !ts.isIdentifier(parameter.name) || parameter.name.text === name);
+        if (parameter) return parameter;
+      }
+      if (ts.isCatchClause(scope) && scope.variableDeclaration) return scope.variableDeclaration;
+      if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+        if (scope.initializer && ts.isVariableDeclarationList(scope.initializer) &&
+          scope.initializer.declarations.some(declaration => !ts.isIdentifier(declaration.name) || declaration.name.text === name)) return scope.initializer.declarations[0];
+      }
+    }
+  }
+  const bindingAt = (node: ts.Node, name: string) => lexicalDeclaration(node, name) ? undefined : bindings.get(name);
+  const stableDeclaration = (declaration: ts.Declaration | undefined): declaration is ts.VariableDeclaration =>
+    Boolean(declaration && ts.isVariableDeclaration(declaration) && ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const);
+  let factoryWrites: Set<ts.Declaration> | undefined;
+  let factoryWriteScanLimited = false;
+  const activeHandlers = new Set<ts.Node>();
+  function stableFactoryBinding(declaration: ts.Declaration, name: string) {
+    if (!factoryWrites) {
+      factoryWrites = new Set();
+      let visits = 0;
+      const mark = (node: ts.Node, depth = 0) => {
+        if (++visits > maxFileNodes || depth > maxDepth) { factoryWriteScanLimited = true; return; }
+        if (ts.isIdentifier(node)) { const target = lexicalDeclaration(node, node.text); if (target) factoryWrites!.add(target); }
+        ts.forEachChild(node, child => mark(child, depth + 1));
+      };
+      const scan = (node: ts.Node, depth = 0) => {
+        if (++visits > maxFileNodes || depth > maxDepth) { factoryWriteScanLimited = true; return; }
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) mark(node.left);
+        if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator)) mark(node.operand);
+        if ((ts.isForInStatement(node) || ts.isForOfStatement(node)) && !ts.isVariableDeclarationList(node.initializer)) mark(node.initializer);
+        ts.forEachChild(node, child => scan(child, depth + 1));
+      };
+      scan(file);
+      if (factoryWriteScanLimited) limit("Local callback factory binding scan reached its syntax budget.");
+    }
+    if (factoryWriteScanLimited || factoryWrites.has(declaration)) return false;
+    const scope = ts.isFunctionDeclaration(declaration) ? declaration.parent : declaration.parent.parent.parent;
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) return false;
+    let declarationsWithName = 0;
+    for (const statement of scope.statements) {
+      if (ts.isVariableStatement(statement)) declarationsWithName += statement.declarationList.declarations
+        .filter(item => ts.isIdentifier(item.name) && item.name.text === name).length;
+      else if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) declarationsWithName++;
+    }
+    return declarationsWithName === 1;
+  }
+  function labelAt(value: ts.Expression | undefined) {
+    if (!value) return;
+    const expression = unwrap(value);
+    if (ts.isStringLiteralLike(expression)) return expression.text.slice(0, 160);
+    if (!ts.isIdentifier(expression)) return;
+    const declaration = lexicalDeclaration(expression, expression.text);
+    if (!stableDeclaration(declaration) || declaration.getStart(file) >= expression.getStart(file)) return;
+    const literal = declaration.initializer && unwrap(declaration.initializer);
+    return literal && ts.isStringLiteralLike(literal) ? literal.text.slice(0, 160) : undefined;
+  }
+  function qualifiedOrigin(node: ts.Node, name: ts.EntityName, module: RegExp, members: RegExp) {
+    const qualifier = ts.isQualifiedName(name) && ts.isIdentifier(name.left) ? name.left.text : undefined;
+    const binding = bindingAt(node, qualifier ?? (ts.isIdentifier(name) ? name.text : ""));
+    return Boolean(binding && module.test(binding.specifier) &&
+      (qualifier && ts.isQualifiedName(name) ? (binding.imported === "*" || binding.imported === "default") && members.test(name.right.text)
+        : members.test(binding.imported)));
+  }
+  const expressModule = /^express$/;
+  function expressRegistration(node: ts.CallExpression, root: string) {
+    // A standalone statement in the same block as a const binding gives a
+    // source-ordered registration sequence. Branches, aliases and router mounts are separate.
+    const statement = node.parent;
+    if (!ts.isExpressionStatement(statement) || (!ts.isBlock(statement.parent) && !ts.isSourceFile(statement.parent))) return;
+    const declaration = declarations(statement.parent).get(root);
+    if (!stableDeclaration(declaration) || declaration.getStart(file) >= node.getStart(file)) return;
+    const value = declaration.initializer && unwrap(declaration.initializer);
+    const factory = value && ts.isCallExpression(value) && chainOf(value.expression);
+    const binding = factory ? bindingAt(value, factory[0]) : undefined;
+    const knownFactory = binding?.specifier === "express" && !binding.typeOnly &&
+      (factory && (factory.length === 1 && /^(?:default|\*|Router)$/.test(binding.imported) ||
+        factory.length === 2 && factory[1] === "Router" && /^(?:default|\*)$/.test(binding.imported)));
+    const declaredType = declaration.type && ts.isTypeReferenceNode(declaration.type) &&
+      qualifiedOrigin(declaration, declaration.type.typeName, expressModule, /^(?:Application|Express|Router)$/);
+    if (knownFactory || declaredType) return { receiver: declaration.getStart(file), site: node.getStart(file) };
+  }
+
+  function receiverOrigin(node: ts.Node, name: string, module: RegExp, members: RegExp) {
+    const declaration = lexicalDeclaration(node, name);
+    if (!declaration || (!ts.isParameter(declaration) && !stableDeclaration(declaration))) return false;
+    if (declaration.type && ts.isTypeReferenceNode(declaration.type) && qualifiedOrigin(declaration, declaration.type.typeName, module, members)) return true;
+    const initial = stableDeclaration(declaration) && declaration.initializer && unwrap(declaration.initializer);
+    return Boolean(initial && ts.isNewExpression(initial) && constructorOrigin(initial, module, members));
+  }
+
+  function constructorOrigin(node: ts.NewExpression, module: RegExp, members: RegExp) {
+    const chain = chainOf(node.expression);
+    const binding = chain && bindingAt(node, chain[0]);
+    return Boolean(binding && chain && !binding.typeOnly && module.test(binding.specifier) &&
+      (chain.length === 1 && members.test(binding.imported) || chain.length === 2 && binding.imported === "*" && members.test(chain[1])));
+  }
+
+  const addEntry = (item: EntryPoint) => {
+    if (result.entries.length < 200) result.entries.push(item);
+    else limit("Only the first 200 entry points were recorded.");
+  };
+
+  function registerServer(node: ts.NewExpression, owner: SymbolInfo) {
+    if (!imports(mcpModule) || !constructorOrigin(node, mcpModule, /^(?:McpServer|Server)$/)) return;
+    const options = node.arguments?.[0];
+    const name = options && ts.isObjectLiteralExpression(options) && options.properties.find(property =>
+      ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)) && property.name.text === "name");
+    const literal = name && ts.isPropertyAssignment(name) ? labelAt(name.initializer) : undefined;
+    const lineNumber = line(node);
+    addEntry({ type: "mcp-server", name: literal ?? `MCP server allocation @${lineNumber}`, symbol: owner.name,
+      line: lineNumber, basis: "direct", evidence: "Allocation through the MCP SDK server constructor; transport and activation are separate." });
+  }
+
   function analyzeBody(owner: SymbolInfo, fn: FunctionNode | undefined, body: ts.Node | undefined, fields?: Record<string, string>) {
     if (!body) return;
     const locals = new Map<string, string | undefined>();
@@ -244,7 +405,7 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
         // a computed member such as `handlers[kind]()` is real run-time dispatch and is.
         const base = unwrap(node.expression);
         // (only a directly computed callee counts)
-        if (ts.isElementAccessExpression(base) && owner.calls.length < maxCalls) owner.calls.push({ chain: clip(node.expression.getText(file), 60), line: line(node), conditional, local: true });
+        if (ts.isElementAccessExpression(base) && owner.calls.length < maxCalls) owner.calls.push({ chain: clip(node.expression.getText(file), 60), line: line(node), site: node.getStart(file) + 1, conditional, local: true });
         return;
       }
       const root = chain[0], member = chain.length > 1 ? chain.at(-1)! : undefined, name = member ?? root, text = chain.join(".");
@@ -252,13 +413,16 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
       const local = locals.has(root);
       const args = (node.arguments ?? []).map(arg => unwrap(arg)).filter(ts.isIdentifier).map(arg => arg.text)
         .filter(arg => !locals.has(arg) && !nested.has(arg) && !isBuiltin(arg) && arg !== "undefined").slice(0, 6);
-      const receiver = root === "this" && chain.length > 2 ? fields?.[chain[1]] : local ? locals.get(root) : undefined;
+      const lexicalClass = root === "this" || root === "super" ? receiverClass(node) : undefined;
+      const receiver = lexicalClass && root === "this" && chain.length > 2 ? fields?.[chain[1]] : local ? locals.get(root) : undefined;
       const typed = Boolean(receiver);
-      // A method on an untyped parameter or local has no declaration to follow. It is counted, not listed call by call.
+      // Preserve the boundary even when the local receiver has no recoverable type.
+      // The linker uses local:true to prevent binding it to a same-named module declaration.
       if (local && !receiver && chain.length > 1) owner.untyped = (owner.untyped ?? 0) + 1;
-      else if (!(isBuiltin(root) && !local) && owner.calls.length < maxCalls) {
-        owner.calls.push({ chain: text, line: line(node), conditional, ...(ts.isNewExpression(node) ? { isNew: true } : {}),
-          ...(receiver ? { type: receiver } : {}), ...(local && !receiver ? { local: true } : {}), ...(args.length ? { args } : {}) });
+      if ((root === "super" || !(isBuiltin(root) && !local)) && owner.calls.length < maxCalls) {
+        owner.calls.push({ chain: text, line: line(node), site: node.getStart(file) + 1, conditional, ...(ts.isNewExpression(node) ? { isNew: true } : {}),
+          ...(lexicalClass ? { receiverClass: lexicalClass } : {}), ...(receiver ? { type: receiver } : {}),
+          ...(local && !receiver ? { local: true } : {}), ...(args.length ? { args } : {}) });
       } else if (owner.calls.length >= maxCalls) owner.truncated = true;
       for (const [index, arg] of (node.arguments ?? []).entries()) {
         const value = unwrap(arg);
@@ -382,10 +546,11 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
       if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && /^on[A-Z]/.test(node.name.text) && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) {
         const handler = chainOf(node.initializer.expression);
         fact("event-listen", node, `JSX ${node.name.text} handler`, "direct", true, { target: node.name.text });
-        if (handler && owner.calls.length < maxCalls) owner.calls.push({ chain: handler.join("."), line: line(node), conditional: true, ...(locals.has(handler[0]) ? { local: true } : {}) });
+        if (handler && owner.calls.length < maxCalls) owner.calls.push({ chain: handler.join("."), line: line(node), site: node.getStart(file) + 1, conditional: true, ...(locals.has(handler[0]) ? { local: true } : {}) });
       }
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        if (ts.isCallExpression(node) && register(node, owner)) { each(node.expression); return; }
+        if (ts.isCallExpression(node) && register(node, owner, locals)) { each(node.expression); return; }
+        if (ts.isNewExpression(node)) registerServer(node, owner);
         call(node, conditional);
         const member = chainOf(node.expression)?.at(-1) ?? "";
         each(node.expression);
@@ -414,22 +579,84 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
   }
 
   /** Recognises route, middleware, tool, command and test registration calls. Returns true when it consumed the call. */
-  function register(node: ts.CallExpression, owner: SymbolInfo): boolean {
+  function register(node: ts.CallExpression, owner: SymbolInfo, locals: Map<string, string | undefined>): boolean {
     const chain = chainOf(node.expression);
     if (!chain) return false;
     const args = node.arguments, member = chain.length > 1 ? chain.at(-1)! : "", root = chain[0];
     const handlerArg = args.at(-1), first = args[0];
-    const handlerSymbol = (name: string, kind: SymbolKind) => {
-      if (!handlerArg) return undefined;
-      const value = unwrap(handlerArg);
-      if (ts.isIdentifier(value)) return value.text;
+    const handlerSymbol = (name: string, kind: SymbolKind, handler = handlerArg) => {
+      if (!handler) return undefined;
+      const value = unwrap(handler);
+      if (ts.isIdentifier(value)) {
+        const local = lexicalDeclaration(value, value.text);
+        if (!local || local.parent === file || ts.isVariableDeclaration(local) && local.parent.parent.parent === file) return value.text;
+        const initializer = stableDeclaration(local) && local.initializer && unwrap(local.initializer);
+        if (!initializer || !isFunctionNode(initializer)) return undefined;
+        return handlerSymbol(name, kind, initializer);
+      }
       if (!isFunctionNode(value)) return undefined;
-      const created = symbol(name, kind, value, false, { container: owner.name === "<module>" ? undefined : owner.name });
+      if (activeHandlers.has(value)) { limit("Recursive callback registration was not expanded."); return undefined; }
+      const id = result.symbols.some(item => item.name === name) ? `${name}@${value.getStart(file)}` : name;
+      const created = symbol(id, kind, value, false, { container: owner.name === "<module>" ? undefined : owner.name,
+        callableSpan: { start: value.getStart(file) + 1, end: value.end } });
       if (!created) return undefined;
-      analyzeBody(created, value, value.body);
+      activeHandlers.add(value);
+      try { analyzeBody(created, value, value.body); } finally { activeHandlers.delete(value); }
+      const body = value.body;
+      const forwarded = body && !ts.isBlock(body) ? body :
+        body && body.statements.length === 1 && ts.isReturnStatement(body.statements[0]) ? body.statements[0].expression : undefined;
+      const expression = forwarded && unwrap(forwarded);
+      if (expression && ts.isCallExpression(expression) && !expression.questionDotToken &&
+        expression.arguments.every(arg => ts.isIdentifier(arg)) && created.calls.length === 1) created.forwarding = { line: line(expression) };
       return created.name;
     };
-    const entry = (item: EntryPoint) => { if (result.entries.length < 200) result.entries.push(item); else limit("Only the first 200 entry points were recorded."); };
+    /** Resolve only a local call whose source directly returns one stable callback.
+     * This connects the registered callback body without claiming a runtime binding
+     * for arbitrary expressions, imported wrappers, or callbacks selected by branches. */
+    const returnedLocalCallback = (call: ts.CallExpression): { factory: string; callback: ts.ArrowFunction | ts.FunctionExpression } | undefined => {
+      const callee = chainOf(call.expression);
+      if (!callee || callee.length !== 1) return;
+      const factoryName = callee[0];
+      const declaration = lexicalDeclaration(call, factoryName);
+      let factory: ts.FunctionLikeDeclaration | undefined;
+      if (declaration && ts.isFunctionDeclaration(declaration) && declaration.body) factory = declaration;
+      else if (stableDeclaration(declaration) && declaration.end < call.getStart(file) && declaration.initializer && isFunctionNode(unwrap(declaration.initializer)))
+        factory = unwrap(declaration.initializer) as FunctionNode;
+      if (!factory?.body || !declaration || !stableFactoryBinding(declaration, factoryName) || factory.asteriskToken ||
+        ts.getModifiers(factory)?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return;
+
+      const returnedValue = (expression: ts.Expression): ts.ArrowFunction | ts.FunctionExpression | undefined => {
+        const value = unwrap(expression);
+        if (isFunctionNode(value)) return value as ts.ArrowFunction | ts.FunctionExpression;
+        if (!ts.isIdentifier(value)) return;
+        const binding = lexicalDeclaration(value, value.text);
+        if (stableDeclaration(binding) && binding.end < expression.getStart(file) && binding.initializer && isFunctionNode(unwrap(binding.initializer)))
+          return unwrap(binding.initializer) as ts.ArrowFunction | ts.FunctionExpression;
+      };
+      const body = factory.body;
+      if (!ts.isBlock(body)) {
+        const callback = returnedValue(body as ts.Expression);
+        return callback ? { factory: factoryName, callback } : undefined;
+      }
+      const final = body.statements.at(-1);
+      if (!final || !ts.isReturnStatement(final) || !final.expression) return;
+      let unsafeEarlierReturn = false;
+      let returnVisits = 0;
+      const inspectEarlier = (statement: ts.Statement) => {
+        const visit = (child: ts.Node, depth = 0) => {
+          if (++returnVisits > maxFunctionNodes || depth > maxDepth) { unsafeEarlierReturn = true; limit("Local callback factory return scan reached its syntax budget."); return; }
+          if (isFunctionNode(child) || ts.isFunctionDeclaration(child)) return;
+          if (ts.isReturnStatement(child)) unsafeEarlierReturn = true;
+          ts.forEachChild(child, node => visit(node, depth + 1));
+        };
+        visit(statement);
+      };
+      for (const statement of body.statements.slice(0, -1)) inspectEarlier(statement);
+      if (unsafeEarlierReturn) return;
+      const callback = returnedValue(final.expression);
+      return callback ? { factory: factoryName, callback } : undefined;
+    };
+    const entry = addEntry;
     if (testFile || imports(testModule)) {
       if (/^(?:test|it)$/.test(root) && (chain.length === 1 || /^(?:only|skip|todo|concurrent)$/.test(member)) && first && ts.isStringLiteralLike(first) && handlerArg && isFunctionNode(unwrap(handlerArg))) {
         handlerSymbol(`test: ${first.text}`, "test");
@@ -437,28 +664,91 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
       }
       if (/^(?:describe|suite)$/.test(root)) return false;
     }
-    const path = [first, args[1]].map(literalText).find(value => value?.startsWith("/"));
+    const imported = bindings.get(root);
+    const binding = imported && !locals.has(root) ? bindingAt(node, root) : undefined;
+    const ipcMain = binding?.specifier === "electron" && !binding.typeOnly &&
+      (chain.length === 2 && binding.imported === "ipcMain" ||
+        chain.length === 3 && chain[1] === "ipcMain" && (binding.imported === "*" || binding.imported === "default"));
+    const label = first && (ts.isStringLiteralLike(first) || ts.isIdentifier(first)) ? labelAt(first) : undefined;
+    const boundary = (type: EntryType, name: string, evidence: string, handler = handlerArg, basis: Basis = "direct") => {
+      const symbol = handlerSymbol(`${type} ${name}`, "handler", handler);
+      entry({ type, name, symbol: symbol ?? "", line: line(node), basis, evidence });
+      return Boolean(symbol);
+    };
+    const vscode = binding?.specifier === "vscode" && !binding.typeOnly;
+    if (!recoveredSyntax && ipcMain && /^(handle|handleOnce|on|once)$/.test(member) && args.length === 2 && label)
+      return boundary("ipc-handler", `${member} ${label}`, "Electron ipcMain import and statically identified channel.");
+    if (vscode && (chain.length === 3 && chain[1] === "commands" && binding.imported === "*" || chain.length === 2 && binding.imported === "commands") &&
+      /^(?:registerCommand|registerTextEditorCommand)$/.test(member) && args.length >= 2) {
+      return boundary("command", label ?? `Computed command @${line(node)}`, "VS Code commands API import. The command identifier may be supplied at runtime.", args[1]);
+    }
+    if (vscode && chain.length === 3 && binding.imported === "*" && /^(?:window|workspace|languages|debug|tasks|authentication)$/.test(chain[1]) &&
+      /^(?:onDid|onWill)[A-Z]/.test(member) && first)
+      return boundary("event-listener", `${chain[1]}.${member}`, "Subscription through an imported VS Code API namespace.", first);
+    if (member && chain.length === 2 && eventMethod.test(member) && label && (label === "connection" || label === "message") &&
+      receiverOrigin(node, root, /^ws$/, /^(?:WebSocket|WebSocketServer|Server|default)$/))
+      return boundary("message-handler", label, "Listener on a ws receiver established from a constructor or declared type.", args[1], "derived");
+    if (member && chain.length === 2 && eventMethod.test(member) && label &&
+      receiverOrigin(node, root, /^(?:node:)?events$/, /^(?:EventEmitter|default)$/))
+      return boundary("event-listener", label, "Listener on a Node EventEmitter receiver established from a constructor or declared type.", args[1], "derived");
+    if (binding && !binding.typeOnly && /^(?:node:timers|timers|node-cron)$/.test(binding.specifier)) {
+      const operation = chain.length === 1 ? binding.imported : chain.length === 2 && /^(?:\*|default)$/.test(binding.imported) ? member : "";
+      if (/^(?:setTimeout|setInterval)$/.test(operation) && first)
+        return boundary("scheduled-job", `${operation} @${line(node)}`, "Timer scheduled through a Node timers import.", first);
+      if (binding.specifier === "node-cron" && operation === "schedule" && label && args[1])
+        return boundary("scheduled-job", label, "Schedule and callback supplied to an imported node-cron API.", args[1]);
+    }
+    if (binding?.specifier === "tsyringe" && binding.imported === "container" && !binding.typeOnly &&
+      chain.length === 2 && /^(?:register|registerSingleton|registerInstance)$/.test(member) && first && args[1]) {
+      const provider = unwrap(args[1]);
+      const property = ts.isObjectLiteralExpression(provider) && provider.properties.find(item => ts.isPropertyAssignment(item) &&
+        ts.isIdentifier(item.name) && /^(?:useClass|useFactory|useValue|useToken)$/.test(item.name.text));
+      return boundary("service-registration", label ?? chainOf(first)?.join(".") ?? `Service @${line(node)}`,
+        "Provider registration on the imported tsyringe container. Registration does not establish which consumers resolve it.",
+        property && ts.isPropertyAssignment(property) ? property.initializer : provider);
+    }
+    const path = [first, args[1]].map(value => labelAt(value) ?? literalText(value)).find(value => value?.startsWith("/"));
     const verbLiteral = [first, args[1]].map(arg => arg && ts.isStringLiteralLike(arg) && httpVerb.test(arg.text) ? arg.text.toUpperCase() : undefined).find(Boolean);
     const framework = imports(httpFramework);
-    if (path !== undefined && args.length >= 2 && handlerArg && (isFunctionNode(unwrap(handlerArg)) || ts.isIdentifier(unwrap(handlerArg))) &&
-      ((member && httpVerb.test(member)) || verbLiteral)) {
+    const express = framework && chain.length === 2 && (httpVerb.test(member) || member === "use") ? expressRegistration(node, root) : undefined;
+    const routeCandidate = path !== undefined && args.length >= 2 && handlerArg && ((member && httpVerb.test(member)) || verbLiteral);
+    const wrappedHandler = routeCandidate && ts.isCallExpression(unwrap(handlerArg))
+      ? returnedLocalCallback(unwrap(handlerArg) as ts.CallExpression) : undefined;
+    if (routeCandidate && handlerArg && (isFunctionNode(unwrap(handlerArg)) || ts.isIdentifier(unwrap(handlerArg)) || wrappedHandler)) {
       const verb = verbLiteral ?? member.toUpperCase(), name = `${verb} ${path}`;
-      const handler = handlerSymbol(name, "handler");
+      let routeHandler = handlerArg;
+      const handlerFactory = wrappedHandler?.factory;
+      if (wrappedHandler) routeHandler = wrappedHandler.callback;
+      const handler = handlerSymbol(name, "handler", routeHandler);
       if (!handler) return false;
       const middleware = args.slice(0, -1).map(arg => unwrap(arg)).filter(ts.isIdentifier).map(arg => arg.text).slice(0, 6);
       entry({ type: "http-route", name, symbol: handler, line: line(node), basis: framework ? "direct" : "heuristic",
-        evidence: framework ? `${chain.join(".")}() with an HTTP framework import` : `${chain.join(".")}() registers a handler for an HTTP method and path literal`,
-        ...(middleware.length ? { middleware } : {}) });
+        evidence: handlerFactory
+          ? `${chain.join(".")}() registers a callback directly returned by local factory ${handlerFactory}()`
+          : framework ? `${chain.join(".")}() with an HTTP framework import` : `${chain.join(".")}() registers a handler for an HTTP method and path literal`,
+        ...(handlerFactory ? { handlerFactory } : {}),
+        ...(middleware.length ? { middleware } : {}), ...(express && !path.includes("?") ? { express } : {}) });
       return true;
     }
-    if (member === "use" && framework && handlerArg && (isFunctionNode(unwrap(handlerArg)) || ts.isIdentifier(unwrap(handlerArg)))) {
+    if (member === "use" && framework && handlerArg && (express || isFunctionNode(unwrap(handlerArg)) || ts.isIdentifier(unwrap(handlerArg)))) {
       const name = `middleware ${literalText(first) ?? ""}@${line(node)}`.replace(" @", "@");
       const handler = handlerSymbol(name, "handler");
-      if (handler) { entry({ type: "middleware", name: handler === name ? name : `middleware ${handler}`, symbol: handler, line: line(node), basis: "direct", evidence: `${chain.join(".")}() with an HTTP framework import` }); return true; }
+      if (handler || express) {
+        const namespace = args.length === 1 ? "/" : label;
+        const value = unwrap(handlerArg);
+        const arity = isFunctionNode(value) ? value.parameters.length : undefined;
+        entry({ type: "middleware", name, symbol: handler ?? "", line: line(node), basis: express ? "derived" : "heuristic",
+          evidence: express ? "Middleware registration on the same lexically identified Express binding." : "use() call with an HTTP framework import.",
+          ...(express ? { express: { ...express, prefix: namespace, errorHandler: arity === undefined ? undefined : arity >= 4 } } : {}) });
+        return Boolean(handler);
+      }
     }
-    if (/^(?:registerTool|tool)$/.test(member) && imports(mcpModule) && first && ts.isStringLiteralLike(first)) {
-      const handler = handlerSymbol(`tool ${first.text}`, "handler");
-      if (handler) { entry({ type: "mcp-tool", name: first.text, symbol: handler, line: line(node), basis: "direct", evidence: `${chain.join(".")}() with a Model Context Protocol SDK import` }); return true; }
+    if (/^(?:registerTool|tool)$/.test(member) && imports(mcpModule) && first && args.length >= 2) {
+      const knownReceiver = chain.length === 2 && receiverOrigin(node, root, mcpModule, /^(?:McpServer|Server)$/);
+      if (knownReceiver || label)
+        return boundary("mcp-tool", label ?? `Computed MCP tool @${line(node)}`, knownReceiver ?
+          "Registration on an MCP SDK receiver identified from a constructor or declared type." : "Tool registration shape in a module importing the MCP SDK. The receiver is open.",
+          handlerArg, knownReceiver ? "derived" : "heuristic");
     }
     if (member === "command" && imports(cliModule) && first && ts.isStringLiteralLike(first)) {
       entry({ type: "cli-command", name: first.text.split(" ")[0], symbol: owner.name, line: line(node), basis: "direct", evidence: `${chain.join(".")}() with a CLI framework import` });
@@ -469,7 +759,7 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
   const moduleState = new Set<string>();
   const moduleSymbol: SymbolInfo = { name: "<module>", kind: "module", line: 1, endLine: endLine(file), exported: false, signature: "", calls: [], facts: [] };
   const functionSymbol = (name: string, kind: SymbolKind, declaration: ts.Node, fn: FunctionNode, exported: boolean, extra: Partial<SymbolInfo> = {}, fields?: Record<string, string>) => {
-    const created = symbol(name, kind, declaration, exported, extra);
+    const created = symbol(name, kind, declaration, exported, { ...extra, callableSpan: { start: fn.getStart(file) + 1, end: fn.end } });
     if (created) analyzeBody(created, fn, fn.body, fields);
     return created;
   };
@@ -479,6 +769,7 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
     const fields: Record<string, string> = {};
     const created = symbol(name, "class", node, exported, { extends: heritage(ts.SyntaxKind.ExtendsKeyword), implements: heritage(ts.SyntaxKind.ImplementsKeyword), members: [], fields });
     if (!created) return;
+    receiverClasses.set(node, name);
     for (const member of node.members) {
       if (ts.isPropertyDeclaration(member) && ts.isIdentifier(member.name)) {
         const created = member.initializer && unwrap(member.initializer);
@@ -526,7 +817,8 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
     if (value && isFunctionNode(value)) { functionSymbol(name, "function", declaration, value, exported); return; }
     if (value && ts.isClassExpression(value)) { classSymbol(value, name, exported); return; }
     const type = typeName(declaration.type) ?? (value && ts.isNewExpression(value) && ts.isIdentifier(value.expression) ? value.expression.text : undefined);
-    const created = symbol(name, "variable", declaration, exported, type ? { type } : {});
+    const alias = stableDeclaration(declaration) && value && ts.isIdentifier(value) ? value.text : undefined;
+    const created = symbol(name, "variable", declaration, exported, { ...(type ? { type } : {}), ...(alias ? { alias } : {}) });
     if ((ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) === 0) moduleState.add(name);
     if (created && value && ts.isObjectLiteralExpression(value)) {
       created.members = [];
@@ -565,6 +857,11 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
         const isDefault = Boolean(ts.getModifiers(statement)?.some(mod => mod.kind === ts.SyntaxKind.DefaultKeyword));
         const name = statement.name?.text ?? "default";
         functionSymbol(name, "function", statement, statement, exportedNode(statement));
+        const context = statement.parameters[0]?.type;
+        if (name === "activate" && statement.body && exportedNode(statement) && context && ts.isTypeReferenceNode(context) &&
+          qualifiedOrigin(context, context.typeName, /^vscode$/, /^ExtensionContext$/))
+          addEntry({ type: "extension-lifecycle", name, symbol: name, line: line(statement), basis: "derived",
+            evidence: "Exported activation function with an imported VS Code ExtensionContext. Manifest hosting is unverified." });
         if (isDefault) result.exports.push({ exported: "default", local: name });
       } else if (ts.isClassDeclaration(statement)) {
         const name = statement.name?.text ?? "default";
@@ -597,6 +894,10 @@ export function analyzeSource(path: string, text: string): FileAnalysis {
   if (/\bimport\s*\(/.test(text)) limit("Dynamic import() targets are not resolved.");
   if (moduleSymbol.calls.length || moduleSymbol.facts.length) result.symbols.push(moduleSymbol);
   for (const item of result.symbols) if (item.exported && !result.exports.some(entry => entry.exported === item.name)) result.exports.push({ exported: item.name, local: item.name });
+  const deactivate = result.symbols.find(item => item.name === "deactivate" && item.kind === "function" && item.exported);
+  if (deactivate && result.entries.some(entry => entry.type === "extension-lifecycle"))
+    addEntry({ type: "extension-lifecycle", name: deactivate.name, symbol: deactivate.name, line: deactivate.line, basis: "derived",
+      evidence: "Exported deactivation alongside a typed VS Code activation function. Manifest hosting is unverified." });
 
   // Framework conventions that are visible from this file alone. Next.js entries are confirmed against the manifest later.
   const appRoute = /(?:^|\/)app\/(.*?)\/?route\.[cm]?[jt]sx?$/.exec(path), appPage = /(?:^|\/)app\/(.*?)\/?page\.[jt]sx?$/.exec(path);

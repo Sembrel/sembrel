@@ -78,13 +78,17 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
   if (access.scope === "full" && (access.transport !== "stdio" || !access.localConnection)) {
     throw new Error("Full access needs an explicitly authorized local managed agent.");
   }
-  withStore(store => store.workspace(workspace), dbPath);
+  const publishedRepository = (store: Store) => {
+    if (!store.get("SELECT 1 FROM workspaces WHERE id=? AND staging=0", workspace)) throw new Error("Repository not found.");
+  };
+  withStore(publishedRepository, dbPath);
   const server = new McpServer({ name: "sembrel", title: "Sembrel", version: packageInfo.version }, { instructions: serverInstructions });
   const actor = () => {
     const client = server.server.getClientVersion();
     return client?.name ? `${access.actor} · ${client.name.slice(0, 60)}` : access.actor;
   };
   const authorize = (store: Store, meter: boolean) => {
+    publishedRepository(store);
     if (access.localConnection) assertAgentScope(store, workspace, access.localConnection, access.scope);
     const team = teamOf(store, workspace);
     if (meter && team) { ensureQuota(store, team, "agent.requests"); record(store, team, "agent.requests"); }
@@ -242,7 +246,7 @@ export function createMcp(workspace: string, dbPath: string, access: McpAccess =
     inputSchema: { query: investigateInput }, annotations: readOnly,
   }, ({ query }) => respond(store => investigateArchitecture(store, workspace, query), true, true));
   server.registerTool("inspect_intelligence", {
-    description: "Inspect published TypeScript/JavaScript analysis: overview, symbols, references, behavior paths, conditional outcomes, bounded composed effects, symbolic concepts and proof obligations, subsystems, feature candidates and uncertainty. Findings are static inferences.",
+    description: "Inspect published TypeScript/JavaScript analysis. Use investigate for natural-language questions and registration inventories, path for an exact route or symbol, and summary for reusable behavioral knowledge. Evidence, effects, proof obligations, and uncertainty describe static inferences.",
     inputSchema: { query: intelligenceInput }, annotations: readOnly,
   }, ({ query }) => respond(store => inspectIntelligence(store, workspace, query), true, true));
 

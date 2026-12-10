@@ -31,8 +31,9 @@ export function indexLimits() {
 }
 const secret = /(?:^|[/_.-])(?:\.?env|secrets?|credentials?|passwords?|private[-_.]?keys?|id_rsa|id_ed25519)(?:$|[/_.-])/i;
 const excluded = /(?:^|\/)(?:node_modules|vendor|dist|build|coverage|generated|__generated__|fixtures|\.next|\.sema|\.sembrel|\.git|\.turbo)(?:\/|$)/i;
-// TypeScript and JavaScript project configs are read only for import path aliases (compilerOptions.paths).
-const supported = /(?:\.(?:[cm]?[jt]sx?|md|prisma|sql)|(?:^|\/)package\.json|(?:^|\/)(?:tsconfig(?:\.[\w-]+)?|jsconfig)\.json)$/i;
+// TypeScript and JavaScript project configs are read only for import path aliases (compilerOptions.paths),
+// and declarative MCP server manifests are read for configured external definitions.
+const supported = /(?:\.(?:[cm]?[jt]sx?|md|prisma|sql)|(?:^|\/)(?:package|\.?mcp)\.json|(?:^|\/)(?:tsconfig(?:\.[\w-]+)?|jsconfig)\.json)$/i;
 export const oid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
 export const excludedPath = (path: string) => secret.test(path) || excluded.test(path);

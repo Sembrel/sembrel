@@ -1,0 +1,31 @@
+{
+  "version": "audit-holdout-1",
+  "note": "Holdout cases never used during implementation tuning.",
+  "cases": [
+    {"id":"hold-01","family":"architecture","repo":"p-retry","query":"How does p-retry work?","mustIncludeAny":["pRetry","AbortError","calculateDelay"]},
+    {"id":"hold-02","family":"failure-recovery","repo":"p-retry","query":"What happens when a retry attempt throws an AbortError?","mustIncludeAny":["AbortError","pRetry"]},
+    {"id":"hold-03","family":"failure-recovery","repo":"p-retry","query":"What happens if an AbortSignal aborts during a retry delay?","mustIncludeAny":["delayForRetry","onAbort","signal"]},
+    {"id":"hold-04","family":"architecture","repo":"p-memoize","query":"How does memoization work?","mustIncludeAny":["pMemoize"]},
+    {"id":"hold-05","family":"data-state","repo":"p-memoize","query":"Where are cached memoized results stored?","mustIncludeAny":["cache","pMemoize"]},
+    {"id":"hold-06","family":"architecture","repo":"mitt","query":"How does the event emitter work?","mustIncludeAny":["mitt","on","off","emit"]},
+    {"id":"hold-07","family":"behavioral-workflow","repo":"mitt","query":"What happens when an event is emitted?","mustIncludeAny":["emit","all"]},
+    {"id":"hold-08","family":"architecture","repo":"quick-lru","query":"How does QuickLRU work?","mustIncludeAny":["QuickLRU","set","get"]},
+    {"id":"hold-09","family":"behavioral-workflow","repo":"p-debounce","query":"What happens when a debounced function is called?","mustIncludeAny":["pDebounce"]},
+    {"id":"hold-10","family":"architecture","repo":"express-source","query":"How does the auth example work?","mustIncludeAny":["GET /restricted","POST /login","restrict"]},
+    {"id":"hold-11","family":"behavioral-workflow","repo":"express-source","query":"GET /restricted","mustIncludeAny":["restrict"]},
+    {"id":"hold-12","family":"architecture","repo":"express-source","query":"How does content negotiation work?","mustIncludeAny":["GET /users"]},
+    {"id":"hold-13","family":"lifecycle","repo":"vscode-extension-samples","query":"How does the application start?","mustIncludeAny":["helloworld-sample/out/extension.js"]},
+    {"id":"hold-14","family":"lifecycle","repo":"vscode-extension-samples","query":"How does the extension activate?","mustIncludeAny":["extension.helloWorld","activate"]},
+    {"id":"hold-15","family":"adversarial","repo":"express-source","query":"How does the lunar-ephemeris scheduler work?","mustAbstain":true},
+    {"id":"hold-16","family":"behavioral-workflow","repo":"neutronide","query":"Trace cancelling an in-flight chat request","mustIncludeAny":["cancelCurrentRequest","CancellableRequest","CancelAction"],"mustReject":["ChatWidget._acceptInput","ChatService.sendRequest"]},
+    {"id":"hold-17","family":"failure-recovery","repo":"neutronide","query":"Trace what happens if the MCP connection drops mid-call","mustIncludeAny":["McpTool","McpServer.callOn","McpServerConnection","McpServerRequestHandler"]},
+    {"id":"hold-18","family":"behavioral-workflow","repo":"neutronide","query":"Trace removing a chat session from history","mustIncludeAny":["removeHistoryEntry","deleteSession","deleteSessionMetadata"],"mustReject":["ChatService.sendRequest"]},
+    {"id":"hold-19","family":"behavioral-workflow","repo":"neutronide","query":"Trace restoring a saved chat conversation","mustIncludeAny":["acquireOrRestoreLocalSession","loadRemoteSession","loadSessionFromData","restore"]},
+    {"id":"hold-20","family":"data-state","repo":"sembrel-self","query":"Which components write to proposals?","mustIncludeAny":["propose","review","proposals"]},
+    {"id":"hold-21","family":"comparative-impact","repo":"sembrel-self","query":"What depends on authorizeRepository?","mustIncludeAny":["authorizeRepository","route.ts"]},
+    {"id":"hold-22","family":"lifecycle","repo":"sembrel-self","query":"How are indexing jobs paused and resumed?","mustIncludeAny":["controlIndex","controlIntelligence","pause"]},
+    {"id":"hold-23","family":"adversarial","repo":"p-retry","query":"How does GraphQL pagination work?","mustAbstain":true},
+    {"id":"hold-24","family":"adversarial","repo":"mitt","query":"What happens when a SQLite lock times out?","mustAbstain":true},
+    {"id":"hold-25","family":"inventory","repo":"sembrel-self","query":"List all Next.js routes.","mustIncludeAny":["POST /api/workspace","GET /api/health"]}
+  ]
+}

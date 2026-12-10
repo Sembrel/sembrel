@@ -1,0 +1,56 @@
+{
+  "protocol": "architecture-evidence-1",
+  "repositories": {
+    "vscode-extension-samples": {
+      "revision": "ea85cf9019d7d777b666445e6988a712096e0cd9",
+      "paths": ["helloworld-sample/package.json", "helloworld-sample/src/extension.ts"]
+    },
+    "express-source": {
+      "revision": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "paths": ["examples/auth/index.js", "examples/content-negotiation/index.js", "examples/content-negotiation/db.js", "examples/content-negotiation/users.js"]
+    }
+  },
+  "cases": [
+    {
+      "repo": "vscode-extension-samples",
+      "query": "How does the application start?",
+      "mustCite": ["helloworld-sample/package.json"],
+      "mustShow": ["helloworld-sample/out/extension.js"],
+      "note": "The upstream package declares an emitted entry. The selected source files do not establish a running extension host."
+    },
+    {
+      "repo": "vscode-extension-samples",
+      "query": "How does the extension activate?",
+      "mustCite": ["helloworld-sample/package.json", "helloworld-sample/src/extension.ts"],
+      "mustShow": ["extension.helloWorld"],
+      "note": "The upstream activation export and command define the behavior. Host scheduling is outside the pinned snapshot."
+    },
+    {
+      "repo": "express-source",
+      "query": "How does the auth example work?",
+      "mustCite": ["examples/auth/index.js"],
+      "mustShow": ["GET /restricted", "POST /login"],
+      "note": "The upstream auth example registers both routes. Registration is not evidence that every request is authorized."
+    },
+    {
+      "repo": "express-source",
+      "query": "GET /restricted",
+      "mustCite": ["examples/auth/index.js"],
+      "mustShow": ["restrict"],
+      "note": "The restricted GET route passes restrict as a middleware argument."
+    },
+    {
+      "repo": "express-source",
+      "query": "How does the content negotiation system work?",
+      "mustCite": ["examples/content-negotiation/index.js"],
+      "mustShow": ["GET /users"],
+      "note": "The content negotiation example registers the users route and delegates to data/representation code."
+    },
+    {
+      "repo": "express-source",
+      "query": "How does the lunar-ephemeris scheduler work?",
+      "mustAbstain": true,
+      "note": "The selected examples do not provide evidence for this mechanism."
+    }
+  ]
+}

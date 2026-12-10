@@ -118,6 +118,26 @@ test("a very large area gains subsystem sections named only by directories that 
   assert.ok(area.subgroups.length > 24);
 });
 
+test("splitting a large directory keeps every concept in exactly one block, including files beside its subdirectories", () => {
+  // Little branches fold into "other", which also holds the files directly inside the split directory. When a little branch
+  // came first, "other" used to be folded away after receiving it, so those concepts belonged to the area but to no block
+  // and any scope reaching them failed.
+  const template = syntheticGraph(20).entities[0];
+  const files: [string, number][] = [["big/gamma/", 3], ["big/alpha/", 400], ["big/", 5], ["big/beta/", 330]];
+  const entities: Entity[] = files.flatMap(([dir, count]) => Array.from({ length: count }, (_, i) => ({ ...template, id: `${dir}${i}`,
+    name: `${dir.replaceAll("/", "")}File${i}`, kind: "system" as const, sources: [{ ...template.sources[0], path: `src/shop/${dir}file${i}.ts` }] })));
+  const relationships: Relationship[] = [{ from: "big/gamma/0", to: "big/alpha/0", label: "imports", origin: "observed" },
+    { from: "big/alpha/1", to: "big/0", label: "imports", origin: "observed" }];
+  const { index, scopes } = model({ entities, relationships });
+  for (const group of groupEntities(index).groups) {
+    const placed = group.subgroups.flatMap(block => block.members);
+    assert.equal(placed.length, group.members.length, `${group.name}: every member in a block`);
+    assert.deepEqual(new Set(placed), new Set(group.members));
+  }
+  assert.ok(scopesOf(scopes).length > 1); // builds every scope and page
+  for (const entity of entities) assert.ok(scopes.locate(entity.id), entity.id);
+});
+
 test("the layered layout is deterministic, overlap-free and routes every edge between its own endpoints", () => {
   const size = { width: 180, height: 40 };
   const nodes = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, ...size }));

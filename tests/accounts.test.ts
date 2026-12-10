@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { acceptInvitation, authorizeRepository, createSession, createTeam, deleteAccount, invite, removeMember, setRole,
@@ -13,9 +14,9 @@ import { handleDelivery } from "../core/github/webhook.ts";
 import { connectRepository, connection } from "../core/github/repositories.ts";
 import { authenticateMcp, issueCredential } from "../core/mcp-access.ts";
 import { migrations } from "../core/migrations.ts";
-import { exportTeam, importBundle } from "../core/portable.ts";
+import { exportAccount, exportTeam, importBundle } from "../core/portable.ts";
 import { resetLimits } from "../core/rate-limit.ts";
-import { openLiveProject, purgeWorkspace, seedDemo } from "../core/service.ts";
+import { createWorkspace, openLiveProject, purgeWorkspace, seedDemo } from "../core/service.ts";
 import { Store, withStore } from "../core/store.ts";
 import { ensureQuota, record } from "../core/usage.ts";
 import { finishIntelligence } from "../eval/cold-start.ts";
@@ -124,6 +125,7 @@ test("hosted roles, tenant isolation, invitations, scoped credentials and accoun
   assert.equal((await call(POST, tokens.alice, { action: "login", key: "anything-at-all-long-enough" })).status, 400, "no key login when hosted");
   assert.equal((await call(POST, tokens.mallory, { action: "task", workspace: repo.id, task: "notes drafts" })).status, 404, "outsiders see not found");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "status" } })).status, 404, "outsiders cannot read code analysis");
+  assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "investigate", query: "List all routes" } })).status, 404, "outsiders cannot investigate repository registrations");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "outcomes", from: "index.ts#save" } })).status, 404, "outsiders cannot read conditional outcomes");
   assert.equal((await call(POST, tokens.mallory, { action: "code-intelligence", workspace: repo.id, query: { operation: "effects", from: "index.ts#save" } })).status, 404, "outsiders cannot read composed effects or inquiries");
   for (const knowledge of [undefined, "ecma262-2025"]) {
@@ -321,6 +323,64 @@ test("quotas, coverage signals, captured knowledge and GitHub repository lifecyc
     const token = issueCredential(store, sample.id, "service", 1, "propose", null);
     assert.equal(authenticateMcp(store, `Bearer ${token.token}`)?.scope, "propose");
   }, db);
+});
+
+test("staged repositories stay private through team exports, account exports and MCP", async t => {
+  const db = hosted(t);
+  const { POST } = await import("../app/api/workspace/route.ts");
+  const { createMcp } = await import("../core/mcp.ts");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  const setup = withStore(store => {
+    const owner = signInWithGitHub(store, { id: 701, login: "publication-owner" });
+    const outsider = signInWithGitHub(store, { id: 702, login: "publication-outsider" });
+    const team = teamsFor(store, owner.id)[0].id;
+    const otherTeam = teamsFor(store, outsider.id)[0].id;
+    const published = seedDemo(store, team);
+    const staged = createWorkspace(store, "Unpublished repository", null, false, team);
+    const foreign = createWorkspace(store, "Other tenant repository", null, false, otherTeam);
+    const credential = issueCredential(store, staged.id, "publication-test", 1, "read", owner.id);
+    store.run("INSERT INTO file_index VALUES (?,?,?,?)", staged.id, "private.ts", "private-blob", "{}");
+    return { owner, team, published, staged, foreign, credential, session: createSession(store, owner.id),
+      outsiderSession: createSession(store, outsider.id) };
+  }, db);
+  const server = createMcp(setup.staged.id, db, { scope: "read", actor: "publication-test", transport: "stdio" });
+  const client = new Client({ name: "publication-test", version: "1" });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  try {
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    withStore(store => {
+      store.run("UPDATE workspaces SET staging=1 WHERE id=?", setup.staged.id);
+      assert.deepEqual(exportTeam(store, setup.team).repositories.map(repo => repo.workspace.id), [setup.published.id]);
+      assert.ok(!JSON.stringify(exportAccount(store, setup.owner)).includes("private-blob"));
+      assert.throws(() => exportTeam(store, setup.team, setup.staged.id), /not found/);
+      assert.throws(() => exportTeam(store, setup.team, setup.foreign.id), /not found/,
+        "an explicit repository selector must still belong to the exported tenant");
+      assert.equal(authenticateMcp(store, `Bearer ${setup.credential.token}`), null);
+      assert.throws(() => issueCredential(store, setup.staged.id, "late", 1, "read", setup.owner.id), /not found/);
+    }, db);
+    assert.throws(() => createMcp(setup.staged.id, db), /not found/);
+    for (const args of [["status"], ["search", "private"], ["intelligence", "overview"]]) {
+      const cli = spawnSync(process.execPath, [resolve("bin/sembrel.js"), ...args, "--workspace", setup.staged.id, "--db", db, "--json"],
+        { encoding: "utf8", windowsHide: true });
+      assert.notEqual(cli.status, 0, "an explicit CLI selector cannot reveal unpublished knowledge");
+      assert.match(cli.stderr, /Repository not found/);
+      assert.ok(!cli.stdout.includes("private-blob"));
+    }
+    const response = await client.callTool({ name: "get_product_overview", arguments: {} });
+    assert.equal(response.isError, true, "an existing MCP session must recheck publication before reading");
+    assert.ok(!JSON.stringify(response).includes("private-blob"));
+    for (const token of [setup.session, setup.outsiderSession]) {
+      assert.equal((await call(POST, token, { action: "code-intelligence", workspace: setup.staged.id,
+        query: { operation: "status" } })).status, 404);
+    }
+    withStore(store => {
+      store.run("UPDATE workspaces SET staging=0 WHERE id=?", setup.staged.id);
+      assert.ok(exportTeam(store, setup.team).repositories.some(repo => repo.workspace.id === setup.staged.id));
+      assert.equal(authenticateMcp(store, `Bearer ${setup.credential.token}`)?.workspace, setup.staged.id);
+    }, db);
+    assert.equal((await client.callTool({ name: "get_product_overview", arguments: {} })).isError, undefined);
+  } finally { await client.close(); await server.close(); }
 });
 
 test("the account migration rebuilds GitHub connections without losing jobs or knowledge", t => {
